@@ -4,12 +4,12 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 124 nodes · 369 edges · 11 communities (5 shown, 6 thin omitted)
-- Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 47 edges (avg confidence: 0.85)
+- 158 nodes · 506 edges · 16 communities (8 shown, 8 thin omitted)
+- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 62 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ef20d08e`
+- Built from commit: `e3e79df7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,69 +19,84 @@
 - Community 2
 - Community 3
 - Community 4
-- Community 9
+- Community 5
 - Community 10
+- Community 11
+- Community 14
+- Community 15
 
 ## God Nodes (most connected - your core abstractions)
 1. `Session` - 15 edges
-2. `Registry` - 12 edges
+2. `Entry` - 12 edges
 3. `readEntries()` - 12 edges
 4. `Journal` - 11 edges
-5. `Checkout` - 10 edges
-6. `Scope` - 9 edges
-7. `run()` - 9 edges
-8. `Inspect()` - 9 edges
-9. `exercise()` - 8 edges
-10. `OpenRegistry()` - 8 edges
+5. `Registry` - 11 edges
+6. `sessionCommand()` - 11 edges
+7. `run()` - 10 edges
+8. `Watch()` - 10 edges
+9. `Scope` - 9 edges
+10. `Checkout` - 9 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `main()` --calls--> `Run()`  [EXTRACTED]
   cmd/lore/main.go → internal/cli/run.go
-- `Build()` --references--> `Entry`  [EXTRACTED]
-  internal/trace/trace.go → internal/event/event.go
-- `ingest()` --references--> `Scope`  [EXTRACTED]
-  internal/cli/replay.go → internal/event/event.go
-- `Session` --references--> `Source`  [EXTRACTED]
-  internal/journal/session.go → internal/event/source.go
-- `Session` --references--> `Checkout`  [EXTRACTED]
-  internal/journal/session.go → internal/journal/registry.go
+- `sessionOutput` --references--> `Entry`  [EXTRACTED]
+  internal/cli/session.go → internal/event/event.go
+- `projection` --embeds--> `Event`  [EXTRACTED]
+  internal/codex/project.go → internal/event/event.go
+- `watcher` --references--> `Entry`  [EXTRACTED]
+  internal/codex/watch.go → internal/event/event.go
+- `watcher` --references--> `Session`  [EXTRACTED]
+  internal/codex/watch.go → internal/journal/session.go
 
 ## Import Cycles
 - None detected.
 
-## Communities (11 total, 6 thin omitted)
+## Communities (16 total, 8 thin omitted)
 
 ### Community 0 - "Community 0"
-Cohesion: 0.21
-Nodes (10): Event, Decode(), Entry, Scope, digest(), appendObservation(), args(), readEntries() (+2 more)
+Cohesion: 0.18
+Nodes (18): report, sessionOutput, main(), display(), printTrace(), openRegistry(), projectCommand(), exercise() (+10 more)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.20
-Nodes (15): report, main(), display(), printTrace(), projectCommand(), exercise(), ingest(), help() (+7 more)
+Cohesion: 0.14
+Nodes (12): Journal, Open(), openJournal(), private(), privateFile(), Checkout, Registry, OpenRegistry() (+4 more)
 
 ### Community 2 - "Community 2"
-Cohesion: 0.22
-Nodes (8): Fixture(), Source, alias(), authorized(), retire(), trim(), Checkout, Registry
+Cohesion: 0.20
+Nodes (10): fields, Notify, projection, turn, watcher, command(), mark(), object() (+2 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.23
-Nodes (6): Journal, Open(), openJournal(), private(), privateFile(), OpenRegistry()
+Cohesion: 0.35
+Nodes (3): authorized(), retire(), trim()
 
 ### Community 4 - "Community 4"
-Cohesion: 0.27
-Nodes (4): Identity, Inspect(), key(), physical()
+Cohesion: 0.35
+Nodes (4): digest(), args(), readEntries(), querier
+
+### Community 5 - "Community 5"
+Cohesion: 0.38
+Nodes (6): CodexCLI(), Fixture(), Source, alias(), Session, fingerprint()
+
+### Community 10 - "Community 10"
+Cohesion: 0.60
+Nodes (3): ingest(), Scope, appendObservation()
+
+### Community 11 - "Community 11"
+Cohesion: 0.67
+Nodes (3): Decode(), Entry, Event
 
 ## Knowledge Gaps
-- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Journal` connect `Community 3` to `Community 0`, `Community 1`, `Community 2`, `Community 5`?**
-  _High betweenness centrality (0.052) - this node is a cross-community bridge._
-- **Are the 4 inferred relationships involving `readEntries()` (e.g. with `.QueryContext()` and `.Backup()`) actually correct?**
-  _`readEntries()` has 4 INFERRED edges - model-reasoned connections that need verification._
-- **Why does `Registry` connect `Community 2` to `Community 3`, `Community 6`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
-- **Why does `Session` connect `Community 0` to `Community 2`, `Community 5`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+- **Why does `Journal` connect `Community 1` to `Community 10`, `Community 13`?**
+  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+- **Should `Community 1` be split into smaller, more focused modules?**
+  _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
+- **Why does `sessionCommand()` connect `Community 0` to `Community 2`, `Community 3`, `Community 12`, `Community 5`?**
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+- **Why does `Registry` connect `Community 1` to `Community 0`, `Community 6`?**
+  _High betweenness centrality (0.035) - this node is a cross-community bridge._
