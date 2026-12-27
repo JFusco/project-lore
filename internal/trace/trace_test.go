@@ -19,12 +19,16 @@ func exit(n int) event.Event {
 }
 
 func project(es ...event.Event) Snapshot {
-	var rows []journal.Entry
+	return Build(journalEntries(es...))
+}
+
+func journalEntries(es ...event.Event) []journal.Entry {
+	rows := make([]journal.Entry, len(es))
 	for i, e := range es {
 		e.Seq = int64(i + 1)
-		rows = append(rows, journal.Entry{Event: e})
+		rows[i] = journal.Entry{Event: e}
 	}
-	return Build(rows)
+	return rows
 }
 
 func TestNonmatchAndWrongTarget(t *testing.T) {
@@ -51,15 +55,21 @@ func TestNonmatchAndWrongTarget(t *testing.T) {
 
 func TestInterruptAndDisconnectDoNotManufactureExits(t *testing.T) {
 	for _, tc := range []struct {
-		kind, status string
-		gaps         int
+		kind, status      string
+		gaps, disconnects int
 	}{
-		{"turn.interrupted", "interrupted", 0}, {"stream.lost", "open", 1}, {"turn.completed", "completed", 0},
+		{"turn.interrupted", "interrupted", 0, 0},
+		{"stream.lost", "open", 1, 1},
+		{"turn.completed", "completed", 0, 0},
 	} {
 		s := project(start, call, event.Event{Kind: "wrapper.returned", Turn: 1}, event.Event{Kind: "hook.started", Turn: 1}, event.Event{Kind: "hook.returned", Turn: 1}, event.Event{Kind: tc.kind, Turn: 1})
-		if len(s.Calls) != 1 || s.Calls[0].Exit != nil || s.Calls[0].Response != "unknown" || s.UnresolvedCalls != 1 || s.Gaps != tc.gaps || s.Turns[0].Status != tc.status {
+		if len(s.Calls) != 1 || s.Calls[0].Exit != nil || s.Calls[0].Response != "unknown" || s.UnresolvedCalls != 1 || s.Gaps != tc.gaps || s.Disconnects != tc.disconnects || s.Turns[0].Status != tc.status {
 			t.Fatal(s)
 		}
+	}
+	s := project(event.Event{Kind: "stream.lost", Turn: 1})
+	if s.Disconnects != 1 || s.Gaps != 1 || len(s.Turns) != 0 {
+		t.Fatal(s)
 	}
 }
 
@@ -104,17 +114,81 @@ func TestContradictionsStayVisible(t *testing.T) {
 func TestUnknownWriteEffect(t *testing.T) {
 	write := call
 	write.Op = "write"
-	s := project(start, write, returned, exit(0))
+	prefix := []event.Event{start, write, returned, exit(0)}
+	s := project(prefix...)
 	if s.UnresolvedCalls != 1 || s.Calls[0].Check != "unknown" {
 		t.Fatal(s)
+	}
+	wrongTarget := verified
+	wrongTarget.Target = 2
+	for _, tc := range []struct {
+		check      event.Event
+		verdict    string
+		unresolved int
+	}{
+		{verified, "passed", 0},
+		{wrongTarget, "wrong_target", 1},
+	} {
+		t.Run(tc.verdict, func(t *testing.T) {
+			s := project(append(prefix, tc.check)...)
+			if s.UnresolvedCalls != tc.unresolved || s.Calls[0].Check != tc.verdict {
+				t.Fatal(s)
+			}
+		})
+	}
+}
+
+func TestJournalDisputesKeepCallsUnresolved(t *testing.T) {
+	write := call
+	write.Op = "write"
+	finished := []event.Event{start, write, returned, verified, exit(0)}
+	second := event.Event{Kind: "turn.started", Turn: 2}
+	late := verified
+	late.Turn, late.Result = 2, "failed"
+	for _, tc := range []struct {
+		name            string
+		events          []event.Event
+		conflicted      int
+		response, check string
+	}{
+		{"call start", finished, 1, "unknown", "unknown"},
+		{"process exit", finished, 4, "ok", "passed"},
+		{"late check", []event.Event{start, write, returned, verified, second, late}, 5, "ok", "passed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows := journalEntries(tc.events...)
+			rows[tc.conflicted].Conflicted = true
+			s := Build(rows)
+			if len(s.Calls) != 1 || s.UnresolvedCalls != 1 || s.Conflicts != 1 {
+				t.Fatal(s)
+			}
+			c := s.Calls[0]
+			if c.Turn != write.Turn || c.ID != write.Call || !c.Disputed || c.Exit != nil ||
+				c.Process != "unknown" || c.Response != tc.response || c.Check != tc.check {
+				t.Fatal(c)
+			}
+		})
 	}
 }
 
 func TestContradictoryTurnsStayDisputed(t *testing.T) {
 	completed := event.Event{Kind: "turn.completed", Turn: 1}
-	for _, other := range []event.Event{start, {Kind: "turn.interrupted", Turn: 1}} {
+	interrupted := event.Event{Kind: "turn.interrupted", Turn: 1}
+	for _, other := range []event.Event{start, interrupted} {
 		s := project(start, other, completed, completed)
 		if len(s.Turns) != 1 || s.Turns[0].Status != "conflict" || s.Conflicts != 1 {
+			t.Fatal(s)
+		}
+	}
+	otherStart := event.Event{Kind: "turn.started", Turn: 2}
+	otherCompleted := event.Event{Kind: "turn.completed", Turn: 2}
+	for i := range 2 {
+		rows := journalEntries(start, completed, completed, otherStart, otherCompleted)
+		rows[i+1].Event.Kind = interrupted.Kind
+		rows[i+1].Conflicted = true
+		s := Build(rows)
+		if len(s.Turns) != 2 || s.Turns[0] != (Turn{1, "conflict"}) ||
+			s.Turns[1] != (Turn{2, "completed"}) || s.Conflicts != 1 {
 			t.Fatal(s)
 		}
 	}

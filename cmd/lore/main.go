@@ -25,6 +25,7 @@ const usage = "Usage: lore doctor|demo|replay [--json]\nReplay reads synthetic v
 
 var errUsage = errors.New(usage)
 var errInput = errors.New("invalid fixture")
+var errFixtureRead = errors.New("could not read fixture")
 
 // Only errors assembled from a record number and a fixed code may reach stderr.
 type inputError struct {
@@ -193,7 +194,18 @@ func ingest(ctx context.Context, j *journal.Journal, scope event.Scope, in io.Re
 	scan := bufio.NewScanner(in)
 	scan.Buffer(make([]byte, event.MaxBytes+2), event.MaxBytes+2)
 	count := 0
-	for scan.Scan() {
+	for {
+		scanned := scan.Scan()
+		// Scan can yield an incomplete final line after a read failure.
+		if err := scan.Err(); err != nil {
+			if err == bufio.ErrTooLong {
+				return errInput
+			}
+			return errFixtureRead
+		}
+		if !scanned {
+			break
+		}
 		count++
 		if count > 1024 {
 			return errInput
@@ -209,7 +221,7 @@ func ingest(ctx context.Context, j *journal.Journal, scope event.Scope, in io.Re
 			return nil
 		}
 	}
-	if scan.Err() != nil || count == 0 || limit != 0 {
+	if count == 0 || limit != 0 {
 		return errInput
 	}
 	return nil

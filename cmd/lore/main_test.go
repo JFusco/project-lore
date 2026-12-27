@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func TestDemoSurvivesRestart(t *testing.T) {
@@ -80,6 +82,18 @@ func TestInvalidReplayIsPrivate(t *testing.T) {
 		err := run(t.Context(), []string{"replay", "--json"}, strings.NewReader(input), &out)
 		if !errors.Is(err, errInput) || out.Len() != 0 || strings.Contains(err.Error(), "DEMO_SECRET") {
 			t.Fatal("unsafe rejection")
+		}
+	}
+}
+
+func TestReplayReadFailureIsPrivate(t *testing.T) {
+	const first = `{"v":1,"seq":1,"turn":1,"kind":"turn.started"}` + "\n"
+	for _, prefix := range []string{first, first + `{"v":1`} {
+		in := io.MultiReader(strings.NewReader(prefix), iotest.ErrReader(errors.New("DEMO_SECRET")))
+		var out bytes.Buffer
+		err := run(t.Context(), []string{"replay", "--json"}, in, &out)
+		if !errors.Is(err, errFixtureRead) || errors.Is(err, errInput) || out.Len() != 0 || strings.Contains(err.Error(), "DEMO_SECRET") {
+			t.Fatal("unsafe replay read failure")
 		}
 	}
 }

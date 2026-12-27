@@ -6,21 +6,23 @@ The [closed JSON Schema](../internal/event/v1.schema.json) is embedded in the ex
 
 The journal binds project, checkout, client and session at its API boundary. The CLI supplies one isolated fixture scope. Session identifiers and all aliases are positive integers assigned by trusted code. Future adapters must establish these bindings before import. A numeric ID proves no authority by itself.
 
-Within a scope, seq is a contiguous normalized position from one, independent of native time. The store assigns receipt time in milliseconds. The last committed row is the resume cursor. Repeating a position with the same normalized fields has no effect. Different contents mark the original position disputed and fail the append. A missing position fails the append. Use a deliberate gap observation for known loss. The CLI rejects malformed records and emits no partial report.
+Within a scope, seq is a contiguous normalized position from one, independent of native time. The store assigns receipt time in milliseconds. Recovery resumes at the next position after the last committed row. Repeating an undisputed position with the same normalized fields has no effect. Different contents mark the original position disputed and fail the append. A disputed position rejects every redelivery, including identical original contents. A missing position fails the append. Use a deliberate gap observation for known loss. The CLI rejects malformed records and emits no partial report.
 
 ## Relationships
 
 | Record | Meaning |
 |---|---|
 | turn.started, turn.completed, turn.interrupted, turn.failed | A turn lifecycle. Open means the terminal status is unknown. |
-| call.started | The pair of turn and call names a unique action. Target is an artifact alias. A wait links to a call on the same turn with wait_for. |
+| call.started | The pair of turn and call names a unique action. Target is an artifact alias. A wait links to a call on the same turn with `wait_for`, which must differ from its own `call` ID. |
 | call.returned | The tool response for owner and call, independently of any process it launched. |
 | process.running, process.exited | Last observed process state for an original call. Only an explicit exit sets an exit code. |
-| check.finished | A synthetic independent check observed on turn against owner and call. A mismatched target cannot pass. |
+| check.finished | A synthetic independent check observed on turn against owner and call. A mismatched target leaves the intended effect unverified. |
 | hook.started, hook.returned, wrapper.returned | Context only. Never counted as underlying actions or used to infer success. |
-| stream.lost, gap | Missing evidence. A disconnection contributes to the gap total and never implies cancellation. |
+| stream.lost, gap | Missing evidence. A disconnection counts once as a gap even if the turn start is missing and never implies cancellation. |
 
-When a record arrives later, turn identifies the observation turn and owner names the originating turn. Neither a similar filename nor the closest timestamp establishes a join. Late evidence updates only its matching call. Multiple starts reusing an alias or contradictory terminal evidence require review. Results lacking a start remain gaps until a matching start appears.
+When a record arrives later, `turn` identifies the observation turn and `owner` names the originating turn. When present, `owner` must be less than or equal to `turn`. Neither a similar filename nor the closest timestamp establishes a join. Late evidence updates only its matching call. Multiple starts reusing an alias or contradictory terminal evidence require review. Results lacking a start remain gaps until a matching start appears.
+
+A journal dispute on a call start retains the call as disputed and prevents outcomes from being linked to it. A disputed response, process observation or check marks the matching call disputed and its value is ignored. A disputed terminal observation keeps a known turn in conflict even if another terminal observation is undisputed.
 
 ## Interpreting replay
 

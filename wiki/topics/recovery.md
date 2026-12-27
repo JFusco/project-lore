@@ -7,6 +7,10 @@ A user can interrupt a wait and still leave its process alive. Keep these questi
 3. Is there an exit for the original process?
 4. Was the intended effect verified against the right target?
 
+A disconnect counts as a gap even if the turn start is missing. A check of a different target leaves the intended effect unverified.
+
+A disputed turn ending leaves the turn in conflict. A disputed call start blocks outcome attribution. A disputed response, process observation or check marks its call unresolved and supplies no outcome.
+
 The next turn should inspect the existing effect before any retry decision. The recorder is passive. Hold uncertain evidence out of future recommendations.
 
 [Foundation journal](../journal/2026-12-27.md) · [Index](../INDEX.md)

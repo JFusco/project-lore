@@ -48,7 +48,9 @@ func Build(entries []journal.Entry) Snapshot {
 		s.Cursor = e.Seq
 		if r.Conflicted {
 			s.Conflicts++
-			continue
+			if e.Kind != "call.started" {
+				continue
+			}
 		}
 		switch e.Kind {
 		case "turn.started":
@@ -65,23 +67,42 @@ func Build(entries []journal.Entry) Snapshot {
 				// Distinct positions reusing a call alias could be retries.
 				s.Calls[i].Disputed = true
 				ambiguous[ref] = true
-				s.Conflicts++
+				if !r.Conflicted {
+					s.Conflicts++
+				}
 				continue
+			}
+			if r.Conflicted {
+				ambiguous[ref] = true
 			}
 			calls[ref] = len(s.Calls)
 			s.Calls = append(s.Calls, Call{
 				Turn: e.Turn, ID: e.Call, Operation: e.Op, Target: e.Target, WaitFor: e.WaitFor,
-				Response: "unknown", Process: "unknown", Check: "unknown",
+				Response: "unknown", Process: "unknown", Check: "unknown", Disputed: r.Conflicted,
 			})
 		}
 	}
 	for _, r := range entries {
+		e := r.Event
 		if r.Conflicted {
+			// Use the stored identities to flag uncertainty. Ignore disputed outcomes.
+			switch e.Kind {
+			case "turn.interrupted", "turn.completed", "turn.failed":
+				if ti, ok := turns[e.Turn]; ok {
+					s.Turns[ti].Status = "conflict"
+				}
+			case "call.returned", "process.running", "process.exited", "check.finished":
+				if ci, ok := calls[key{e.Owner, e.Call}]; ok {
+					s.Calls[ci].Disputed = true
+				}
+			}
 			continue
 		}
-		e := r.Event
 		ti, ok := turns[e.Turn]
 		if !ok {
+			if e.Kind == "stream.lost" {
+				s.Disconnects++
+			}
 			s.Gaps++
 			continue
 		}
@@ -166,7 +187,7 @@ func Build(entries []journal.Entry) Snapshot {
 		}
 		// A terminal interrupt on a wait settles only the wait. For a write,
 		// missing effect evidence remains unresolved even after a clean exit.
-		missingEffect := c.Operation == "write" && c.Response != "denied" && c.Check == "unknown"
+		missingEffect := c.Operation == "write" && c.Response != "denied" && (c.Check == "unknown" || c.Check == "wrong_target")
 		if c.Disputed || c.Response == "unknown" || missingEffect || c.Process == "last_seen_running" {
 			s.UnresolvedCalls++
 		}
