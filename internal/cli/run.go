@@ -20,6 +20,8 @@ const usage = `Usage: lore doctor|demo|replay [--json]
        lore project forget --confirm [--json]
        lore watch --stdin [--json]
        lore session ID [--json]
+       lore ui [--demo]
+UI prints a private local URL. Use --demo for synthetic examples.
 Watch reads one Codex exec JSON stream in an approved checkout.
 Replay reads synthetic v1 observations. Neither command starts a client.`
 
@@ -82,6 +84,16 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	flags := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	if cmd == "ui" {
+		examples := flags.Bool("demo", false, "show synthetic sessions")
+		if err := flags.Parse(rest); err == flag.ErrHelp {
+			_, err = fmt.Fprintln(out, usage)
+			return err
+		} else if err != nil || flags.NArg() != 0 {
+			return errUsage
+		}
+		return uiCommand(ctx, out, *examples)
+	}
 	machine := flags.Bool("json", false, "emit JSON")
 	var confirm, stdin bool
 	var id int64

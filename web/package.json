@@ -1,0 +1,24 @@
+{
+  "name": "lore-web",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@jfusco/brain-ui": "0.2.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.6"
+  },
+  "dependencies": {
+    "lucide-react": "0.577.0",
+    "motion": "15.0.3",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "type": "module"
+}

@@ -36,7 +36,7 @@ Run these only at the exact root of a disposable Git checkout with a commit. Hel
 | `lore project status --json` | Check for a matching grant. A missing approval returns exit 1. |
 | `lore project forget --confirm` | Revoke this checkout and delete its managed data across revisions. This is irreversible. |
 
-These three commands accept `--json`. A new HEAD requires fresh approval. No command registers other worktrees or starts a service. The replay CLI always stays ephemeral.
+These three commands accept `--json`. A new HEAD requires fresh approval. These checkout commands never register other worktrees or start a service. The replay CLI always stays ephemeral.
 
 ## Watch a synthetic Codex stream
 
@@ -56,6 +56,24 @@ object per line. Refeeding the same fixture shows the existing session
 without repeating receipts. Exit 7 belongs to the simulated command.
 See [input and recovery limits](docs/observations.md#codex-cli-input).
 This is an explicit stdin reader. It never starts an agent or installs a hook.
+
+## Browse sessions and events
+
+Run `./bin/lore ui --demo` for the synthetic examples, or `lore ui` at
+the approved checkout root for recent Codex CLI observations. Open the
+private loopback link printed in the terminal. Keep the link private.
+Ctrl+C closes the server. No client launches automatically.
+
+Start in **Sessions** to inspect one trace in receipt order. **Events**
+combines recent receipts, newest first. Select a row to see its client,
+original call and results. Follow **Call history** for a late exit or
+check and **Event record** for the normalized observation. Escape closes
+the drawer. The demo includes synthetic Desktop examples.
+
+The Go binary embeds the React app. Run `./scripts/build-web` before a
+standalone Go build and after frontend changes. Verification does this
+automatically. The first build needs npm and Go dependency access.
+See [frontend development](web/README.md).
 
 ## Navigation
 

@@ -1,0 +1,159 @@
+@media (max-width: 1050px) {
+  .bar,
+  main {
+    width: 94%;
+  }
+  .row {
+    padding-inline: 15px;
+    gap: 10px;
+  }
+  .row.sessions,
+  .row.events {
+    grid-template-columns: 1.6fr 1.05fr 1.15fr 0.85fr 14px;
+  }
+  .row.events {
+    grid-template-columns: 0.95fr 1.2fr 1.6fr 1fr 14px;
+  }
+  .row:not(.trace) > span:nth-child(3) {
+    display: none;
+  }
+}
+@media (max-width: 790px) {
+  main {
+    padding-top: 24px;
+  }
+  .bar {
+    gap: 16px;
+  }
+  .filters {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .search {
+    flex: 1;
+    min-width: 155px;
+  }
+  .search input {
+    width: 100%;
+  }
+  .row:not(.labels) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 14px;
+    gap: 12px 6px;
+    padding: 14px;
+  }
+  .row.labels {
+    display: none;
+  }
+  .row.labels + .row {
+    border: 0;
+  }
+  .row > span:last-child {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .row.sessions > span:nth-child(1),
+  .row.events > span:nth-child(4),
+  .row.trace > span:nth-child(3) {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .row.sessions > span:nth-child(2),
+  .row.events > span:nth-child(2),
+  .row.trace > span:nth-child(4) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .row.events > span:first-child,
+  .row.trace > span:first-child,
+  .row.sessions > span:nth-child(5) {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .row.trace > span:nth-child(2) {
+    display: none;
+  }
+  .row.events > span:nth-child(5),
+  .row.trace > span:nth-child(5),
+  .row.sessions > span:nth-child(4) {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .row .time small {
+    display: inline;
+    margin-left: 4px;
+  }
+  .time,
+  .status,
+  .agent {
+    font-size: 12px;
+  }
+  .agent img {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-width: 565px) {
+  .bar,
+  main {
+    width: 92%;
+  }
+  .bar {
+    height: auto;
+    min-height: 66px;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-block: 11px;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 4px;
+  }
+  .brand svg {
+    width: 23px;
+  }
+  #mode {
+    order: 1;
+    font-size: 12px;
+  }
+  nav {
+    order: 2;
+    width: 100%;
+    margin-top: 6px;
+  }
+  nav button {
+    flex: 1;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  .search {
+    flex-basis: 100%;
+  }
+  select.bui-select {
+    flex: 1;
+    min-width: 0;
+  }
+  .row:not(.labels) {
+    padding: 14px 10px;
+    grid-template-columns: 1.38fr 1fr 10px;
+  }
+  .row small {
+    font-size: 12px;
+  }
+  .agent {
+    gap: 6px;
+  }
+  .status {
+    gap: 4px;
+  }
+
+  footer {
+    flex-wrap: wrap;
+  }
+  #paging {
+    gap: 2px;
+  }
+  footer button {
+    padding-inline: 5px;
+  }
+}

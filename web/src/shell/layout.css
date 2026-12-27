@@ -1,0 +1,150 @@
+header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.bar,
+main {
+  width: min(1220px, 92%);
+  margin: auto;
+}
+.bar,
+.brand,
+nav,
+.tools,
+.filters,
+h1,
+.status,
+.agent,
+.project,
+footer,
+#paging,
+#mode,
+.meta,
+.meta span,
+.back,
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar {
+  height: 70px;
+  gap: 36px;
+}
+.brand {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+.brand svg {
+  color: var(--accent);
+}
+nav {
+  align-self: stretch;
+  gap: 4px;
+}
+nav button {
+  border-radius: var(--radius-bui-control);
+  font-size: 14px;
+  font-weight: 550;
+  padding: 9px 16px;
+}
+nav button[aria-current] {
+  background: var(--active);
+  color: var(--blue);
+}
+#mode {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 13px;
+}
+#mode svg {
+  color: var(--accent);
+}
+main {
+  padding: 38px 0 60px;
+}
+.tools,
+footer {
+  justify-content: space-between;
+}
+.tools {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  row-gap: 16px;
+}
+h1,
+h2 {
+  font-size: 24px;
+  line-height: 1.24;
+  letter-spacing: -0.04em;
+  font-weight: 650;
+}
+h1 {
+  gap: 11px;
+}
+#count {
+  font-size: 13px;
+  letter-spacing: normal;
+  padding: 4px 8px;
+  color: var(--dim);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+footer {
+  font-size: 13px;
+  margin-top: 14px;
+  min-height: 38px;
+  gap: 12px;
+}
+footer button,
+.back {
+  font-weight: 500;
+  padding: 7px 10px;
+  color: var(--ink);
+}
+footer button:hover:enabled,
+.back:hover {
+  background: var(--soft);
+}
+.blank {
+  text-align: center;
+  padding: 72px 22px;
+  color: var(--dim);
+}
+.blank h2 {
+  color: var(--ink);
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.blank button,
+.back {
+  color: var(--blue);
+}
+.back {
+  margin: -6px 0 12px -10px;
+}
+.meta {
+  font-size: 13px;
+  gap: 12px 22px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+#context:not(:empty) {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 25px;
+  margin-bottom: 26px;
+}
+#context h2 {
+  font-size: 26px;
+}
+.meta .project svg {
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
+}
+.inline {
+  gap: 15px;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,43 @@
+import { Cell, Agent, Project, Status, Received } from "../shared/Cells";
+import { title, type Session } from "./session";
+export function SessionCells({ s }: { s: Session }) {
+  const n = s.entries.length;
+  return (
+    <>
+      <Cell
+        name={title(s)}
+        sub={
+          (s.title ? s.display + " · " : "") +
+          n +
+          (n === 1 ? " event" : " events")
+        }
+      />
+      <Agent s={s} />
+      <Project s={s} />
+      <Status name={s.status} tone={s.tone} />
+      <Received time={s.entries.at(-1)?.received_ms} />
+    </>
+  );
+}
+export function SessionHeading({ s }: { s: Session }) {
+  const n = s.snapshot.turns.length,
+    m = s.snapshot.unresolved_calls;
+  return (
+    <>
+      <div className="inline">
+        <h2>{title(s)}</h2>
+        <Status name={s.status} tone={s.tone} />
+      </div>
+      <div className="meta">
+        <Agent s={s} />
+        <Project s={s} compact />
+        <span>
+          {s.display} · {n} {n === 1 ? "turn" : "turns"}
+        </span>
+        <span>
+          {m} unresolved {m === 1 ? "call" : "calls"}
+        </span>
+      </div>
+    </>
+  );
+}

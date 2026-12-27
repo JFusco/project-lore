@@ -11,6 +11,8 @@
 | internal/event | Validate observations and identify permitted sources |
 | internal/journal | Enforce approvals, bind sessions, persist observations, expire and restore |
 | internal/trace | Derive turns, calls and effects from validated entries without Git or SQLite |
+| internal/webui | Serve embedded assets and present authorized journal snapshots over loopback |
+| web/src | Render normalized data and own local navigation, display preferences and transient filters |
 | internal/repocheck | Check the portable wiki for broken links |
 
 Use a single executable with internal packages. Keep transport choices out of the underlying operations. [Go module layout](https://go.dev/doc/modules/layout), [package naming](https://go.dev/blog/package-names) and the [GitHub CLI entry point](https://github.com/cli/cli/blob/v2.74.0/cmd/gh/main.go) illustrate the conventions. Each leaf uses a fresh [FlagSet](https://pkg.go.dev/flag#FlagSet). A consumer can invoke the CLI runner with its own streams.
@@ -56,3 +58,21 @@ starts. Older readers cannot interpret those kinds. Before downgrading,
 forget the disposable checkout if its managed data can be discarded. If
 preserving the data, use the newer reader to inspect it. Older clients
 cannot address the new source. Never delete or rewind just one database.
+
+## Sessions and Events
+
+The UI binds an ephemeral IPv4 loopback port. It accepts only its own host,
+checks the browser origin and requires a per-launch bearer key for reads.
+The initial private URL carries the key in its fragment. The browser clears
+the fragment and retains the key for this tab. Avoid sharing the URL or
+terminal output. No browser data cache, external assets or mutation routes.
+
+The operator view refreshes every four seconds. Each fetch runs normal
+journal access, including expiry and rechecking the physical checkout,
+grant, revision, producer and deletion ledger. A failed refresh clears the
+visible data and open drawer. Already rendered data may remain until a
+refresh completes. The view requests up to 25 recent whole CLI sessions
+within a 16,384-observation budget. Filtering applies to that window.
+Session detail uses receipt sequence. The cross-session list orders local
+receipt timestamps with deterministic tie breakers. The demo bypasses
+the registry entirely. No schema migration or client installation.

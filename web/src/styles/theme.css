@@ -1,0 +1,75 @@
+@layer base {
+  * {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+  }
+  body,
+  h1,
+  h2,
+  h3,
+  p,
+  dl,
+  dd,
+  pre {
+    margin: 0;
+  }
+  button,
+  select,
+  input {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    background: none;
+    padding: 0;
+  }
+  button,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-bui-action-focus);
+    outline-offset: 2px;
+  }
+  h1:focus,
+  h2:focus {
+    outline: none;
+  }
+  svg,
+  img {
+    display: block;
+    flex: none;
+  }
+  :root {
+    color-scheme: light dark;
+    --paper: var(--color-bui-field);
+    --page: var(--color-bui-canvas);
+    --line: light-dark(#dce5e8, #283c50);
+    --soft: light-dark(#eff4f6, #15293b);
+    --ink: var(--color-bui-ink);
+    --dim: var(--color-bui-muted);
+    --accent: var(--color-bui-accent);
+    --blue: light-dark(#0b6590, #80d3fd);
+    --active: var(--color-bui-selected);
+    --amber: var(--color-bui-warning);
+    --error: light-dark(#a13835, #ffafa7);
+    font:
+      14px/1.45 -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+    color: var(--ink);
+    background: var(--page);
+    letter-spacing: -0.012em;
+  }
+}
+@media (forced-colors: active) {
+  select.bui-select {
+    appearance: auto;
+    background-image: none;
+  }
+}

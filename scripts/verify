@@ -8,6 +8,7 @@ changes=$("$fmt" -l cmd internal)
 if [ -n "$changes" ]; then printf 'Run gofmt on\n%s\n' "$changes" >&2; exit 1; fi
 "$go" mod verify
 "$go" mod tidy -diff
+./scripts/build-web
 "$go" vet ./...
 "$go" test -count=1 ./...
 if [ "${1:-}" != --code ]; then node scripts/wiki/check.cjs; fi

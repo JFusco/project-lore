@@ -1,0 +1,96 @@
+package webui
+
+import (
+	"context"
+
+	"github.com/JFusco/project-lore/internal/event"
+	"github.com/JFusco/project-lore/internal/journal"
+	"github.com/JFusco/project-lore/internal/trace"
+)
+
+type Page struct {
+	Demo     bool      `json:"demo"`
+	More     bool      `json:"more"`
+	Sessions []session `json:"sessions"`
+}
+
+type session struct {
+	ID       int64          `json:"id"`
+	Client   string         `json:"client"`
+	Title    string         `json:"title,omitempty"`
+	Project  *int           `json:"project,omitempty"`
+	Entries  []event.Entry  `json:"entries"`
+	Snapshot trace.Snapshot `json:"snapshot"`
+	Status   string         `json:"status"`
+	Tone     string         `json:"tone"`
+}
+
+func Recent(checkout journal.Checkout) Load {
+	return func(ctx context.Context) (Page, error) {
+		source := event.CodexCLI()
+		rows, more, err := checkout.Recent(ctx, source)
+		if err != nil {
+			return Page{}, err
+		}
+		p := Page{More: more, Sessions: make([]session, 0, len(rows))}
+		for _, r := range rows {
+			p.Sessions = append(p.Sessions, summarize(r.ID, source.Client, r.Entries))
+		}
+		return p, nil
+	}
+}
+
+func summarize(id int64, client string, entries []event.Entry) session {
+	if entries == nil {
+		entries = []event.Entry{}
+	}
+	s := session{ID: id, Client: client, Entries: entries, Snapshot: trace.Build(entries)}
+	s.Status, s.Tone = label(s.Snapshot)
+	return s
+}
+
+// A closed turn can contain an unsuccessful or unresolved command.
+func label(s trace.Snapshot) (string, string) {
+	switch {
+	case s.Conflicts > 0:
+		return "Disputed", "warn"
+	case len(s.Turns) > 0 && s.Turns[len(s.Turns)-1].Status == "interrupted":
+		return "Interrupted", "warn"
+	case s.UnresolvedCalls > 0 && s.Disconnects > 0:
+		return "Result missing", "warn"
+	case s.UnresolvedCalls > 0:
+		return "Unresolved", "warn"
+	case len(s.Turns) == 0 && s.Gaps > 0:
+		return "Missing evidence", "warn"
+	case len(s.Turns) == 0:
+		return "No events", "muted"
+	}
+	t := s.Turns[len(s.Turns)-1]
+	switch t.Status {
+	case "failed":
+		return "Turn failed", "bad"
+	case "open":
+		if s.Disconnects > 0 {
+			return "Disconnected", "warn"
+		}
+		return "Open turn", "info"
+	}
+	for _, c := range s.Calls {
+		if c.Check == "failed" || c.Check == "wrong_target" {
+			return "Check failed", "bad"
+		}
+		if c.Exit != nil && *c.Exit != 0 {
+			return "Nonzero exit", "warn"
+		}
+		if c.Response == "denied" {
+			return "Denied", "warn"
+		}
+		if c.Response == "error" {
+			return "Tool error", "bad"
+		}
+	}
+	if s.Gaps > 0 {
+		return "Evidence gaps", "warn"
+	}
+	return "Turn complete", "good"
+}
