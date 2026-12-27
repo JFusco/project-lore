@@ -1,6 +1,7 @@
 # Project Lore wiki
 
 - [Checkout access and deletion](lifecycle.md)
+- [Codex CLI receipts](codex-cli.md)
 - [Evidence and recovery](recovery.md)
 - [Foundation journal](../journal/2026-12-27.md)
 - [Executed lifecycle plan](../plans/2026-12-27-project-identity-and-lifecycle-ccb5d36443.md)

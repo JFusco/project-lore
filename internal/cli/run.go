@@ -8,7 +8,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 
+	"github.com/JFusco/project-lore/internal/codex"
 	"github.com/JFusco/project-lore/internal/journal"
 	"github.com/JFusco/project-lore/internal/project"
 )
@@ -16,7 +18,10 @@ import (
 const usage = `Usage: lore doctor|demo|replay [--json]
        lore project approve|status [--json]
        lore project forget --confirm [--json]
-Replay reads synthetic v1 observations from stdin. No live capture.`
+       lore watch --stdin [--json]
+       lore session ID [--json]
+Watch reads one Codex exec JSON stream in an approved checkout.
+Replay reads synthetic v1 observations. Neither command starts a client.`
 
 var errUsage = errors.New(usage)
 
@@ -40,10 +45,15 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		return 2
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
 		fmt.Fprintln(diagnostics, "Interrupted.")
+	case errors.Is(err, codex.ErrStream):
+		fmt.Fprintln(diagnostics, "Invalid or oversized Codex stream.")
+		return 2
+	case errors.Is(err, journal.ErrConflict):
+		fmt.Fprintln(diagnostics, "Conflicting observation. Inspect the saved session.")
 	case errors.Is(err, project.ErrCheckout):
 		fmt.Fprintln(diagnostics, "Run this command at a Git checkout root with a commit.")
 	case errors.Is(err, journal.ErrDenied):
-		fmt.Fprintln(diagnostics, "No approval for this checkout and revision.")
+		fmt.Fprintln(diagnostics, "Checkout, revision or session unavailable. Check project approval.")
 	case errors.Is(err, errFixtureRead):
 		fmt.Fprintln(diagnostics, errFixtureRead)
 	default:
@@ -73,8 +83,23 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	flags := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	machine := flags.Bool("json", false, "emit JSON")
-	var confirm bool
+	var confirm, stdin bool
+	var id int64
 	switch cmd {
+	case "watch":
+		flags.BoolVar(&stdin, "stdin", false, "read a Codex stream")
+	case "session":
+		if len(rest) == 0 {
+			return errUsage
+		}
+		if !help(rest[0]) {
+			var err error
+			id, err = strconv.ParseInt(rest[0], 10, 54)
+			if err != nil || id <= 0 || strconv.FormatInt(id, 10) != rest[0] {
+				return errUsage
+			}
+			rest = rest[1:]
+		}
 	case "project forget":
 		flags.BoolVar(&confirm, "confirm", false, "remove checkout data")
 	case "project approve", "project status", "doctor", "replay", "demo":
@@ -88,6 +113,11 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return errUsage
 	}
 	switch cmd {
+	case "watch", "session":
+		if cmd == "watch" && !stdin || cmd == "session" && id == 0 {
+			return errUsage
+		}
+		return sessionCommand(ctx, id, in, out, *machine)
 	case "project forget", "project status", "project approve":
 		if cmd == "project forget" && !confirm {
 			return errUsage

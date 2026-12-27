@@ -33,6 +33,7 @@ See [ownership and lifecycle](docs/lifecycle.md) for the data flow.
 |---|---|
 | `cmd/lore` | Process startup, signals, interruptible stdin and final exit |
 | `internal/cli` | Command grammar, help, stream handling, rendering and exit codes |
+| `internal/codex` | Project one bounded exec JSON stream and reconcile full-prefix replay |
 | `internal/project` | Inspect physical Git checkout and revision identity |
 | `internal/event` | Own the versioned observation contract and source capabilities |
 | `internal/journal` | Authorize access and own SQLite, retention, deletion and recovery |
