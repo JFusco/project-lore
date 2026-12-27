@@ -1,0 +1,175 @@
+// Package trace derives evidence without performing actions or assigning credit.
+package trace
+
+import (
+	"github.com/JFusco/project-lore/internal/journal"
+)
+
+type Turn struct {
+	ID     int64  `json:"turn"`
+	Status string `json:"status"`
+}
+
+type Call struct {
+	Turn      int64  `json:"turn"`
+	ID        int64  `json:"call"`
+	Operation string `json:"operation"`
+	Target    int64  `json:"target"`
+	WaitFor   int64  `json:"wait_for,omitempty"`
+	Response  string `json:"tool_response"`
+	Process   string `json:"process"`
+	Exit      *int   `json:"exit,omitempty"`
+	Check     string `json:"effect_check"`
+	CheckedOn int64  `json:"checked_on_turn,omitempty"`
+	Disputed  bool   `json:"disputed"`
+}
+
+type Snapshot struct {
+	Cursor          int64  `json:"cursor"`
+	Turns           []Turn `json:"turns"`
+	Calls           []Call `json:"calls"`
+	Disconnects     int    `json:"disconnects"`
+	Gaps            int    `json:"gaps"`
+	Conflicts       int    `json:"conflicts"`
+	UnresolvedCalls int    `json:"unresolved_calls"`
+}
+
+type key struct{ turn, id int64 }
+
+// Build takes a single scope in receipt order. Find starts before linking
+// outcomes so late or reordered delivery never requires a guessed join.
+func Build(entries []journal.Entry) Snapshot {
+	s := Snapshot{Turns: []Turn{}, Calls: []Call{}}
+	turns := map[int64]int{}
+	calls := map[key]int{}
+	ambiguous := map[key]bool{}
+	for _, r := range entries {
+		e := r.Event
+		s.Cursor = e.Seq
+		if r.Conflicted {
+			s.Conflicts++
+			continue
+		}
+		switch e.Kind {
+		case "turn.started":
+			if i, ok := turns[e.Turn]; ok {
+				s.Turns[i].Status = "conflict"
+				s.Conflicts++
+				continue
+			}
+			turns[e.Turn] = len(s.Turns)
+			s.Turns = append(s.Turns, Turn{e.Turn, "open"})
+		case "call.started":
+			ref := key{e.Turn, e.Call}
+			if i, ok := calls[ref]; ok {
+				// Distinct positions reusing a call alias could be retries.
+				s.Calls[i].Disputed = true
+				ambiguous[ref] = true
+				s.Conflicts++
+				continue
+			}
+			calls[ref] = len(s.Calls)
+			s.Calls = append(s.Calls, Call{
+				Turn: e.Turn, ID: e.Call, Operation: e.Op, Target: e.Target, WaitFor: e.WaitFor,
+				Response: "unknown", Process: "unknown", Check: "unknown",
+			})
+		}
+	}
+	for _, r := range entries {
+		if r.Conflicted {
+			continue
+		}
+		e := r.Event
+		ti, ok := turns[e.Turn]
+		if !ok {
+			s.Gaps++
+			continue
+		}
+		switch e.Kind {
+		case "turn.interrupted", "turn.completed", "turn.failed":
+			t := &s.Turns[ti]
+			status := e.Kind[len("turn."):]
+			if t.Status == "open" {
+				t.Status = status
+			} else if t.Status != status && t.Status != "conflict" {
+				t.Status = "conflict"
+				s.Conflicts++
+			}
+		case "stream.lost":
+			s.Disconnects++
+			s.Gaps++
+		case "gap":
+			s.Gaps++
+		case "call.returned", "process.running", "process.exited", "check.finished":
+			ci, found := calls[key{e.Owner, e.Call}]
+			_, hasOwner := turns[e.Owner]
+			if !found || !hasOwner {
+				s.Gaps++
+				continue
+			}
+			c := &s.Calls[ci]
+			if ambiguous[key{e.Owner, e.Call}] {
+				continue
+			}
+			wasDisputed := c.Disputed
+			switch e.Kind {
+			case "call.returned":
+				if c.Response != "unknown" && c.Response != e.Result {
+					c.Response = "conflict"
+					c.Disputed = true
+				} else {
+					c.Response = e.Result
+				}
+			case "process.running":
+				if c.Exit == nil && c.Process != "conflict" {
+					c.Process = "last_seen_running"
+				}
+			case "process.exited":
+				if c.Process == "conflict" || (c.Exit != nil && *c.Exit != *e.Exit) {
+					c.Disputed = true
+					c.Process = "conflict"
+					c.Exit = nil
+				} else {
+					c.Exit = e.Exit
+					c.Process = "exited"
+				}
+			case "check.finished":
+				verdict := e.Result
+				if c.Target != e.Target {
+					verdict = "wrong_target"
+				}
+				if c.Check != "unknown" && c.Check != verdict {
+					c.Check = "conflict"
+					c.Disputed = true
+				} else {
+					c.Check = verdict
+					c.CheckedOn = e.Turn
+				}
+			}
+			if c.Disputed && !wasDisputed {
+				s.Conflicts++
+			}
+		}
+	}
+	for i := range s.Calls {
+		c := &s.Calls[i]
+		if c.WaitFor != 0 {
+			idx, found := calls[key{c.Turn, c.WaitFor}]
+			if !found || s.Calls[idx].Target != c.Target || s.Calls[idx].Operation == "wait" || ambiguous[key{c.Turn, c.WaitFor}] {
+				s.Gaps++
+				c.Disputed = true
+			}
+		}
+		if c.Response == "denied" && (c.Process != "unknown" || c.Check == "passed") && !c.Disputed {
+			c.Disputed = true
+			s.Conflicts++
+		}
+		// A terminal interrupt on a wait settles only the wait. For a write,
+		// missing effect evidence remains unresolved even after a clean exit.
+		missingEffect := c.Operation == "write" && c.Response != "denied" && c.Check == "unknown"
+		if c.Disputed || c.Response == "unknown" || missingEffect || c.Process == "last_seen_running" {
+			s.UnresolvedCalls++
+		}
+	}
+	return s
+}

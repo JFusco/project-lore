@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["v", "seq", "turn", "kind"],
+  "properties": {
+    "v": {"const": 1},
+    "seq": {"$ref": "#/$defs/id"},
+    "turn": {"$ref": "#/$defs/id"}
+  },
+  "$defs": {
+    "id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "link": {
+      "required": ["owner", "call"],
+      "properties": {"owner": {"$ref":"#/$defs/id"}, "call": {"$ref":"#/$defs/id"}}
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {"kind":{"enum":["turn.started","turn.completed","turn.interrupted","turn.failed","stream.lost","gap","wrapper.returned","hook.started","hook.returned"]}}
+    },
+    {
+      "required": ["call","op","target"],
+      "properties": {
+        "kind":{"const":"call.started"}, "call":{"$ref":"#/$defs/id"},
+        "op":{"enum":["read","search","write","test","build","mcp"]},
+        "target":{"$ref":"#/$defs/id"}
+      }
+    },
+    {
+      "required":["call","op","target","wait_for"],
+      "properties":{
+        "kind":{"const":"call.started"}, "call":{"$ref":"#/$defs/id"},
+        "op":{"const":"wait"}, "target":{"$ref":"#/$defs/id"}, "wait_for":{"$ref":"#/$defs/id"}
+      }
+    },
+    {
+      "$ref":"#/$defs/link",
+      "required":["result"],
+      "properties":{"kind":{"const":"call.returned"},"result":{"enum":["ok","error","denied","interrupted"]}}
+    },
+    {
+      "$ref":"#/$defs/link",
+      "properties":{"kind":{"const":"process.running"}}
+    },
+    {
+      "$ref":"#/$defs/link",
+      "required":["exit"],
+      "properties":{"kind":{"const":"process.exited"},"exit":{"type":"integer","minimum":0,"maximum":255}}
+    },
+    {
+      "$ref":"#/$defs/link",
+      "required":["target","result"],
+      "properties":{"kind":{"const":"check.finished"},"target":{"$ref":"#/$defs/id"},"result":{"enum":["passed","failed"]}}
+    }
+  ],
+  "unevaluatedProperties": false
+}

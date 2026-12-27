@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+go=./scripts/go
+export GOWORK=off GOTOOLCHAIN=local
+fmt="$("$go" env GOROOT)/bin/gofmt"
+changes=$("$fmt" -l cmd internal)
+if [ -n "$changes" ]; then printf 'Run gofmt on\n%s\n' "$changes" >&2; exit 1; fi
+"$go" mod verify
+"$go" mod tidy -diff
+"$go" vet ./...
+"$go" test -count=1 ./...
+git diff --check
+git diff --cached --check
+files=$(git ls-files --cached --others --exclude-standard)
+if printf '%s\n' "$files" | grep -Eiq '(^|/)(private|reports|research_notes|sessions|data|\.obsidian|\.env[^/]*)(/|$)|\.(sqlite|db|jsonl|ndjson|log|pem|key|trace)([.-].*)?$'; then
+  echo 'Private file pattern in the checkout.' >&2
+  exit 1
+fi
+umask 077
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/lore-check.XXXXXXXX")
+trap 'rm -rf "$scratch"' EXIT
+CGO_ENABLED=0 "$go" build -trimpath -o "$scratch/lore" ./cmd/lore
+"$scratch/lore" doctor
+"$scratch/lore" demo --json > "$scratch/demo"
+"$scratch/lore" replay --json < cmd/lore/testdata/stop.events > "$scratch/replay"
+if printf '%s\n' '{"v":1,"seq":1,"turn":1,"kind":"turn.started","prompt":"PRIVATE_PROBE"}' | "$scratch/lore" replay --json > "$scratch/out" 2> "$scratch/err"; then
+  echo 'Unsafe input accepted.' >&2
+  exit 1
+else
+  code=$?
+fi
+test "$code" -eq 2
+test ! -s "$scratch/out"
+if grep -q PRIVATE_PROBE "$scratch/err"; then echo 'Private field leaked.' >&2; exit 1; fi
+echo 'Local checks passed.'

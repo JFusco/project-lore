@@ -1,0 +1,13 @@
+#!/bin/sh
+# Use the pinned toolchain without modifying the caller's shell.
+set -eu
+cd "$(dirname "$0")/.."
+export GOTOOLCHAIN=local GOWORK=off
+version=$(awk '$1=="go" {print "go"$2}' go.mod)
+cache="$HOME/Library/Caches/project-lore/$version"
+if [ -x "$cache/bin/go" ]; then PATH="$cache/bin:$PATH"; export PATH; fi
+if ! command -v go >/dev/null || [ "$(go env GOVERSION)" != "$version" ]; then
+  echo "Go toolchain $version is required." >&2
+  exit 1
+fi
+exec go "$@"
