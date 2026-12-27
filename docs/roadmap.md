@@ -1,6 +1,6 @@
 # Local PR roadmap
 
-These are review units. Delivery stays local. No remote, publishing, service enrollment or automated registration is needed. Work on a later unit starts only when its prerequisites hold.
+These numbers identify review units independently of GitHub PR numbers. Start locally. Publish approved code using [repository delivery](delivery.md). Keep data and client configuration private. Work on a later unit starts only when its prerequisites hold.
 
 | PR | Scope | Evidence to merge locally |
 |---|---|---|

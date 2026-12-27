@@ -16,7 +16,13 @@
   },
   "oneOf": [
     {
-      "properties": {"kind":{"enum":["turn.started","turn.completed","turn.interrupted","turn.failed","stream.lost","gap","wrapper.returned","hook.started","hook.returned"]}}
+      "properties": {"kind":{"enum":["turn.started","turn.completed","turn.interrupted","turn.failed","stream.lost","gap","wrapper.started","wrapper.returned","hook.started","hook.returned"]}}
+    },
+    {
+      "required": ["call","op"],
+      "properties": {
+        "kind":{"const":"call.started"}, "call":{"$ref":"#/$defs/id"}, "op":{"const":"shell"}
+      }
     },
     {
       "required": ["call","op","target"],

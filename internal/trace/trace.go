@@ -12,7 +12,7 @@ type Call struct {
 	Turn      int64  `json:"turn"`
 	ID        int64  `json:"call"`
 	Operation string `json:"operation"`
-	Target    int64  `json:"target"`
+	Target    int64  `json:"target,omitempty"`
 	WaitFor   int64  `json:"wait_for,omitempty"`
 	Response  string `json:"tool_response"`
 	Process   string `json:"process"`
@@ -186,7 +186,8 @@ func Build(entries []event.Entry) Snapshot {
 		// A terminal interrupt on a wait settles only the wait. For a write,
 		// missing effect evidence remains unresolved even after a clean exit.
 		missingEffect := c.Operation == "write" && c.Response != "denied" && (c.Check == "unknown" || c.Check == "wrong_target")
-		if c.Disputed || c.Response == "unknown" || missingEffect || c.Process == "last_seen_running" {
+		missingExit := c.Operation == "shell" && c.Response != "denied" && c.Exit == nil
+		if c.Disputed || c.Response == "unknown" || missingExit || missingEffect || c.Process == "last_seen_running" {
 			s.UnresolvedCalls++
 		}
 	}

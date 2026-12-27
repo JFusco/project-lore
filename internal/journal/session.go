@@ -24,26 +24,31 @@ func (s Session) scope() event.Scope {
 }
 
 func (c Checkout) Start(ctx context.Context, src event.Source) (Session, error) {
-	if !src.CanRecord() {
+	if src != event.Fixture() {
 		return Session{}, ErrDenied
 	}
 	s := Session{c, src, alias()}
 	err := c.access(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO sessions(id,checkout,revision,client,source,version,created)
-    SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM forgotten WHERE id=?)`,
-			s.id, c.checkout, c.identity.Revision[:], src.Client, src.Transport, src.Version, c.registry.now().UnixMilli(), s.id)
-		if err != nil {
-			return err
-		}
-		if n, err := res.RowsAffected(); err != nil || n != 1 {
-			return ErrDenied
-		}
-		return nil
+		return s.create(ctx, tx)
 	})
 	if err != nil {
 		return Session{}, err
 	}
 	return s, nil
+}
+
+func (s Session) create(ctx context.Context, tx *sql.Tx) error {
+	c := s.parent
+	res, err := tx.ExecContext(ctx, `INSERT INTO sessions(id,checkout,revision,client,source,version,created)
+    SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM forgotten WHERE id=?)`,
+		s.id, c.checkout, c.identity.Revision[:], s.source.Client, s.source.Transport, s.source.Version, c.registry.now().UnixMilli(), s.id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return ErrDenied
+	}
+	return nil
 }
 
 func (c Checkout) Resume(ctx context.Context, src event.Source, id int64) (Session, error) {
@@ -96,21 +101,54 @@ func (s Session) Read(ctx context.Context) ([]event.Entry, error) {
 }
 
 func (s Session) Append(ctx context.Context, line []byte) (bool, error) {
+	if s.source != event.Fixture() {
+		return false, ErrDenied
+	}
 	e, err := event.Decode(line)
 	if err != nil {
 		return false, err
 	}
-	body, err := json.Marshal(e)
-	if err != nil {
-		return false, event.ErrInvalid
-	}
+	_, added, err := s.record(ctx, e, nil, -1)
+	return added, err
+}
+
+// record assigns call aliases and receipt time inside the authorized write.
+// A watcher that fell behind a concurrent writer must reload the stream.
+func (s Session) record(ctx context.Context, e event.Event, key []byte, cursor int64) (event.Entry, bool, error) {
+	var entry event.Entry
 	added := false
-	err = s.access(ctx, func(tx *sql.Tx) error {
+	err := s.access(ctx, func(tx *sql.Tx) error {
 		if err := s.checkObservationSize(ctx, tx); err != nil {
 			return err
 		}
+		if cursor >= 0 {
+			var last int64
+			if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM observations WHERE "+predicate, args(s.scope())...).Scan(&last); err != nil {
+				return err
+			}
+			if cursor != last {
+				return ErrGap
+			}
+		}
+		if key != nil {
+			id, err := s.callAlias(ctx, tx, key, e.Seq <= cursor)
+			if err != nil {
+				return err
+			}
+			e.Call = id
+		}
+		body, err := json.Marshal(e)
+		if err != nil {
+			return event.ErrInvalid
+		}
+		if cursor >= 0 {
+			if _, err = event.Decode(body); err != nil {
+				return err
+			}
+		}
 		r := s.parent.registry
-		inserted, changed, writeErr := appendObservation(ctx, tx, s.scope(), e.Seq, body, r.now().UnixMilli())
+		entry = event.Entry{Event: e, ReceivedMS: r.now().UnixMilli()}
+		inserted, changed, writeErr := appendObservation(ctx, tx, s.scope(), e.Seq, body, entry.ReceivedMS)
 		if !changed {
 			return writeErr
 		}
@@ -131,5 +169,8 @@ func (s Session) Append(ctx context.Context, line []byte) (bool, error) {
 		added = true
 		return trim(ctx, tx, r.limit, s.id)
 	})
-	return added && err == nil, err
+	if err != nil || !added {
+		return event.Entry{}, false, err
+	}
+	return entry, true, nil
 }

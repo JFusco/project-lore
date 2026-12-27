@@ -40,7 +40,11 @@ func printTrace(w io.Writer, label string, s *trace.Snapshot) {
 		fmt.Fprintf(w, "T%d %s\n", t.ID, t.Status)
 	}
 	for _, c := range s.Calls {
-		fmt.Fprintf(w, "  T%d/C%d  %s  target=%d  response=%s", c.Turn, c.ID, c.Operation, c.Target, c.Response)
+		fmt.Fprintf(w, "  T%d/C%d  %s", c.Turn, c.ID, c.Operation)
+		if c.Target != 0 {
+			fmt.Fprintf(w, "  target=%d", c.Target)
+		}
+		fmt.Fprintf(w, "  response=%s", c.Response)
 		if c.WaitFor != 0 {
 			fmt.Fprintf(w, "  waiting_for=C%d", c.WaitFor)
 		}

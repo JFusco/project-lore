@@ -1,10 +1,10 @@
 # Observation v1
 
-The [closed JSON Schema](../internal/event/v1.schema.json) is embedded in the executable. The [example stream](../internal/cli/testdata/stop.events) is synthetic. The local replay command takes one flat JSON object per line, at most 1,024 bytes per record and 1,024 records per run. No raw client export is supported.
+The [closed JSON Schema](../internal/event/v1.schema.json) is embedded in the executable. The [example stream](../internal/cli/testdata/stop.events) is synthetic. The local replay command takes one flat JSON object per line, at most 1,024 bytes per record and 1,024 records per run. Use watch for the separate Codex input format.
 
 ## Identity
 
-The journal binds project, checkout, client and session at its API boundary. The CLI supplies one isolated fixture scope. Session identifiers and all aliases are positive integers assigned by trusted code. Future adapters must establish these bindings before import. A numeric ID proves no authority by itself.
+The journal binds project, checkout, client and session at its API boundary. Replay supplies one isolated fixture scope. Session identifiers and all aliases are positive integers assigned by trusted code. Adapters must establish these bindings before import. A numeric ID proves no authority by itself.
 
 Within a scope, seq is a contiguous normalized position from one, independent of native time. The store assigns receipt time in milliseconds. Recovery resumes at the next position after the last committed row. Repeating an undisputed position with the same normalized fields has no effect. Different contents mark the original position disputed and fail the append. A disputed position rejects every redelivery, including identical original contents. A missing position fails the append. Use a deliberate gap observation for known loss. The CLI rejects malformed records and emits no partial report.
 
@@ -13,11 +13,11 @@ Within a scope, seq is a contiguous normalized position from one, independent of
 | Record | Meaning |
 |---|---|
 | turn.started, turn.completed, turn.interrupted, turn.failed | A turn lifecycle. Open means the terminal status is unknown. |
-| call.started | The pair of turn and call names a unique action. Target is an artifact alias. A wait links to a call on the same turn with `wait_for`, which must differ from its own `call` ID. |
+| call.started | The pair of turn and call names a unique action. Target is an artifact alias. A shell start omits it. A wait links to a call on the same turn with `wait_for`, which must differ from its own `call` ID. |
 | call.returned | The tool response for owner and call, independently of any process it launched. |
 | process.running, process.exited | Last observed process state for an original call. Only an explicit exit sets an exit code. |
 | check.finished | A synthetic independent check observed on turn against owner and call. A mismatched target leaves the intended effect unverified. |
-| hook.started, hook.returned, wrapper.returned | Context only. Never counted as underlying actions or used to infer success. |
+| hook.started, hook.returned, wrapper.started, wrapper.returned | Context only. Never counted as underlying actions or used to infer success. |
 | stream.lost, gap | Missing evidence. A disconnection counts once as a gap even if the turn start is missing and never implies cancellation. |
 
 When a record arrives later, `turn` identifies the observation turn and `owner` names the originating turn. When present, `owner` must be less than or equal to `turn`. Neither a similar filename nor the closest timestamp establishes a join. Late evidence updates only its matching call. Multiple starts reusing an alias or contradictory terminal evidence require review. Results lacking a start remain gaps until a matching start appears.
@@ -31,3 +31,42 @@ A journal dispute on a call start retains the call as disputed and prevents outc
 A known interrupted wait may coexist with a running process. Missing responses, disputed calls, processes last seen running and writes with unverified effects contribute to the unresolved count. A terminal result can settle an uncertainty without establishing success. A search exit of one can be an expected miss, and a successful read can inspect the wrong file. Only a check records the intended condition. A count of zero unresolved calls never grants permission to learn, retry or resume work.
 
 The replay checker consumes synthetic verdicts. It does not independently inspect a real artifact or prove the identity of a checker. Real checks require project, revision and source bindings. The journal never executes input. The CLI exits zero for a valid report, two for bad arguments or rejected input and one for a local failure.
+
+## Codex CLI input
+
+`lore watch --stdin [--json]` accepts a single fresh, one-turn stream in the
+[Codex exec JSON format](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/exec_events.rs).
+Use synthetic input in an approved disposable checkout. Stdin is supplied
+by the operator. Lore cannot attest which process produced it or verify its
+working directory. No observation authorizes an action or earns credit.
+
+- Start with a newline-terminated `thread.started` header. The current
+  checkout must be approved before reading. A second thread or turn start
+  ends the import. A new client invocation resuming the same native thread
+  is unsupported. Turn 1 is a local ordinal.
+- Limit input to 4,096 lines and 16 MiB, including the header. A record fits
+  in 64 KiB including the newline. Decode at most 64 top-level fields per
+  envelope or item and 128 bytes per identifier. Invalid complete records,
+  oversized lines, duplicate envelope or item keys and unsupported event
+  kinds become gaps. Ignore agent messages, reasoning, unneeded fields and
+  nonterminal progress updates. Never retain their contents.
+- Each shell start names a call. Command completion supplies a response.
+  Only an explicit integer from 0 through 255 supplies an exit. A declined
+  command needs no exit. A wrapper start or return is context only. A
+  successful turn does not settle an unresolved command or verify an effect.
+- In JSON mode watch emits a versioned session header, one entry per newly
+  committed receipt and a final snapshot on normal return. Receipt times
+  come from the journal clock. They include processing delays. They do not
+  measure native execution time. `lore session ID [--json]` rereads the
+  authorized session, including its receipt history and current snapshot.
+- EOF before a terminal turn or in a partial final line preserves the
+  committed prefix and records a disconnect. Ctrl+C stops just the reader
+  with exit 1 and attempts a bounded disconnect write. A hard kill may
+  leave only the prefix. Invalid framing or total limits yield exit 2.
+  Streaming output and prior commits can survive either error.
+- Refeed the same stream from its header, including the complete final
+  line. Old disconnects stay visible but consume no input position.
+  Identical projections retain their original receipts. A different
+  projection at a committed position disputes it and stops the import.
+  A competing writer that advanced the cursor forces a fresh read.
+  Never supply only a tail or rerun an uncertain action to obtain a result.

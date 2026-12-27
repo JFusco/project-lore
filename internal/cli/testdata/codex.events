@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"DEMO_SECRET-thread"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"type":"tool_call","id":"outer","tool":"exec_command"}}
+{"type":"item.started","item":{"type":"command_execution","id":"DEMO_SECRET-call","command":"DEMO_SECRET","status":"in_progress","exit_code":null}}
+{"type":"item.completed","item":{"type":"tool_call","id":"outer","tool":"exec_command"}}
+{"type":"item.completed","item":{"type":"command_execution","id":"DEMO_SECRET-call","status":"failed","aggregated_output":"DEMO_SECRET","exit_code":7}}
+{"type":"turn.completed","extra":{"text":"DEMO_SECRET"}}

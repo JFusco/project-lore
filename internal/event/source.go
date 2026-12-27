@@ -1,6 +1,6 @@
 package event
 
-// Source describes a versioned producer. No live adapter is enabled yet.
+// Source describes a versioned producer.
 type Source struct {
 	Client    string
 	Transport string
@@ -9,4 +9,6 @@ type Source struct {
 
 func Fixture() Source { return Source{Client: "fixture", Transport: "replay", Version: 1} }
 
-func (s Source) CanRecord() bool { return s == Fixture() }
+func CodexCLI() Source { return Source{Client: "codex-cli", Transport: "exec-json", Version: 1} }
+
+func (s Source) CanRecord() bool { return s == Fixture() || s == CodexCLI() }

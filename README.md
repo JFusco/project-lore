@@ -1,6 +1,6 @@
 # Project Lore
 
-A local evidence journal for coding agents. The CLI exercises interruption and recovery with synthetic inputs. An operator can approve a Git checkout explicitly. Live capture, advice and external delivery are disabled.
+A local evidence journal for coding agents. The CLI exercises interruption and recovery with synthetic inputs. An operator can approve a Git checkout explicitly. Always-on capture, advice and external delivery are disabled.
 
 ## Try it
 
@@ -30,7 +30,26 @@ Run these only at the exact root of a disposable Git checkout with a commit. Hel
 | `lore project status --json` | Check for a matching grant. A missing approval returns exit 1. |
 | `lore project forget --confirm` | Revoke this checkout and delete its managed data across revisions. This is irreversible. |
 
-All three accept `--json`. A new HEAD requires fresh approval. No command registers other worktrees or starts a service. Persistent session operations are internal APIs exercised with temporary fixtures. The replay CLI always stays ephemeral.
+These three commands accept `--json`. A new HEAD requires fresh approval. No command registers other worktrees or starts a service. The replay CLI always stays ephemeral.
+
+## Watch a synthetic Codex stream
+
+Build Lore above. From the approved root of a disposable checkout, run the
+following with `LORE_ROOT` pointing to the Lore source directory.
+
+```sh
+"$LORE_ROOT/bin/lore" watch --stdin < "$LORE_ROOT/internal/cli/testdata/codex.events"
+# Use the session number from the previous command.
+read -r SESSION
+"$LORE_ROOT/bin/lore" session "$SESSION" --json
+```
+
+Enter the local session number when the shell waits for input.
+Watch emits committed receipts as they arrive. Add `--json` for one JSON
+object per line. Refeeding the same fixture shows the existing session
+without repeating receipts. Exit 7 belongs to the simulated command.
+See [input and recovery limits](docs/observations.md#codex-cli-input).
+This is an explicit stdin reader. It never starts an agent or installs a hook.
 
 ## Navigation
 
