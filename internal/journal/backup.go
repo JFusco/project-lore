@@ -36,6 +36,9 @@ func digest(rows []event.Entry) ([]byte, error) {
 // outside the image, so replacing the recovery file cannot supply authority.
 func (s Session) Backup(ctx context.Context) error {
 	return s.access(ctx, func(tx *sql.Tx) error {
+		if err := s.checkObservationSize(ctx, tx); err != nil {
+			return err
+		}
 		rows, err := readEntries(ctx, tx, s.scope())
 		if err != nil {
 			return err

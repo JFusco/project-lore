@@ -49,6 +49,26 @@ func TestApprovalStaysWithCheckoutAndCommit(t *testing.T) {
 	t.Chdir(linked)
 	invoke(t, 1, nil, "project", "status")
 	invoke(t, 0, nil, "project", "approve")
+	reverse := filepath.Join(root, ".git", "worktrees", "linked", "gitdir")
+	valid, err := os.ReadFile(reverse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relative, err := filepath.Rel(filepath.Dir(reverse), linked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{linked, relative} {
+		if err := os.WriteFile(reverse, []byte(target+"/missing/../.git\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		invoke(t, 1, nil, "project", "status")
+		invoke(t, 1, nil, "project", "approve")
+	}
+	if err := os.WriteFile(reverse, valid, 0600); err != nil {
+		t.Fatal(err)
+	}
+	invoke(t, 0, nil, "project", "status")
 	copyDir := filepath.Join(base, "copy")
 	if err := os.CopyFS(copyDir, os.DirFS(linked)); err != nil {
 		t.Fatal(err)

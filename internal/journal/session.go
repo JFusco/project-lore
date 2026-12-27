@@ -4,9 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 
 	"github.com/JFusco/project-lore/internal/event"
 )
+
+var errIncomplete = errors.New("incomplete session observations")
 
 type Session struct {
 	parent Checkout
@@ -62,9 +65,26 @@ func (s Session) access(ctx context.Context, fn func(*sql.Tx) error) error {
 	})
 }
 
+func (s Session) checkObservationSize(ctx context.Context, tx *sql.Tx) error {
+	var complete bool
+	err := tx.QueryRowContext(ctx, `SELECT
+    (SELECT COALESCE(SUM(LENGTH(body)),0) FROM observations WHERE `+predicate+`) = size
+    FROM sessions WHERE id=?`, append(args(s.scope()), s.id)...).Scan(&complete)
+	if err != nil {
+		return err
+	}
+	if !complete {
+		return errIncomplete
+	}
+	return nil
+}
+
 func (s Session) Read(ctx context.Context) ([]event.Entry, error) {
 	var entries []event.Entry
 	err := s.access(ctx, func(tx *sql.Tx) error {
+		if err := s.checkObservationSize(ctx, tx); err != nil {
+			return err
+		}
 		var err error
 		entries, err = readEntries(ctx, tx, s.scope())
 		return err
@@ -86,9 +106,12 @@ func (s Session) Append(ctx context.Context, line []byte) (bool, error) {
 	}
 	added := false
 	err = s.access(ctx, func(tx *sql.Tx) error {
+		if err := s.checkObservationSize(ctx, tx); err != nil {
+			return err
+		}
 		r := s.parent.registry
-		inserted, writeErr := appendObservation(ctx, tx, s.scope(), e.Seq, body, r.now().UnixMilli())
-		if !inserted && writeErr != ErrConflict {
+		inserted, changed, writeErr := appendObservation(ctx, tx, s.scope(), e.Seq, body, r.now().UnixMilli())
+		if !changed {
 			return writeErr
 		}
 		// Never allow an older image to roll back a late result or a conflict.

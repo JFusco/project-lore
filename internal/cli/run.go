@@ -38,14 +38,14 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 			fmt.Fprintln(diagnostics, errInput)
 		}
 		return 2
+	case ctx.Err() != nil || errors.Is(err, context.Canceled):
+		fmt.Fprintln(diagnostics, "Interrupted.")
 	case errors.Is(err, project.ErrCheckout):
 		fmt.Fprintln(diagnostics, "Run this command at a Git checkout root with a commit.")
 	case errors.Is(err, journal.ErrDenied):
 		fmt.Fprintln(diagnostics, "No approval for this checkout and revision.")
 	case errors.Is(err, errFixtureRead):
 		fmt.Fprintln(diagnostics, errFixtureRead)
-	case errors.Is(err, context.Canceled):
-		fmt.Fprintln(diagnostics, "Interrupted.")
 	default:
 		fmt.Fprintln(diagnostics, "Local journal operation failed.")
 	}

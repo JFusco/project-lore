@@ -149,7 +149,7 @@ func (j *Journal) Append(ctx context.Context, s event.Scope, line []byte) (bool,
 		return false, err
 	}
 	defer tx.Rollback()
-	added, err := appendObservation(ctx, tx, s, e.Seq, body, time.Now().UnixMilli())
+	added, _, err := appendObservation(ctx, tx, s, e.Seq, body, time.Now().UnixMilli())
 	if err != nil && !errors.Is(err, ErrConflict) {
 		return false, err
 	}
@@ -159,37 +159,36 @@ func (j *Journal) Append(ctx context.Context, s event.Scope, line []byte) (bool,
 	return added, err
 }
 
-func appendObservation(ctx context.Context, tx *sql.Tx, s event.Scope, seq int64, body []byte, ms int64) (bool, error) {
+func appendObservation(ctx context.Context, tx *sql.Tx, s event.Scope, seq int64, body []byte, ms int64) (inserted, changed bool, err error) {
 	var last int64
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM observations WHERE "+predicate, args(s)...).Scan(&last); err != nil {
-		return false, err
+		return false, false, err
 	}
 	key := append(args(s), seq)
 	if seq <= last {
 		var prev []byte
 		var conflict bool
 		if err := tx.QueryRowContext(ctx, "SELECT body,conflict FROM observations WHERE "+predicate+" AND seq=?", key...).Scan(&prev, &conflict); err != nil {
-			return false, err
+			return false, false, err
 		}
 		if conflict {
-			return false, ErrConflict
+			return false, false, ErrConflict
 		}
 		if bytes.Equal(prev, body) {
-			return false, nil
+			return false, false, nil
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE observations SET conflict=1 WHERE "+predicate+" AND seq=?", key...); err != nil {
-			return false, err
+			return false, false, err
 		}
-		return false, ErrConflict
+		return false, true, ErrConflict
 	}
 	if seq != last+1 {
-		return false, ErrGap
+		return false, false, ErrGap
 	}
-	_, err := tx.ExecContext(ctx, "INSERT INTO observations(project,checkout,client,session,seq,received_ms,body) VALUES(?,?,?,?,?,?,?)", append(key, ms, body)...)
-	if err != nil {
-		return false, err
+	if _, err := tx.ExecContext(ctx, "INSERT INTO observations(project,checkout,client,session,seq,received_ms,body) VALUES(?,?,?,?,?,?,?)", append(key, ms, body)...); err != nil {
+		return false, false, err
 	}
-	return true, nil
+	return true, true, nil
 }
 
 func (j *Journal) Read(ctx context.Context, s event.Scope) ([]event.Entry, error) {
@@ -219,6 +218,10 @@ func readEntries(ctx context.Context, q querier, s event.Scope) ([]event.Entry, 
 		}
 		e, err := event.Decode(data)
 		if err != nil || seq != e.Seq || seq != int64(len(entries))+1 {
+			return nil, event.ErrInvalid
+		}
+		canonical, err := json.Marshal(e)
+		if err != nil || !bytes.Equal(canonical, data) {
 			return nil, event.ErrInvalid
 		}
 		r.Event = e

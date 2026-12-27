@@ -86,6 +86,13 @@ func (r *Registry) initialize(ctx context.Context, backup string) error {
 	if _, err := db.ExecContext(ctx, "ATTACH DATABASE ? AS recovery", backup); err != nil {
 		return err
 	}
+	var version int
+	if err := db.QueryRowContext(ctx, "PRAGMA recovery.user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version != 0 {
+		return ErrSchema
+	}
 	for _, query := range []string{"PRAGMA main.journal_mode=DELETE", "PRAGMA recovery.journal_mode=DELETE"} {
 		var mode string
 		if err := db.QueryRowContext(ctx, query).Scan(&mode); err != nil || mode != "delete" {
@@ -128,12 +135,13 @@ func (r *Registry) Resolve(ctx context.Context, root string) (Checkout, error) {
 }
 
 func (r *Registry) bind(ctx context.Context, root string, approve bool) (Checkout, error) {
-	id, err := project.Inspect(ctx, root)
-	if err != nil {
-		return Checkout{}, err
-	}
-	c := Checkout{registry: r, root: root, identity: id}
-	err = r.update(ctx, func(tx *sql.Tx) error {
+	c := Checkout{registry: r, root: root}
+	err := r.update(ctx, func(tx *sql.Tx) error {
+		id, err := project.Inspect(ctx, root)
+		if err != nil {
+			return err
+		}
+		c.identity = id
 		if approve {
 			_, err := tx.ExecContext(ctx, `INSERT INTO grants(checkout,project,repo,root,revision)
     VALUES(?,COALESCE((SELECT project FROM grants WHERE repo=? LIMIT 1),?),?,?,?)
@@ -143,7 +151,7 @@ func (r *Registry) bind(ctx context.Context, root string, approve bool) (Checkou
 				return err
 			}
 		}
-		err := tx.QueryRowContext(ctx, "SELECT project,checkout FROM grants WHERE repo=? AND root=? AND revision=?", id.Repository[:], id.Checkout[:], id.Revision[:]).Scan(&c.project, &c.checkout)
+		err = tx.QueryRowContext(ctx, "SELECT project,checkout FROM grants WHERE repo=? AND root=? AND revision=?", id.Repository[:], id.Checkout[:], id.Revision[:]).Scan(&c.project, &c.checkout)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrDenied
 		}
@@ -161,14 +169,14 @@ func (c Checkout) access(ctx context.Context, fn func(*sql.Tx) error) error {
 	if c.registry == nil {
 		return ErrDenied
 	}
-	id, err := project.Inspect(ctx, c.root)
-	if err != nil {
-		return err
-	}
-	if id != c.identity {
-		return ErrDenied
-	}
 	return c.registry.update(ctx, func(tx *sql.Tx) error {
+		id, err := project.Inspect(ctx, c.root)
+		if err != nil {
+			return err
+		}
+		if id != c.identity {
+			return ErrDenied
+		}
 		return authorized(ctx, tx, "SELECT 1 FROM grants WHERE project=? AND checkout=? AND repo=? AND root=? AND revision=?",
 			[]any{c.project, c.checkout, id.Repository[:], id.Checkout[:], id.Revision[:]}, fn)
 	})

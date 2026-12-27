@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JFusco/project-lore/internal/event"
+	"github.com/JFusco/project-lore/internal/journal"
 )
 
 // The writer deliberately stays open. Closing it early would hide the hang.
@@ -37,13 +40,29 @@ func TestInterruptWhileWaitingForMoreInput(t *testing.T) {
 	if _, err = io.WriteString(writer, "{\"v\":1,\"seq\":1,\"turn\":1,\"kind\":\"turn.started\"}\n"); err != nil {
 		t.Error(err)
 	}
-	// Wait until replay opened a database and installed the interrupt handler.
+	// The committed row shows that replay consumed the line while stdin is open.
+	scope := event.Scope{Project: 1, Checkout: 1, Session: 1, Client: "fixture"}
+	committed := false
 	for ctx.Err() == nil {
-		files, _ := filepath.Glob(filepath.Join(scratch, "*", "*.sqlite"))
-		if len(files) > 0 {
-			break
+		files, _ := filepath.Glob(filepath.Join(scratch, "*", "lore.sqlite"))
+		if len(files) == 1 {
+			db, err := journal.Open(ctx, filepath.Dir(files[0]))
+			if err == nil {
+				entries, err := db.Read(ctx, scope)
+				if closeErr := db.Close(); closeErr != nil {
+					t.Error(closeErr)
+				}
+				if err == nil && len(entries) == 1 && entries[0].Event.Seq == 1 {
+					committed = true
+					break
+				}
+			}
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	if !committed {
+		err := cmd.Wait()
+		t.Fatalf("first observation was not committed before the deadline: %v, stderr %q", err, diag.String())
 	}
 	if err = cmd.Process.Signal(os.Interrupt); err != nil {
 		t.Error(err)

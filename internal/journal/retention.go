@@ -57,13 +57,13 @@ func retire(ctx context.Context, tx *sql.Tx, where string, value int64) error {
 // Forget revokes just this physical checkout, including its previous revisions.
 // A new HEAD must not prevent an operator from deleting old observations.
 func (r *Registry) Forget(ctx context.Context, root string) error {
-	id, err := project.Inspect(ctx, root)
-	if err != nil {
-		return err
-	}
 	return r.update(ctx, func(tx *sql.Tx) error {
+		id, err := project.Inspect(ctx, root)
+		if err != nil {
+			return err
+		}
 		var checkout int64
-		err := tx.QueryRowContext(ctx, "SELECT checkout FROM grants WHERE repo=? AND root=?", id.Repository[:], id.Checkout[:]).Scan(&checkout)
+		err = tx.QueryRowContext(ctx, "SELECT checkout FROM grants WHERE repo=? AND root=?", id.Repository[:], id.Checkout[:]).Scan(&checkout)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrDenied
 		}

@@ -92,9 +92,10 @@ func Inspect(ctx context.Context, root string) (Identity, error) {
 		}
 		back := strings.TrimSuffix(string(data), "\n")
 		if !filepath.IsAbs(back) {
-			back = filepath.Join(gitDir, back)
+			// Keep every component so resolution checks it before any "..".
+			back = gitDir + string(filepath.Separator) + back
 		}
-		if filepath.Clean(back) != dot {
+		if resolved, err := physical(back); err != nil || resolved != dot {
 			return id, ErrCheckout
 		}
 	}

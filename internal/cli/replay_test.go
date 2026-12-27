@@ -2,10 +2,12 @@ package cli_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -107,4 +109,19 @@ func TestReplayFailureExposesNoPartialReport(t *testing.T) {
 		invoke(t, 1, io.MultiReader(strings.NewReader(prefix), iotest.ErrReader(errors.New("DEMO_SECRET"))), "replay", "--json")
 	}
 	invoke(t, 2, nil, "project", "forget", "--DEMO_SECRET")
+}
+
+func TestReplayCancellationTakesPrecedenceOverLocalFailure(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	args := []string{"replay", "--json"}
+	if got := invoke(t, 1, nil, args...); got != "Local journal operation failed.\n" {
+		t.Fatalf("active replay diagnostic = %q", got)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var out, diag bytes.Buffer
+	if code := cli.Run(ctx, args, nil, &out, &diag); code != 1 || out.Len() != 0 || diag.String() != "Interrupted.\n" {
+		t.Fatalf("cancelled replay: exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
+	}
 }
