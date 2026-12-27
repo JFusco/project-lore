@@ -1,6 +1,8 @@
 ---
 topics: [recovery]
 plans: [2026-12-27-04-desktop-stop-and-recovery-257db686a8.md]
+issue: 'https://github.com/jfusco/project-lore/issues/8'
+issues: ['https://github.com/jfusco/project-lore/issues/8']
 ---
 
 # Preserve uncertainty across Stop and Continue
