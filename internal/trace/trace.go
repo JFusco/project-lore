@@ -17,6 +17,8 @@ type Call struct {
 	Response  string `json:"tool_response"`
 	Process   string `json:"process"`
 	Exit      *int   `json:"exit,omitempty"`
+	ExitedOn  int64  `json:"exited_on_turn,omitempty"`
+	HasWait   bool   `json:"has_wait,omitempty"`
 	Check     string `json:"effect_check"`
 	CheckedOn int64  `json:"checked_on_turn,omitempty"`
 	Disputed  bool   `json:"disputed"`
@@ -148,7 +150,9 @@ func Build(entries []event.Entry) Snapshot {
 					c.Disputed = true
 					c.Process = "conflict"
 					c.Exit = nil
-				} else {
+					c.ExitedOn = 0
+				} else if c.Exit == nil {
+					c.ExitedOn = e.Turn
 					c.Exit = e.Exit
 					c.Process = "exited"
 				}
@@ -170,15 +174,24 @@ func Build(entries []event.Entry) Snapshot {
 			}
 		}
 	}
+	// Link waits before counting unresolved calls. The original action
+	// normally appears first, and a missing liveness sample cannot settle it.
+	for i := range s.Calls {
+		wait := &s.Calls[i]
+		if wait.WaitFor == 0 || ambiguous[key{wait.Turn, wait.ID}] {
+			continue
+		}
+		ref := key{wait.Turn, wait.WaitFor}
+		idx, found := calls[ref]
+		if !found || s.Calls[idx].Target != wait.Target || s.Calls[idx].Operation == "wait" || ambiguous[ref] {
+			s.Gaps++
+			wait.Disputed = true
+			continue
+		}
+		s.Calls[idx].HasWait = true
+	}
 	for i := range s.Calls {
 		c := &s.Calls[i]
-		if c.WaitFor != 0 {
-			idx, found := calls[key{c.Turn, c.WaitFor}]
-			if !found || s.Calls[idx].Target != c.Target || s.Calls[idx].Operation == "wait" || ambiguous[key{c.Turn, c.WaitFor}] {
-				s.Gaps++
-				c.Disputed = true
-			}
-		}
 		if c.Response == "denied" && (c.Process != "unknown" || c.Check == "passed") && !c.Disputed {
 			c.Disputed = true
 			s.Conflicts++
@@ -186,7 +199,7 @@ func Build(entries []event.Entry) Snapshot {
 		// A terminal interrupt on a wait settles only the wait. For a write,
 		// missing effect evidence remains unresolved even after a clean exit.
 		missingEffect := c.Operation == "write" && c.Response != "denied" && (c.Check == "unknown" || c.Check == "wrong_target")
-		missingExit := c.Operation == "shell" && c.Response != "denied" && c.Exit == nil
+		missingExit := (c.Operation == "shell" || c.HasWait) && c.Response != "denied" && c.Exit == nil
 		if c.Disputed || c.Response == "unknown" || missingExit || missingEffect || c.Process == "last_seen_running" {
 			s.UnresolvedCalls++
 		}

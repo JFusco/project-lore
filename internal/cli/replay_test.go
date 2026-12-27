@@ -43,6 +43,7 @@ func TestStopContinueAndLateExit(t *testing.T) {
 			Exit      *int
 			Effect    string `json:"effect_check"`
 			Checked   int    `json:"checked_on_turn"`
+			ExitedOn  int    `json:"exited_on_turn"`
 			Response  string `json:"tool_response"`
 			WaitFor   int    `json:"wait_for"`
 		}
@@ -51,8 +52,10 @@ func TestStopContinueAndLateExit(t *testing.T) {
 		Cursor, Gaps, Conflicts int
 	}
 	var report struct {
-		Before   snapshot `json:"before_restart"`
-		Snapshot snapshot
+		Client, Source string
+		Before         snapshot `json:"before_restart"`
+		Continued      snapshot `json:"after_continue"`
+		Snapshot       snapshot
 	}
 	decode := func(out string) {
 		t.Helper()
@@ -62,6 +65,13 @@ func TestStopContinueAndLateExit(t *testing.T) {
 		}
 	}
 	decode(invoke(t, 0, nil, "demo", "--json"))
+	if report.Client != "codex-desktop" || report.Source != "synthetic" {
+		t.Fatal("missing demo origin")
+	}
+	c := report.Continued
+	if len(c.Calls) != 4 || c.Calls[1].Exit != nil || c.Calls[1].Effect != "passed" || c.Unresolved != 1 || c.Cursor >= report.Snapshot.Cursor {
+		t.Fatal(c)
+	}
 	b := report.Before
 	if b.Cursor != 10 || b.Unresolved != 1 || len(b.Calls) != 3 || b.Calls[1].Exit != nil || b.Calls[1].Effect != "unknown" || b.Calls[1].Process != "last_seen_running" {
 		t.Fatal(b)
@@ -91,7 +101,7 @@ func TestStopContinueAndLateExit(t *testing.T) {
 			if w.Exit != nil || w.Process != "last_seen_running" || s.Unresolved != 1 {
 				t.Fatal(s)
 			}
-		} else if w.Exit == nil || *w.Exit != 1 || w.Process != "exited" || s.Unresolved != 0 || s.Cursor != 16 {
+		} else if w.Exit == nil || *w.Exit != 1 || w.Process != "exited" || w.ExitedOn != 2 || s.Unresolved != 0 || s.Cursor != 16 {
 			t.Fatal(mode, s)
 		}
 	}
@@ -123,5 +133,44 @@ func TestReplayCancellationTakesPrecedenceOverLocalFailure(t *testing.T) {
 	var out, diag bytes.Buffer
 	if code := cli.Run(ctx, args, nil, &out, &diag); code != 1 || out.Len() != 0 || diag.String() != "Interrupted.\n" {
 		t.Fatalf("cancelled replay: exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
+	}
+}
+
+// Stop can lose both process samples. A wait still identifies the action
+// whose exit is missing, even when Continue independently verifies its effect.
+func TestWaitWithoutProcessSamples(t *testing.T) {
+	const stream = `{"v":1,"seq":1,"turn":1,"kind":"turn.started"}
+{"v":1,"seq":2,"turn":1,"kind":"call.started","call":1,"op":"write","target":1}
+{"v":1,"seq":3,"turn":1,"kind":"call.returned","owner":1,"call":1,"result":"ok"}
+{"v":1,"seq":4,"turn":1,"kind":"call.started","call":2,"op":"wait","target":1,"wait_for":1}
+{"v":1,"seq":5,"turn":1,"kind":"call.returned","owner":1,"call":2,"result":"interrupted"}
+{"v":1,"seq":6,"turn":1,"kind":"turn.interrupted"}
+{"v":1,"seq":7,"turn":2,"kind":"turn.started"}
+{"v":1,"seq":8,"turn":2,"kind":"check.finished","owner":1,"call":1,"target":1,"result":"passed"}
+{"v":1,"seq":9,"turn":2,"kind":"turn.completed"}
+`
+	var report struct {
+		Client   string
+		Snapshot struct {
+			Unresolved int `json:"unresolved_calls"`
+			Calls      []struct {
+				HasWait bool `json:"has_wait"`
+				Exit    *int
+				Process string
+				Effect  string `json:"effect_check"`
+			}
+		}
+	}
+	out := invoke(t, 0, strings.NewReader(stream), "replay", "--json")
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatal(err)
+	}
+	s := report.Snapshot
+	if report.Client != "" || s.Unresolved != 1 || len(s.Calls) != 2 {
+		t.Fatal(out)
+	}
+	write := s.Calls[0]
+	if !write.HasWait || write.Exit != nil || write.Process != "unknown" || write.Effect != "passed" {
+		t.Fatal(out)
 	}
 }
