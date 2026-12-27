@@ -7,4 +7,5 @@ Executed-plan bodies are archived beside this file. Every historical candidate r
 | 2026-12-27 | [Foundation scope](./2026-12-27-foundation-scope-f86f0fc110.md) | implemented | commit 9487737 | recovery <!-- plan:f86f0fc1101de6bb197976114ddd25576af6cae769de947aed628c4ad1e59d44 --> |
 | 2026-12-27 | [Project identity and lifecycle](./2026-12-27-project-identity-and-lifecycle-ccb5d36443.md) | implemented | commit 6faab30 | lifecycle <!-- plan:ccb5d36443da25bc31e4d3b3b4efd1b208fc4744bff96b5cc62802c3a84d3bc4 --> |
 | 2026-12-27 | [03 Codex CLI capture](./2026-12-27-03-codex-cli-capture-7c0a00de52.md) | implemented | cmd/lore/watch_test.go and internal/cli/session_test.go | codex-cli <!-- plan:7c0a00de52d740474e335b1e956c1e9081745b309bf488d8019549e778012398 --> |
+| 2026-12-27 | [04 Desktop Stop and recovery](./2026-12-27-04-desktop-stop-and-recovery-257db686a8.md) | partial | internal/cli/replay_test.go, internal/trace/trace.go and the disposable waiter interruption exercise | recovery <!-- plan:257db686a849c3c495d1785dbeb7a7ef93d1c47130cd53a9ee60f7841e61c0c8 --> |
 <!-- wiki-plan-rows -->

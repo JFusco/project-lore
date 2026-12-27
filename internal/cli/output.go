@@ -10,12 +10,15 @@ import (
 )
 
 type report struct {
-	Version    int             `json:"version"`
-	Mode       string          `json:"mode"`
-	Go         string          `json:"go"`
-	FTS5       bool            `json:"fts5"`
-	Checkpoint *trace.Snapshot `json:"before_restart,omitempty"`
-	Snapshot   *trace.Snapshot `json:"snapshot,omitempty"`
+	Version       int             `json:"version"`
+	Mode          string          `json:"mode"`
+	Go            string          `json:"go"`
+	FTS5          bool            `json:"fts5"`
+	Client        string          `json:"client,omitempty"`
+	Source        string          `json:"source,omitempty"`
+	Checkpoint    *trace.Snapshot `json:"before_restart,omitempty"`
+	AfterContinue *trace.Snapshot `json:"after_continue,omitempty"`
+	Snapshot      *trace.Snapshot `json:"snapshot,omitempty"`
 }
 
 func display(out io.Writer, r report, machine bool) error {
@@ -25,10 +28,18 @@ func display(out io.Writer, r report, machine bool) error {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "Lore  %s  ·  SQLite FTS5 ready  ·  live capture off\n", r.Go)
 	if r.Checkpoint != nil {
-		printTrace(&b, "Before restart", r.Checkpoint)
+		fmt.Fprintln(&b, "Codex Desktop · synthetic session")
+		printTrace(&b, "Stop · before restart", r.Checkpoint)
+	}
+	if r.AfterContinue != nil {
+		printTrace(&b, "Continue · before exit", r.AfterContinue)
 	}
 	if r.Snapshot != nil {
-		printTrace(&b, "Synthetic replay", r.Snapshot)
+		label := "Synthetic replay"
+		if r.Mode == "demo" {
+			label = "Late exit"
+		}
+		printTrace(&b, label, r.Snapshot)
 	}
 	_, err := io.Copy(out, &b)
 	return err
@@ -48,11 +59,16 @@ func printTrace(w io.Writer, label string, s *trace.Snapshot) {
 		if c.WaitFor != 0 {
 			fmt.Fprintf(w, "  waiting_for=C%d", c.WaitFor)
 		}
-		if c.Process != "unknown" || c.Operation == "write" {
+		if c.Process != "unknown" || c.Operation == "write" || c.HasWait {
 			fmt.Fprintf(w, "  process=%s", c.Process)
 		}
 		if c.Exit != nil {
 			fmt.Fprintf(w, "  exit=%d", *c.Exit)
+			if c.ExitedOn > c.Turn {
+				fmt.Fprintf(w, " on T%d", c.ExitedOn)
+			}
+		} else if c.HasWait && c.Response != "denied" {
+			fmt.Fprint(w, "  exit=unknown")
 		}
 		if c.CheckedOn != 0 {
 			fmt.Fprintf(w, "  effect=%s on T%d", c.Check, c.CheckedOn)

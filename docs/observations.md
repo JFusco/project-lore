@@ -32,6 +32,25 @@ A known interrupted wait may coexist with a running process. Missing responses, 
 
 The replay checker consumes synthetic verdicts. It does not independently inspect a real artifact or prove the identity of a checker. Real checks require project, revision and source bindings. The journal never executes input. The CLI exits zero for a valid report, two for bad arguments or rejected input and one for a local failure.
 
+## Desktop recovery example
+
+Only the embedded `lore demo` fixture identifies its modeled client as
+`codex-desktop` with source `synthetic`. It does not read Desktop sessions.
+The `before_restart`, `after_continue` and final `snapshot` views show
+what the journal could establish at each step. A replay supplied on stdin
+has no trusted client identity.
+
+A valid wait link marks its original call with `has_wait`. Apart from a
+denied operation, a linked call stays unresolved without an explicit exit,
+even if all process samples went missing and a later check passed. The
+wait itself may already have returned. `exited_on_turn` identifies when
+the exit was first observed. Disagreeing exits remove the exit and its
+observation turn. The original turn stays interrupted.
+
+These additive report fields require no storage migration. Older readers
+omit the middle view and may undercount unresolved calls. Demo data is
+temporary. Reopening the journal does not prove unattended reconnection.
+
 ## Codex CLI input
 
 `lore watch --stdin [--json]` accepts a single fresh, one-turn stream in the

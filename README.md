@@ -16,7 +16,13 @@ Use Go 1.27.5, Git and Node 24.14 for local development. The wrapper also recogn
 ./bin/lore project --help
 ```
 
-The demo records a write, a wait and an interruption, reopens SQLite and redelivers the stream. Follow T1/C2. Its process survived Stop. The next turn checks the effect. The simulated process exit arrives last. There is one write.
+The demo replays a synthetic Codex Desktop interruption. Follow T1/C2.
+
+| Stage | Evidence |
+|---|---|
+| Stop | The wait was interrupted. The original process was last seen running. |
+| Continue | After reopening SQLite, a check on turn 2 confirms the intended effect. The exit is still unknown. |
+| Late exit | The original process exited with code 1. The check still stands. Only one write was recorded. |
 
 Doctor, demo and replay use owner-only temporary databases. Replay reads synthetic v1 records from stdin and prints a report only after the final record. Ctrl+C interrupts the local reader without sending instructions to an agent.
 

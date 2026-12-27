@@ -15,4 +15,9 @@ A disputed turn ending leaves the turn in conflict. A disputed call start blocks
 
 The next turn should inspect the existing effect before any retry decision. The recorder is passive. Hold uncertain evidence out of future recommendations.
 
+If a wait identifies an original command but process samples are missing,
+keep the exit unknown until it is observed directly. A later effect check
+can pass while that command is still unresolved. See the
+[Desktop recovery exercise](../journal/2026-12-27-desktop-recovery.md).
+
 [Checkout lifecycle](lifecycle.md) · [Foundation journal](../journal/2026-12-27.md) · [Index](../INDEX.md)

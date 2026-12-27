@@ -60,6 +60,10 @@ func exercise(ctx context.Context, mode string, in io.Reader) (r report, err err
 		return r, nil
 	}
 	if mode == "demo" {
+		// Only this embedded fixture has known Desktop provenance. Never
+		// infer a client from arbitrary replay input or enable live access.
+		scope.Client = "codex-desktop"
+		r.Client, r.Source = scope.Client, "synthetic"
 		if err = ingest(ctx, db, scope, in, 10); err != nil {
 			return r, err
 		}
@@ -84,6 +88,16 @@ func exercise(ctx context.Context, mode string, in io.Reader) (r report, err err
 	entries, err := db.Read(ctx, scope)
 	if err != nil {
 		return r, err
+	}
+	if mode == "demo" {
+		// Show the state at Continue before the late process exit arrived.
+		for i, row := range entries {
+			if row.Event.Kind == "turn.completed" && row.Event.Turn == 2 {
+				continued := trace.Build(entries[:i+1])
+				r.AfterContinue = &continued
+				break
+			}
+		}
 	}
 	snapshot := trace.Build(entries)
 	r.Snapshot = &snapshot
