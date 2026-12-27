@@ -22,6 +22,8 @@ Within a scope, seq is a contiguous normalized position from one, independent of
 
 When a record arrives later, `turn` identifies the observation turn and `owner` names the originating turn. When present, `owner` must be less than or equal to `turn`. Neither a similar filename nor the closest timestamp establishes a join. Late evidence updates only its matching call. Multiple starts reusing an alias or contradictory terminal evidence require review. Results lacking a start remain gaps until a matching start appears.
 
+A disputed `turn.started` cannot establish a turn. Unless an undisputed start exists, the trace omits that turn and counts otherwise undisputed records observed on it or results owned by it as gaps. Calls remain visible with unknown outcomes.
+
 A journal dispute on a call start retains the call as disputed and prevents outcomes from being linked to it. A disputed response, process observation or check marks the matching call disputed and its value is ignored. A disputed terminal observation keeps a known turn in conflict even if another terminal observation is undisputed.
 
 ## Interpreting replay

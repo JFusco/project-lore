@@ -9,6 +9,8 @@ A user can interrupt a wait and still leave its process alive. Keep these questi
 
 A disconnect counts as a gap even if the turn start is missing. A check of a different target leaves the intended effect unverified.
 
+A disputed `turn.started` cannot establish a turn. Unless an undisputed start exists, the trace omits that turn and counts otherwise undisputed records observed on it or results owned by it as gaps. Calls remain visible with unknown outcomes.
+
 A disputed turn ending leaves the turn in conflict. A disputed call start blocks outcome attribution. A disputed response, process observation or check marks its call unresolved and supplies no outcome.
 
 The next turn should inspect the existing effect before any retry decision. The recorder is passive. Hold uncertain evidence out of future recommendations.

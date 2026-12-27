@@ -193,3 +193,26 @@ func TestContradictoryTurnsStayDisputed(t *testing.T) {
 		}
 	}
 }
+
+func TestDisputedTurnStartNeedsIndependentStart(t *testing.T) {
+	interrupted := event.Event{Turn: 1, Kind: "turn.interrupted"}
+	rows := journalEntries(start, interrupted)
+	rows[0].Conflicted = true
+	s := Build(rows)
+	if len(s.Turns) != 0 || s.Conflicts != 1 || s.Gaps != 1 {
+		t.Fatal(s)
+	}
+	late := returned
+	late.Turn = 2
+	rows = journalEntries(start, call, interrupted, event.Event{Turn: 2, Kind: "turn.started"}, late)
+	rows[0].Conflicted = true
+	s = Build(rows)
+	if len(s.Turns) != 1 || s.Turns[0].ID != 2 || s.Conflicts != 1 || s.Gaps != 3 || len(s.Calls) != 1 || s.Calls[0].Response != "unknown" || s.UnresolvedCalls != 1 {
+		t.Fatal(s)
+	}
+	rows = append(rows, journal.Entry{Event: start})
+	s = Build(rows)
+	if len(s.Turns) != 2 || s.Turns[1] != (Turn{1, "interrupted"}) || s.Conflicts != 1 || s.Gaps != 0 || s.Calls[0].Response != "ok" {
+		t.Fatal(s)
+	}
+}
