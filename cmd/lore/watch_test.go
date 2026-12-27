@@ -33,7 +33,9 @@ func TestWatchInterruptWithOpenPipe(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Chdir(t.TempDir())
 	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "test"}} {
-		if b, err := exec.CommandContext(ctx, "git", args...).CombinedOutput(); err != nil {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatal(err, string(b))
 		}
 	}

@@ -65,10 +65,11 @@ func Watch(ctx context.Context, c journal.Checkout, in io.Reader, notify Notify)
 	if err != nil {
 		return 0, err
 	}
-	if err := notify(s.ID(), nil); err != nil {
-		return 0, err
-	}
 	w := watcher{s, notify, previous, 0, int64(len(previous))}
+	if err := notify(s.ID(), nil); err != nil {
+		w.notify = nil
+		return 0, errors.Join(err, w.disconnect(ctx))
+	}
 	return s.ID(), w.consume(ctx, r, limited)
 }
 
@@ -76,7 +77,8 @@ func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.Limi
 	var t turn
 	for n := 1; ; n++ {
 		line, err := readLine(r)
-		if limited.N == 0 || n >= maxLines && err == nil {
+		// Read-ahead can leave the extra byte buffered after a complete record.
+		if limited.N == 0 && r.Buffered() == 0 || n >= maxLines && err == nil {
 			return errors.Join(ErrStream, w.disconnect(ctx))
 		}
 		if err != nil {
@@ -97,10 +99,7 @@ func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.Limi
 		}
 		for _, p := range t.project(f) {
 			if err := w.record(ctx, p); err != nil {
-				if ctx.Err() != nil {
-					return errors.Join(err, w.disconnect(ctx))
-				}
-				return err
+				return errors.Join(err, w.disconnect(ctx))
 			}
 		}
 	}
@@ -122,6 +121,9 @@ func (w *watcher) record(ctx context.Context, p projection) error {
 		return nil
 	}
 	w.cursor++
+	if w.notify == nil {
+		return nil
+	}
 	return w.notify(w.session.ID(), &row)
 }
 
