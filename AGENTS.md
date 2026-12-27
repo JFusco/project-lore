@@ -7,11 +7,10 @@ across interruptions and surface guidance only when the evidence supports it.
 Use [the roadmap](docs/roadmap.md) to identify the current review unit.
 Planned capabilities do not grant permission to enable them.
 
-**Local development only.** Use disposable checkouts and synthetic input.
-Keep real sessions, providers, global hooks, background watchers, external
-delivery and automatic learning off. Do not configure a remote, publish,
-register a real checkout or enroll this project in The Office. A future
-integration requires separate authorization.
+**Public source, private data.** Use disposable checkouts and synthetic
+input. Keep live capture, external data delivery, global hooks and automatic
+learning off. Do not enroll Lore in The Office. Only the repository delivery
+workflows in [the delivery guide](docs/delivery.md) are active.
 
 ## Before editing
 
@@ -124,10 +123,14 @@ at most 72 characters. Explain non-obvious tradeoffs. Flag breaking changes.
 
 ## Git delivery flow
 
-1. Start from current local `main`. Use `codex/<short-slug>` or an assigned
-   branch. Keep the local review unit tied to one roadmap objective.
+1. Start from current `main`. For GitHub delivery, reuse or create the scoped
+   issue, check saved labels and use `codex/<issue>-<slug>`. Keep local
+   experiments isolated. Install the repository hooks with
+   `./scripts/install-hooks`. Never push directly to an existing main branch.
 2. Inspect the complete diff against the intended base and the staged
    changes. Commit only intended files. Keep generated and runtime data out.
+   Use the PR template with the closing issue reference and check the saved
+   result. Verify Quality, Commit message lint and Wiki integrity on the head.
 3. Resolve findings with source and behavioral evidence. Record the reviewed
    revision, checks, follow-up changes, remaining risks and rollback path.
    A later fix does not change an earlier review verdict.
@@ -141,15 +144,31 @@ A writer commits only to its assigned candidate. The harness owns publication,
 board transitions, review routing, merge and closeout. No competing delivery
 path. A board assignment never grants capture or data access.
 
-## Context wiki and Graphify
+## Graphify repository workflow
 
-Inspect source for current behavior. For rationale, start at the
-[wiki index](wiki/INDEX.md) and follow only relevant links. Keep executed
-plans in `wiki/plans/archive/`, update the journal and affected topics in the
-same change, and maintain reciprocal relative links. Use the local Go wiki
-check in `./scripts/verify`. Keep the wiki portable for a separate reader.
+Use the code map for orientation. Confirm behavior in source. GitHub alone
+refreshes the map after maintained Go files change on main. Keep the four
+code-only outputs and bot-owned updates separate from authored changes.
+Respect `.graphifyignore`. Keep caches, local configuration, telemetry and
+fixtures out of the map. Do not install Graphify agent hooks.
 
-Graphify is a derived code map. Respect `.graphifyignore` and exclude fixtures,
-logs, private state and generated output. No local rebuild hooks, publishing,
-reader configuration or editor state in Git. Keep future automation separate
-from authored documentation.
+<!-- wiki-skill:start -->
+## Context wiki
+
+Use `wiki/` as this repository's durable record of executed plans, decisions, and substantive change history. Never bulk-load `wiki/`.
+
+- For an exact current-code, file, symbol, or command question, inspect the named source or use targeted source `rg`; do not load history.
+- For a direct single-topic history or rationale question, start at `wiki/INDEX.md` when it exists and open only the page it routes to.
+- Only for a cross-page why, wiring, ownership, or impact question, run `node scripts/wiki/navigate.cjs --intent why --query "<terms>"` before opening wiki pages. Use `wiring` for ownership/dependencies and `impact` for change scope.
+- Query with exact slugs, identifiers, symbols, or repository-qualified GitHub references. Never use a bare issue or PR number such as `#123`.
+- When both endpoints are known, use exact `--from` and `--to` node IDs.
+- Trust the router's deterministic weighted shortest route, which accounts for relationship cost, hubs, and page bytes. Open only its itinerary; never add candidates, neighbors, or adjacent pages.
+- Read itinerary pages sequentially, never speculatively in parallel, and stop as soon as the answer is grounded.
+- If resolution is ambiguous, rerun with one returned exact ID; never open every candidate.
+- Never use `grep`, `find`, or recursive `rg` as initial wiki discovery. After a router miss, run at most one root-scoped exact search: `rg -n --fixed-strings "<exact term>" wiki/`. If it fails, inspect one known source path or ask one focused question; never widen the search.
+- After executing a Claude, Codex, or Cursor plan, archive it and add the journal/topic updates in the same delivery per `wiki/MECHANICS.md`.
+- Run `node scripts/wiki/discover-plans.cjs` to recover missed plans and `node scripts/wiki/check.cjs` before completion.
+- The router builds relationships directly from Markdown under `wiki/`; never add code nodes.
+
+This managed block was installed for Codex, Cursor, and Claude (via `@AGENTS.md` in `CLAUDE.md`).
+<!-- wiki-skill:end -->

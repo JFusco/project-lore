@@ -1,3 +1,13 @@
+---
+status: "implemented"
+executed: true
+evidence: ["commit 6faab30"]
+source_tool: "codex"
+source: "docs/roadmap.md"
+topics: ["lifecycle"]
+digest: "ccb5d36443da25bc31e4d3b3b4efd1b208fc4744bff96b5cc62802c3a84d3bc4"
+---
+
 # Project identity and lifecycle
 
 1. Separate the executable, CLI, identity inspection and journal operations.
@@ -10,4 +20,4 @@
 5. Keep capture and external integrations disabled. Document the local
    delivery rules and boundaries for later contributors.
 
-[Lifecycle](../../topics/lifecycle.md) · [Journal](../../journal/2026-12-27.md) · [Index](../../INDEX.md)
+[Lifecycle](../topics/lifecycle.md) · [Journal](../journal/2026-12-27.md) · [Index](../INDEX.md)

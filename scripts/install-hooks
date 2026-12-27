@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+old=$(git config --get core.hooksPath || true)
+case "$old" in
+  .githooks) ;;
+  '') for hook in "$(git rev-parse --git-common-dir)"/hooks/*; do
+        case "$hook" in *.sample) continue;; esac
+        if [ -f "$hook" ] && [ -x "$hook" ]; then echo 'Existing hooks need manual integration.' >&2; exit 1; fi
+      done ;;
+  *) echo 'Existing hook path needs manual integration.' >&2; exit 1 ;;
+esac
+git config --local core.hooksPath .githooks

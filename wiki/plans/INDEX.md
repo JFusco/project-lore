@@ -1,0 +1,9 @@
+# Plan ledger
+
+Executed-plan bodies are archived beside this file. Every historical candidate remains represented here after audit, including candidates that were not implemented or were outside this repository.
+
+| Date | Plan | Status | Evidence | Topics |
+| --- | --- | --- | --- | --- |
+| 2026-12-27 | [Foundation scope](./2026-12-27-foundation-scope-f86f0fc110.md) | implemented | commit 9487737 | recovery <!-- plan:f86f0fc1101de6bb197976114ddd25576af6cae769de947aed628c4ad1e59d44 --> |
+| 2026-12-27 | [Project identity and lifecycle](./2026-12-27-project-identity-and-lifecycle-ccb5d36443.md) | implemented | commit 6faab30 | lifecycle <!-- plan:ccb5d36443da25bc31e4d3b3b4efd1b208fc4744bff96b5cc62802c3a84d3bc4 --> |
+<!-- wiki-plan-rows -->

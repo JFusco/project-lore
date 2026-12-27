@@ -4,9 +4,10 @@ A local evidence journal for coding agents. The CLI exercises interruption and r
 
 ## Try it
 
-Use Go 1.27.5 and Git on macOS. The wrapper also recognizes the pinned toolchain in the user cache. The first build can fetch dependencies.
+Use Go 1.27.5, Git and Node 24.14 for local development. The wrapper also recognizes the pinned toolchain in the user cache. The first build can fetch dependencies.
 
 ```sh
+./scripts/install-hooks
 ./scripts/verify
 ./scripts/go build -trimpath -o bin/lore ./cmd/lore
 ./bin/lore doctor
@@ -32,6 +33,9 @@ Run these only at the exact root of a disposable Git checkout with a commit. Hel
 All three accept `--json`. A new HEAD requires fresh approval. No command registers other worktrees or starts a service. Persistent session operations are internal APIs exercised with temporary fixtures. The replay CLI always stays ephemeral.
 
 ## Navigation
+
+- [Repository delivery and hooks](docs/delivery.md)
+- [Project overview](wiki/topics/overview.md)
 
 - [Architecture and data lifecycle](docs/lifecycle.md)
 - [Observation contract](docs/observations.md)

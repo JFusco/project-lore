@@ -41,6 +41,11 @@ func TestWikiLinks(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		// Merged PRs create standalone journal entries with frontmatter links.
+		// The managed wiki checker validates those relationships.
+		if filepath.Dir(rel) == "journal" && strings.Contains(d.Name(), "-pr-") {
+			return nil
+		}
 		if strings.HasSuffix(p, ".md") && !found[rel] {
 			t.Errorf("unreachable wiki page %s", rel)
 		}

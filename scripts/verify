@@ -10,6 +10,7 @@ if [ -n "$changes" ]; then printf 'Run gofmt on\n%s\n' "$changes" >&2; exit 1; f
 "$go" mod tidy -diff
 "$go" vet ./...
 "$go" test -count=1 ./...
+if [ "${1:-}" != --code ]; then node scripts/wiki/check.cjs; fi
 git diff --check
 git diff --cached --check
 files=$(git ls-files --cached --others --exclude-standard)
