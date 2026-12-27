@@ -1,0 +1,16 @@
+*
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+**/testdata/
+**/*_test.go
+**/*.json
+**/*.jsonl
+**/*.md
+**/generated/
+**/private/
+**/fixtures/
+**/.env*
+**/*.db*
+**/*.sqlite*

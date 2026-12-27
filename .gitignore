@@ -1,0 +1,26 @@
+# Runtime and operator data
+.env*
+.local/
+.lore/
+private/
+state/
+data/
+sessions/
+reports/
+research_notes/
+**/.obsidian/
+**/.DS_Store
+*.db*
+*.sqlite*
+*.jsonl
+*.ndjson
+*.log
+*.trace
+*.pem
+*.key
+# Local builds and generated maps
+/bin/
+/lore
+*.test
+*.out
+graphify-out/
