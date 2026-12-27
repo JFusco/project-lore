@@ -116,3 +116,10 @@ func Decode(line []byte) (Event, error) {
 	}
 	return e, nil
 }
+
+// Entry is a validated observation with the local receipt and dispute state.
+type Entry struct {
+	Event      Event `json:"event"`
+	ReceivedMS int64 `json:"received_ms"`
+	Conflicted bool  `json:"conflicted"`
+}

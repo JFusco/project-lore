@@ -23,7 +23,7 @@ trap 'rm -rf "$scratch"' EXIT
 CGO_ENABLED=0 "$go" build -trimpath -o "$scratch/lore" ./cmd/lore
 "$scratch/lore" doctor
 "$scratch/lore" demo --json > "$scratch/demo"
-"$scratch/lore" replay --json < cmd/lore/testdata/stop.events > "$scratch/replay"
+"$scratch/lore" replay --json < internal/cli/testdata/stop.events > "$scratch/replay"
 if printf '%s\n' '{"v":1,"seq":1,"turn":1,"kind":"turn.started","prompt":"PRIVATE_PROBE"}' | "$scratch/lore" replay --json > "$scratch/out" 2> "$scratch/err"; then
   echo 'Unsafe input accepted.' >&2
   exit 1

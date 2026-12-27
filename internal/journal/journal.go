@@ -26,12 +26,6 @@ var (
 
 type Journal struct{ db *sql.DB }
 
-type Entry struct {
-	Event      event.Event `json:"event"`
-	ReceivedMS int64       `json:"received_ms"`
-	Conflicted bool        `json:"conflicted"`
-}
-
 func private(p string, dir bool) bool {
 	info, err := os.Lstat(p)
 	if err != nil || (dir && !info.IsDir()) || (!dir && !info.Mode().IsRegular()) || info.Mode().Perm()&0077 != 0 {
@@ -44,20 +38,32 @@ func private(p string, dir bool) bool {
 // Open requires an existing owner-only directory. The public CLI supplies
 // only a fresh OS temporary directory, never an input-controlled pathname.
 func Open(ctx context.Context, dir string) (*Journal, error) {
+	return openJournal(ctx, dir, "lore.sqlite")
+}
+
+func privateFile(dir, name string) (string, error) {
 	if !filepath.IsAbs(dir) || !private(dir, true) {
-		return nil, ErrPrivate
+		return "", ErrPrivate
 	}
-	path := filepath.Join(dir, "lore.sqlite")
+	path := filepath.Join(dir, name)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err == nil {
 		if err = f.Close(); err != nil {
-			return nil, err
+			return "", err
 		}
 	} else if !errors.Is(err, os.ErrExist) {
-		return nil, ErrPrivate
+		return "", ErrPrivate
 	}
 	if !private(path, false) {
-		return nil, ErrPrivate
+		return "", ErrPrivate
+	}
+	return path, nil
+}
+
+func openJournal(ctx context.Context, dir, name string) (*Journal, error) {
+	path, err := privateFile(dir, name)
+	if err != nil {
+		return nil, err
 	}
 	u := url.URL{Scheme: "file", Path: path, RawQuery: "_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=synchronous(FULL)"}
 	db, err := sql.Open("sqlite", u.String())
@@ -143,15 +149,26 @@ func (j *Journal) Append(ctx context.Context, s event.Scope, line []byte) (bool,
 		return false, err
 	}
 	defer tx.Rollback()
-	var last int64
-	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM observations WHERE "+predicate, args(s)...).Scan(&last); err != nil {
+	added, err := appendObservation(ctx, tx, s, e.Seq, body, time.Now().UnixMilli())
+	if err != nil && !errors.Is(err, ErrConflict) {
 		return false, err
 	}
-	key := append(args(s), e.Seq)
-	if e.Seq <= last {
+	if commitErr := tx.Commit(); commitErr != nil {
+		return false, commitErr
+	}
+	return added, err
+}
+
+func appendObservation(ctx context.Context, tx *sql.Tx, s event.Scope, seq int64, body []byte, ms int64) (bool, error) {
+	var last int64
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM observations WHERE "+predicate, args(s)...).Scan(&last); err != nil {
+		return false, err
+	}
+	key := append(args(s), seq)
+	if seq <= last {
 		var prev []byte
 		var conflict bool
-		if err = tx.QueryRowContext(ctx, "SELECT body,conflict FROM observations WHERE "+predicate+" AND seq=?", key...).Scan(&prev, &conflict); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT body,conflict FROM observations WHERE "+predicate+" AND seq=?", key...).Scan(&prev, &conflict); err != nil {
 			return false, err
 		}
 		if conflict {
@@ -160,39 +177,41 @@ func (j *Journal) Append(ctx context.Context, s event.Scope, line []byte) (bool,
 		if bytes.Equal(prev, body) {
 			return false, nil
 		}
-		if _, err = tx.ExecContext(ctx, "UPDATE observations SET conflict=1 WHERE "+predicate+" AND seq=?", key...); err != nil {
-			return false, err
-		}
-		if err = tx.Commit(); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE observations SET conflict=1 WHERE "+predicate+" AND seq=?", key...); err != nil {
 			return false, err
 		}
 		return false, ErrConflict
 	}
-	if e.Seq != last+1 {
+	if seq != last+1 {
 		return false, ErrGap
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO observations(project,checkout,client,session,seq,received_ms,body) VALUES(?,?,?,?,?,?,?)", append(key, time.Now().UnixMilli(), body)...)
+	_, err := tx.ExecContext(ctx, "INSERT INTO observations(project,checkout,client,session,seq,received_ms,body) VALUES(?,?,?,?,?,?,?)", append(key, ms, body)...)
 	if err != nil {
-		return false, err
-	}
-	if err = tx.Commit(); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func (j *Journal) Read(ctx context.Context, s event.Scope) ([]Entry, error) {
+func (j *Journal) Read(ctx context.Context, s event.Scope) ([]event.Entry, error) {
 	if !s.Valid() {
 		return nil, event.ErrInvalid
 	}
-	rows, err := j.db.QueryContext(ctx, "SELECT seq,received_ms,body,conflict FROM observations WHERE "+predicate+" ORDER BY seq", args(s)...)
+	return readEntries(ctx, j.db, s)
+}
+
+type querier interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func readEntries(ctx context.Context, q querier, s event.Scope) ([]event.Entry, error) {
+	rows, err := q.QueryContext(ctx, "SELECT seq,received_ms,body,conflict FROM observations WHERE "+predicate+" ORDER BY seq", args(s)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var entries []Entry
+	var entries []event.Entry
 	for rows.Next() {
-		var r Entry
+		var r event.Entry
 		var seq int64
 		var data []byte
 		if err = rows.Scan(&seq, &r.ReceivedMS, &data, &r.Conflicted); err != nil {

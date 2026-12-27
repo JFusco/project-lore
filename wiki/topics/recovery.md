@@ -15,4 +15,4 @@ A disputed turn ending leaves the turn in conflict. A disputed call start blocks
 
 The next turn should inspect the existing effect before any retry decision. The recorder is passive. Hold uncertain evidence out of future recommendations.
 
-[Foundation journal](../journal/2026-12-27.md) · [Index](../INDEX.md)
+[Checkout lifecycle](lifecycle.md) · [Foundation journal](../journal/2026-12-27.md) · [Index](../INDEX.md)

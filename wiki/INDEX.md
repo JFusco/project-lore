@@ -1,5 +1,6 @@
 # Project Lore wiki
 
+- [Checkout access and deletion](topics/lifecycle.md)
 - [Evidence and recovery](topics/recovery.md)
 - [Foundation journal](journal/2026-12-27.md)
 - [Executed foundation plan](plans/archive/go-foundation.md)

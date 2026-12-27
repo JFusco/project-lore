@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/JFusco/project-lore/internal/event"
-	"github.com/JFusco/project-lore/internal/journal"
 )
 
 var (
@@ -22,11 +21,11 @@ func project(es ...event.Event) Snapshot {
 	return Build(journalEntries(es...))
 }
 
-func journalEntries(es ...event.Event) []journal.Entry {
-	rows := make([]journal.Entry, len(es))
+func journalEntries(es ...event.Event) []event.Entry {
+	rows := make([]event.Entry, len(es))
 	for i, e := range es {
 		e.Seq = int64(i + 1)
-		rows[i] = journal.Entry{Event: e}
+		rows[i] = event.Entry{Event: e}
 	}
 	return rows
 }
@@ -210,7 +209,7 @@ func TestDisputedTurnStartNeedsIndependentStart(t *testing.T) {
 	if len(s.Turns) != 1 || s.Turns[0].ID != 2 || s.Conflicts != 1 || s.Gaps != 3 || len(s.Calls) != 1 || s.Calls[0].Response != "unknown" || s.UnresolvedCalls != 1 {
 		t.Fatal(s)
 	}
-	rows = append(rows, journal.Entry{Event: start})
+	rows = append(rows, event.Entry{Event: start})
 	s = Build(rows)
 	if len(s.Turns) != 2 || s.Turns[1] != (Turn{1, "interrupted"}) || s.Conflicts != 1 || s.Gaps != 0 || s.Calls[0].Response != "ok" {
 		t.Fatal(s)

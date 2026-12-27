@@ -1,0 +1,107 @@
+package journal
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/JFusco/project-lore/internal/project"
+)
+
+const maxAge = 30 * 24 * time.Hour
+
+var ErrExpired = errors.New("session expired")
+
+// Sweep before access, including on a denied lookup. A disputed position and
+// an eviction are durable outcomes even though their callers receive errors.
+func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := r.j.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	cutoff := r.now().Add(-maxAge).UnixMilli()
+	if err := retire(ctx, tx, "created<=?", cutoff); err != nil {
+		return err
+	}
+	err = fn(tx)
+	if err != nil && err != ErrDenied && err != ErrConflict && err != ErrExpired {
+		return err
+	}
+	if commitErr := tx.Commit(); commitErr != nil {
+		return commitErr
+	}
+	return err
+}
+
+// Only internal, constant predicates are used. Tombstones contain no data
+// besides random session aliases and never enter recovery images.
+func retire(ctx context.Context, tx *sql.Tx, where string, value int64) error {
+	result, err := tx.ExecContext(ctx, "INSERT INTO forgotten SELECT id FROM sessions WHERE "+where, value)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil || n == 0 {
+		return err
+	}
+	for _, table := range []string{"observations WHERE session", "recovery.snapshot WHERE session", "export_queue WHERE id", "sessions WHERE id"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" IN (SELECT id FROM sessions WHERE "+where+")", value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Forget revokes just this physical checkout, including its previous revisions.
+// A new HEAD must not prevent an operator from deleting old observations.
+func (r *Registry) Forget(ctx context.Context, root string) error {
+	id, err := project.Inspect(ctx, root)
+	if err != nil {
+		return err
+	}
+	return r.update(ctx, func(tx *sql.Tx) error {
+		var checkout int64
+		err := tx.QueryRowContext(ctx, "SELECT checkout FROM grants WHERE repo=? AND root=?", id.Repository[:], id.Checkout[:]).Scan(&checkout)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrDenied
+		}
+		if err != nil {
+			return err
+		}
+		if err := retire(ctx, tx, "checkout=?", checkout); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "DELETE FROM grants WHERE checkout=?", checkout)
+		return err
+	})
+}
+
+func (s Session) Forget(ctx context.Context) error {
+	return s.access(ctx, func(tx *sql.Tx) error { return retire(ctx, tx, "id=?", s.id) })
+}
+
+// Expire whole sessions, oldest first, so a retained cursor never loses its prefix.
+func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
+	var excess int64
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(sum(size),0)-? FROM sessions", limit).Scan(&excess); err != nil {
+		return err
+	}
+	expired := false
+	for excess > 0 {
+		var id, size int64
+		if err := tx.QueryRowContext(ctx, "SELECT id,size FROM sessions WHERE size>0 ORDER BY created,id LIMIT 1").Scan(&id, &size); err != nil {
+			return err
+		}
+		if err := retire(ctx, tx, "id=?", id); err != nil {
+			return err
+		}
+		expired = expired || id == current
+		excess -= size
+	}
+	if expired {
+		return ErrExpired
+	}
+	return nil
+}

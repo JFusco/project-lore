@@ -1,9 +1,7 @@
 // Package trace derives evidence without performing actions or assigning credit.
 package trace
 
-import (
-	"github.com/JFusco/project-lore/internal/journal"
-)
+import "github.com/JFusco/project-lore/internal/event"
 
 type Turn struct {
 	ID     int64  `json:"turn"`
@@ -38,7 +36,7 @@ type key struct{ turn, id int64 }
 
 // Build takes a single scope in receipt order. Find starts before linking
 // outcomes so late or reordered delivery never requires a guessed join.
-func Build(entries []journal.Entry) Snapshot {
+func Build(entries []event.Entry) Snapshot {
 	s := Snapshot{Turns: []Turn{}, Calls: []Call{}}
 	turns := map[int64]int{}
 	calls := map[key]int{}

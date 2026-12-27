@@ -1,6 +1,6 @@
 # Observation v1
 
-The [closed JSON Schema](../internal/event/v1.schema.json) is embedded in the executable. The [example stream](../cmd/lore/testdata/stop.events) is synthetic. The local replay command takes one flat JSON object per line, at most 1,024 bytes per record and 1,024 records per run. No raw client export is supported.
+The [closed JSON Schema](../internal/event/v1.schema.json) is embedded in the executable. The [example stream](../internal/cli/testdata/stop.events) is synthetic. The local replay command takes one flat JSON object per line, at most 1,024 bytes per record and 1,024 records per run. No raw client export is supported.
 
 ## Identity
 

@@ -1,0 +1,41 @@
+# Checkout identity and data lifecycle
+
+## Ownership
+
+| Package | Responsibility |
+|---|---|
+| cmd/lore | Signals, interruptible process input, exit status |
+| internal/cli | Parse each command, translate errors, write human or JSON output |
+| internal/project | Inspect the physical Git checkout and committed revision |
+| internal/event | Validate observations and identify permitted sources |
+| internal/journal | Enforce approvals, bind sessions, persist observations, expire and restore |
+| internal/trace | Derive turns, calls and effects from validated entries without Git or SQLite |
+| internal/repocheck | Check the portable wiki for broken links |
+
+Use a single executable with internal packages. Keep transport choices out of the underlying operations. [Go module layout](https://go.dev/doc/modules/layout), [package naming](https://go.dev/blog/package-names) and the [GitHub CLI entry point](https://github.com/cli/cli/blob/v2.74.0/cmd/gh/main.go) illustrate the conventions. Each leaf uses a fresh [FlagSet](https://pkg.go.dev/flag#FlagSet). A consumer can invoke the CLI runner with its own streams.
+
+## Trust and scope
+
+- The operator approves the exact Git root and current committed HEAD. Dirty changes are outside this identity. An approval cannot verify an artifact's content.
+- Hash the resolved path and filesystem identity of the common Git directory for the repository. Separately bind the physical root and per-worktree Git directory. Verify a linked worktree's reverse pointer as described in [Git worktree details](https://git-scm.com/docs/git-worktree#_details). A copied directory, nested path, unapproved worktree, invalid pointer or missing commit fails closed. Separate Git directories outside this layout are unsupported.
+- Grant related worktrees the same private project alias only after individual approval. Assign random checkout and session aliases. Store digests for local identity and revision. Identifiers alone confer no access. Local permissions and control of the operating system account are trusted.
+- Every managed operation inspects Git and matches the grant and session inside the database transaction. A revision change blocks access until approved. Existing sessions remain pinned to their original revision. Forget can still revoke the checkout at a different HEAD.
+- Only the fixture client using replay v1 can record a managed session. Unknown sources, live transports, unsupported versions and other clients are denied. No agent is connected. The standalone synthetic CLI uses a separate ephemeral journal that cannot address the registry.
+
+## Expiration and forgetting
+
+Store managed state in the user configuration directory under Project Lore, outside a Git checkout. On macOS this is under Library/Application Support. Require owner-only state directories and regular, single-link, owner-only database files.
+
+Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observation bodies across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
+
+Forgetting deletes observations and their index entries, queued export references, managed snapshots and session metadata in one transaction. Checkout forgetting also removes its approval. Keep only a random deleted session ID to deny restoration. No export transport or recall index exists yet.
+
+## Managed recovery
+
+The private registry holds the approval, deletion ledger and expected digest. A separate recovery database holds a session image. A new observation or dispute invalidates the image. Restore requires a live grant, a matching session and a current digest. Revalidate event shape and sequence, then compare the restored content to the expected digest before commit. Opening a stale recovery file removes forgotten images. A recovery file alone cannot rebuild the registry.
+
+Both files use SQLite rollback journals on disk for [atomic attached transactions](https://www.sqlite.org/lang_attach.html). Keep all related operations on the [same Go transaction](https://go.dev/doc/database/execute-transactions). This supports recovery of managed observation rows with intact authority. Restoring both files to an earlier system snapshot can also rewind deletion history. External copies, filesystem snapshots, secure media erasure and loss of the registry are outside this guarantee.
+
+## Regression policy
+
+Start with a concrete user-visible failure. Test the public runner with arguments, stdin, separate output streams and exit codes. Assert the relevant fields and privacy properties. Use the actual process for signal behavior. Reserve package-level fault injection for cases such as a crash mid-transaction or replay of an old database. Prefer temporary Git checkouts and SQLite over mocks. See [Go testing](https://pkg.go.dev/testing), [Go code review guidance](https://go.dev/wiki/CodeReviewComments#interfaces) and [GitHub CLI command tests](https://github.com/cli/cli/blob/v2.74.0/pkg/cmd/issue/list/list_test.go).
