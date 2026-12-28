@@ -1,6 +1,8 @@
 ---
 topics: [independent-checks]
 plans: [2026-12-28-read-eligible-lessons-through-a-local-mcp-process-e6e33cb880.md]
+issue: 'https://github.com/jfusco/project-lore/issues/40'
+issues: ['https://github.com/jfusco/project-lore/issues/40']
 ---
 
 # Share eligible advice through stdio
