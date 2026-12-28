@@ -1,6 +1,8 @@
 ---
 topics: [tool-coverage, sessions]
 plans: [2026-12-28-claude-code-and-tool-coverage-1294d1c7c0.md]
+issue: 'https://github.com/jfusco/project-lore/issues/16'
+issues: ['https://github.com/jfusco/project-lore/issues/16']
 ---
 
 # Distinguish client receipts and missing evidence
