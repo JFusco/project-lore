@@ -141,44 +141,110 @@ func TestCheckMatchesWritesAcrossPathSpellings(t *testing.T) {
 
 func TestCanonicalSpellingsCannotHideASecondWrite(t *testing.T) {
 	checkout(t)
-	const exact = "caf\u00e9.txt"
-	const alternate = "cafe\u0301.txt"
-	if err := os.WriteFile(exact, []byte("pending"), 0600); err != nil {
-		t.Fatal(err)
+	const cafe = "caf\u00e9.txt"
+	const street = "stra\u00dfe.txt"
+	const ramsHorn = "\u0264.txt"
+	for _, path := range []string{cafe, street, ramsHorn} {
+		if err := os.WriteFile(path, []byte("pending"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		gitStep(t, "-c", "core.precomposeunicode=true", "add", "--", path)
 	}
-	gitStep(t, "-c", "core.precomposeunicode=true", "add", "--", exact)
 	revision(t, "pending", "local")
 	invoke(t, 0, nil, "project", "approve")
-	q := strings.Replace(condition, "state.txt", exact, 1)
 	write := func(id, path string) string {
 		return strings.NewReplacer("\"file\"", strconv.Quote(id), "state.txt", path).Replace(strings.TrimPrefix(writeMessages, claudeHeader))
 	}
 	for _, tc := range []struct {
-		name, other string
-		eligible    bool
+		name, exact, other string
+		eligible           bool
 	}{
-		{"exact", "", true},
-		{"canonical alias", alternate, false},
-		{"distinct", "th\u00e9.txt", true},
+		{"canonical exact", cafe, "", true},
+		{"canonical alias", cafe, "cafe\u0301.txt", false},
+		{"full fold exact", street, "", true},
+		{"full fold alias", street, "strasse.txt", false},
+		{"newer simple fold alias", ramsHorn, "\ua7cb.txt", false},
+		{"distinct", street, "th\u00e9.txt", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			messages := claudeHeader + write("primary", exact)
+			q := strings.Replace(condition, "state.txt", tc.exact, 1)
+			messages := claudeHeader + write("primary", tc.exact)
+			wantCalls := 1
 			if tc.other != "" {
 				messages += write("other", tc.other)
+				wantCalls++
 			}
 			session, _ := importClaude(t, strings.ReplaceAll(messages+writeFinished, "sample", tc.name), false)
-			start := []string{"start", "--session", session, "--call", "1"}
-			if tc.eligible {
-				if r := checkReceipt(t, q, start...); r.Outcome != "baseline_failed" {
-					t.Fatal(r)
-				}
-			} else {
-				for _, call := range []string{"1", "2"} {
-					invoke(t, 1, strings.NewReader(q), "check", "start", "--session", session, "--call", call, "--stdin")
+			calls := claudeReport(t, session).Snapshot.Calls
+			if len(calls) != wantCalls {
+				t.Fatalf("got %d calls, want %d", len(calls), wantCalls)
+			}
+			for i, call := range calls {
+				id := number(call.ID)
+				if tc.eligible && i == 0 {
+					if r := checkReceipt(t, q, "start", "--session", session, "--call", id); r.Outcome != "baseline_failed" {
+						t.Fatal(r)
+					}
+				} else {
+					invoke(t, 1, strings.NewReader(q), "check", "start", "--session", session, "--call", id, "--stdin")
 				}
 			}
 		})
 	}
+}
+
+func TestRejectedWriteBindingSurvivesSymlinkRemovalAndReplay(t *testing.T) {
+	checkout(t)
+	revision(t, "pending", "local")
+	invoke(t, 0, nil, "project", "approve")
+	if err := os.Remove("state.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("profile.txt", "state.txt"); err != nil {
+		t.Fatal(err)
+	}
+	const fixture = writeMessages + writeFinished
+	session, _ := importClaude(t, fixture, false)
+	if err := os.Remove("state.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("state.txt", []byte("pending"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	call := number(claudeReport(t, session).Snapshot.Calls[0].ID)
+	start := []string{"check", "start", "--session", session, "--call", call, "--stdin"}
+	invoke(t, 1, strings.NewReader(condition), start...)
+	if replayed, _ := importClaude(t, fixture, false); replayed != session {
+		t.Fatal("replay opened a different session")
+	}
+	invoke(t, 1, strings.NewReader(condition), start...)
+}
+
+func TestHardLinkedWritesCannotEstablishDistinctTargets(t *testing.T) {
+	checkout(t)
+	revision(t, "pending", "local")
+	invoke(t, 0, nil, "project", "approve")
+	if err := os.Link("state.txt", "alias.txt"); err != nil {
+		t.Fatal(err)
+	}
+	session, _ := importClaude(t, writeMessages+writeFinished, false)
+	call := number(claudeReport(t, session).Snapshot.Calls[0].ID)
+	if r := checkReceipt(t, condition, "start", "--session", session, "--call", call); r.Outcome != "baseline_failed" {
+		t.Fatal(r)
+	}
+	alias := strings.NewReplacer("\"file\"", "\"alias\"", "state.txt", "alias.txt").Replace(strings.TrimPrefix(writeMessages, claudeHeader))
+	fixture := strings.ReplaceAll(writeMessages+alias+writeFinished, "sample", "hardlinks")
+	session, _ = importClaude(t, fixture, false)
+	calls := claudeReport(t, session).Snapshot.Calls
+	if len(calls) != 2 {
+		t.Fatal(calls)
+	}
+	start := []string{"check", "start", "--session", session, "--call", number(calls[0].ID), "--stdin"}
+	invoke(t, 1, strings.NewReader(condition), start...)
+	if err := os.Remove("alias.txt"); err != nil {
+		t.Fatal(err)
+	}
+	invoke(t, 1, strings.NewReader(condition), start...)
 }
 
 func TestCommittedChecksAndRecoverySupport(t *testing.T) {

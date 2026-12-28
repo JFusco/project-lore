@@ -118,16 +118,17 @@ case removes the proposal. See [review and recall](review.md) for versioned deci
 New imports retain session-scoped digests of the normalized Git path and
 its canonically decomposed, case-folded form alongside the original replay
 alias. The selected write must still match the Git spelling exactly. Only
-ambiguity detection uses Unicode normalization. The already pinned
-`golang.org/x/text/unicode/norm` supplies the Unicode tables the standard
-library lacks, with no new module for offline builds. A symlink below
-the checkout root leaves the write without a binding. The registry adds
-the table and any missing folded digest column on open. No paths are stored.
-Session deletion also removes the bindings. Older readers can still replay
-observations and read recovery images. Use this version to inspect
-eligibility. A previous single write can still be checked using its literal
-fingerprint. Multi-write cases with missing bindings, exact-only digests
-or an alias of the selected write are inconclusive.
+ambiguity detection uses Unicode normalization and full case folding from
+the already pinned `golang.org/x/text` module. If a target cannot be bound,
+such as through a symlink below the checkout root, the registry records its
+rejection at import. Prefix replay preserves that decision. A multiply
+linked file cannot establish distinct targets in a session with competing
+writes. The registry adds the binding table on open and removes its rows
+with their sessions. It stores no paths or filesystem identifiers. Older
+readers can still replay observations and read recovery images. Use this
+version to inspect eligibility. A single write imported by an older version
+can still be checked using its literal fingerprint. Multi-write cases with
+missing bindings or an alias of the selected write are inconclusive.
 
 ## Reviewed versions and local recall
 

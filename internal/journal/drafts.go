@@ -74,8 +74,12 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 			return Draft{}, ErrSchema
 		}
 		if item.Call > 0 && item.Outcome != "disputed" {
-			_, err := writeBinding(ctx, tx, item.Session, item.Call)
-			if errors.Is(err, ErrCheck) {
+			s := Session{c, src, item.Session}
+			err := s.checkObservationSize(ctx, tx)
+			if err == nil {
+				_, err = writeBinding(ctx, tx, item.Session, item.Call)
+			}
+			if errors.Is(err, errIncomplete) || errors.Is(err, ErrCheck) {
 				item.Outcome = "inconclusive"
 			} else if err != nil {
 				return Draft{}, err

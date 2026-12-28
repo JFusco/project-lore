@@ -124,7 +124,11 @@ func TestRecallNeverCrossesCheckoutAndReturnsAtMostThree(t *testing.T) {
 	if got := lessons(t, `{"v":1,"query":"price OR estimates"}`, "lesson", "search"); len(got) != 0 {
 		t.Fatal("interpreted FTS operators")
 	}
-	for _, bad := range []string{`{"v":1,"query":"*"}`, `{"v":1,"query":"price","checkout":"other"}`} {
+	for _, bad := range []string{
+		`{"v":1,"query":"*"}`,
+		`{"v":1,"query":"price","checkout":"other"}`,
+		`{"v":1,"query":"` + strings.Repeat("price ", 16) + `price"}`,
+	} {
 		invoke(t, 2, strings.NewReader(bad), "lesson", "search", "--stdin")
 	}
 	root, err := os.Getwd()
@@ -160,5 +164,20 @@ func TestRecallNeverCrossesCheckoutAndReturnsAtMostThree(t *testing.T) {
 	invoke(t, 0, nil, "project", "approve")
 	if got := lessons(t, pricing, "lesson", "search"); len(got) != 0 {
 		t.Fatal(got)
+	}
+}
+
+func TestRecallMatchesDecomposedAccents(t *testing.T) {
+	checkout(t)
+	invoke(t, 0, nil, "project", "approve")
+	session, _ := watch(t, codexTask)
+	const word = "résumé"
+	d := propose(t, session, word)
+	l := lessons(t, reviewBody(d, "Keep the notes."), "draft", "approve", "--id", number(d.ID))[0]
+	for _, query := range []string{word, "résumé"} {
+		body, _ := json.Marshal(map[string]any{"v": 1, "query": query})
+		if got := lessons(t, string(body), "lesson", "search"); len(got) != 1 || got[0] != l || got[0].Topic != word {
+			t.Fatal(got)
+		}
 	}
 }

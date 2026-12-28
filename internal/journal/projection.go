@@ -15,6 +15,7 @@ type Reference struct{ Item, Agent, Target string }
 type streamKeys struct {
 	call, agent, target      []byte
 	writeTarget, foldedWrite []byte
+	writeHardlinked          bool
 }
 
 func (s Session) resolveKeys(ctx context.Context, tx *sql.Tx, e *event.Event, keys streamKeys, replay bool) error {
@@ -61,7 +62,7 @@ func (s Session) RecordStream(ctx context.Context, e event.Event, ref Reference,
 	if ref.Target != "" {
 		role := "target"
 		if e.Op == "write" {
-			keys.writeTarget, keys.foldedWrite = s.writeTarget(ref.Target)
+			keys.writeTarget, keys.foldedWrite, keys.writeHardlinked = s.writeTarget(ref.Target)
 		}
 		if e.Op == "mcp" {
 			role = "mcp"

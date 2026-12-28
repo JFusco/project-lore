@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // SearchTerms produces only quoted words. No caller FTS operators, column
@@ -13,7 +15,7 @@ func SearchTerms(query string) string {
 	if !ValidProposalText(query) {
 		return ""
 	}
-	words := strings.FieldsFunc(query, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
+	words := strings.FieldsFunc(norm.NFC.String(query), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 	if len(words) == 0 || len(words) > 16 {
 		return ""
 	}

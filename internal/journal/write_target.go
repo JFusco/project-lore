@@ -8,23 +8,25 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"unicode"
 
 	"github.com/JFusco/project-lore/internal/project"
 	"github.com/JFusco/project-lore/internal/trace"
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
 // Keep the original target alias for stream replay. Bind write calls to
 // normalized checkout-relative names separately, before dropping raw input.
 // Never resolve ".." through a possible symlink in the working tree.
-func (s Session) writeTarget(path string) (exact, folded []byte) {
+func (s Session) writeTarget(path string) (exact, folded []byte, hardlinked bool) {
 	if last := path[strings.LastIndexByte(path, '/')+1:]; last == "" || last == "." {
-		return nil, nil
+		return nil, nil, false
 	}
 	for part := range strings.SplitSeq(path, "/") {
 		if part == ".." {
-			return nil, nil
+			return nil, nil, false
 		}
 	}
 	path = filepath.Clean(path)
@@ -34,17 +36,17 @@ func (s Session) writeTarget(path string) (exact, folded []byte) {
 			var err error
 			root, err = filepath.EvalSymlinks(root)
 			if err != nil {
-				return nil, nil
+				return nil, nil, false
 			}
 		}
 		var ok bool
 		path, ok = strings.CutPrefix(path, root+"/")
 		if !ok {
-			return nil, nil
+			return nil, nil, false
 		}
 	}
 	if !project.ArtifactPath(path) {
-		return nil, nil
+		return nil, nil, false
 	}
 	prefix := s.parent.root
 	for part := range strings.SplitSeq(path, "/") {
@@ -54,24 +56,29 @@ func (s Session) writeTarget(path string) (exact, folded []byte) {
 			break
 		}
 		if err != nil || info.Mode()&os.ModeSymlink != 0 {
-			return nil, nil
+			return nil, nil, false
+		}
+		if info.Mode().IsRegular() {
+			stat, ok := info.Sys().(*syscall.Stat_t)
+			hardlinked = !ok || stat.Nlink > 1
 		}
 	}
 	// Git path identity stays byte-exact. Compare competing spellings
-	// after canonical decomposition so accents cannot hide an alias.
-	foldedPath := strings.Map(func(r rune) rune {
+	// with full folding, then keep simple folds from Go's newer Unicode tables.
+	foldedPath := cases.Fold().String(norm.NFD.String(path))
+	foldedPath = strings.Map(func(r rune) rune {
 		first := r
 		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
 			first = min(first, next)
 		}
 		return first
-	}, norm.NFD.String(path))
+	}, foldedPath)
 	return fingerprint(s.source, s.id, nil, "write-file-v1", path),
-		fingerprint(s.source, s.id, nil, "write-file-folded-v1", foldedPath)
+		fingerprint(s.source, s.id, nil, "write-file-folded-v1", norm.NFD.String(foldedPath)), hardlinked
 }
 
-// A lone legacy write may have no normalized digest. Multiple writes need
-// complete bindings that distinguish every other write from the selected one.
+// A missing row is eligible only for a lone legacy write. A rejected row is
+// never eligible. Multiple writes need bindings that establish distinctness.
 func writeBinding(ctx context.Context, tx *sql.Tx, session, call int64) ([]byte, error) {
 	var digest []byte
 	err := tx.QueryRowContext(ctx, `WITH writes AS (
@@ -80,12 +87,13 @@ func writeBinding(ctx context.Context, tx *sql.Tx, session, call int64) ([]byte,
 	)
 	SELECT selected.digest FROM writes
 	LEFT JOIN write_targets selected ON selected.session=?1 AND selected.call=writes.call
-	WHERE writes.call=?2 AND ((SELECT count(*) FROM writes)=1 OR (
-		selected.folded IS NOT NULL AND NOT EXISTS(
+	WHERE writes.call=?2 AND selected.binding IS NOT 'rejected'
+	AND ((SELECT count(*) FROM writes)=1 OR (
+		selected.binding='bound' AND NOT EXISTS(
 			SELECT 1 FROM writes other
 			LEFT JOIN write_targets bound ON bound.session=?1 AND bound.call=other.call
 			WHERE other.call<>writes.call AND
-				(bound.folded IS NULL OR bound.folded=selected.folded OR bound.digest=selected.digest)
+				(bound.binding IS NOT 'bound' OR bound.folded=selected.folded OR bound.digest=selected.digest)
 		)
 	))`, session, call).Scan(&digest)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -105,7 +113,7 @@ func (s Session) uniqueWrite(ctx context.Context, tx *sql.Tx, calls []trace.Call
 		}
 		selected = item.Target
 	}
-	expected, _ := s.writeTarget(path)
+	expected, _, _ := s.writeTarget(path)
 	if selected == 0 || expected == nil {
 		return ErrCheck
 	}

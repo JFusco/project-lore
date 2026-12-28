@@ -102,6 +102,12 @@ func (c Checkout) Link(ctx context.Context, id, caseID int64) error {
 		if err := s.checkObservationSize(ctx, tx); err != nil {
 			return err
 		}
+		if _, err := writeBinding(ctx, tx, session, call); err != nil {
+			if errors.Is(err, ErrCheck) {
+				return ErrReview
+			}
+			return err
+		}
 		entries, err := readEntries(ctx, tx, s.scope())
 		if err != nil {
 			return err

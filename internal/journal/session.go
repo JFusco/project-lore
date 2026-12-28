@@ -156,8 +156,17 @@ func (s Session) record(ctx context.Context, e event.Event, keys streamKeys, cur
 		delta := 0
 		if inserted {
 			delta = len(body)
-			if keys.writeTarget != nil {
-				if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO write_targets(session,call,digest,folded) VALUES(?,?,?,?)", s.id, e.Call, keys.writeTarget, keys.foldedWrite); err != nil {
+			if e.Kind == "call.started" && e.Op == "write" && s.source == event.ClaudeCode() {
+				binding := "bound"
+				switch {
+				case keys.writeTarget == nil:
+					binding = "rejected"
+				case keys.writeHardlinked:
+					binding = "hardlinked"
+				}
+				if _, err := tx.ExecContext(ctx, `INSERT INTO write_targets(session,call,digest,folded,binding)
+					VALUES(?,?,coalesce(?,zeroblob(32)),coalesce(?,zeroblob(32)),?)
+					ON CONFLICT(session,call) DO NOTHING`, s.id, e.Call, keys.writeTarget, keys.foldedWrite, binding); err != nil {
 					return err
 				}
 			}

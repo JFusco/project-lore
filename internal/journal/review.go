@@ -118,7 +118,8 @@ func (c Checkout) Decide(ctx context.Context, group int64, v Decision) (Lesson, 
 		}
 		result, err = scanLesson(tx.QueryRowContext(ctx, lessonSelect+" WHERE l.id=? AND p.checkout=?", id, c.checkout))
 		if errors.Is(err, sql.ErrNoRows) || (err == nil && result.State != state) {
-			return ErrExpired
+			// Roll back trimming and supersession together. ErrExpired commits the transaction.
+			return ErrReview
 		}
 		if err != nil {
 			return err
