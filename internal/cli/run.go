@@ -18,6 +18,7 @@ import (
 
 const usage = `Usage: lore doctor|replay [--json]
        lore demo [--checks|--effectiveness [--stdin]] [--json]
+       lore enrollment --help
        lore project approve|status [--json]
        lore project forget --confirm [--json]
        lore watch --stdin [--client codex-cli|claude-code] [--details] [--json]
@@ -80,6 +81,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		return 2
 	case errors.Is(err, journal.ErrConflict):
 		fmt.Fprintln(diagnostics, "Conflicting observation. Inspect the saved session.")
+	case errors.Is(err, project.ErrMarkerConflict):
+		fmt.Fprintln(diagnostics, "Enrollment marker conflict. Inspect ownership before enabling again.")
 	case errors.Is(err, project.ErrCheckout):
 		fmt.Fprintln(diagnostics, "Run this command at a Git checkout root with a commit.")
 	case errors.Is(err, journal.ErrDenied):
@@ -111,6 +114,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "mcp" {
 		return mcpCommand(ctx, rest, in, out)
+	}
+	if cmd == "enrollment" {
+		return enrollmentCommand(ctx, rest, out)
 	}
 	if cmd == "project" {
 		if len(rest) == 0 || len(rest) == 1 && help(rest[0]) {

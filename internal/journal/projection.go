@@ -40,6 +40,9 @@ func (s Session) resolveKeys(ctx context.Context, tx *sql.Tx, e *event.Event, ke
 // RecordStream admits only observations the bound producer can report.
 // A tool result can never supply a verified check or an independent exit.
 func (s Session) RecordStream(ctx context.Context, e event.Event, ref Reference, cursor int64, value content.Value) (event.Entry, bool, error) {
+	if s.parent.generation != 0 && (!s.parent.options.Capture || (!s.parent.options.Text && value != (content.Value{}))) {
+		return event.Entry{}, false, ErrDenied
+	}
 	if !s.source.IsStream() || cursor < 0 || e.Turn != 1 || e.Call != 0 || e.Target != 0 || e.Agent != 0 {
 		return event.Entry{}, false, ErrDenied
 	}

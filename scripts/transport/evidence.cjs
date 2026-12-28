@@ -40,7 +40,8 @@ function matches({ events, mode, exit }) {
   if (events.some((e, i) => !Number.isFinite(e.ms) || e.ms < 0 || (i && e.ms < events[i - 1].ms)))
     return false;
   if (events.some((e) => e.kind === 'request' && e.results.some((count) => count > 1))) return false;
-  if (!['first', 'late', 'timeout', 'failure', 'offline', 'resume', 'compact'].includes(mode)) return false;
+  if (!['first', 'late', 'timeout', 'failure', 'offline', 'resume', 'compact', 'withheld', 'missing'].includes(mode))
+    return false;
   const compact = mode === 'compact';
   const restart = compact || mode === 'resume';
   const submission = events.findIndex((e) => e.kind === 'submit');
@@ -78,9 +79,17 @@ function matches({ events, mode, exit }) {
 
   const target = events.slice(submission).filter((e) => mode !== 'offline' || e.kind !== 'unavailable');
   const [submit, first] = target;
-  if (submit?.kind !== 'submit' || first?.kind !== 'request' || !first.prompt) return false;
-  const expected = mode === 'late' || mode === 'timeout' ? 0 : 1;
-  if (first.context !== expected || first.markers !== expected || first.results.some(Boolean)) return false;
+  const missing = mode === 'missing';
+  if (
+    first?.kind !== (missing ? 'unacknowledged' : 'request') ||
+    !first.prompt ||
+    !Array.isArray(first.results) ||
+    first.results.some(Boolean)
+  ) return false;
+  const expected = ['late', 'timeout', 'withheld'].includes(mode) ? 0 : 1;
+  if (missing) {
+    if (first.context !== undefined || first.markers !== undefined) return false;
+  } else if (first.context !== expected || first.markers !== expected) return false;
   if (mode === 'failure') {
     return exit === 1 && target.slice(1).every((e) => e.kind === 'request' && e.prompt && e.markers === 1);
   }
@@ -118,7 +127,7 @@ function matches({ events, mode, exit }) {
       next.context !== expected ||
       next.results[0] !== 1 ||
       next.results[1] !== i ||
-      next.markers !== (mode === 'timeout' ? 0 : 1) ||
+      next.markers !== (['timeout', 'withheld'].includes(mode) ? 0 : 1) ||
       (mode === 'late' && i === 0 && next.firstResultMarked !== true)
     )
       return false;
@@ -126,4 +135,16 @@ function matches({ events, mode, exit }) {
   return true;
 }
 
-module.exports = { inspect, matches };
+function rehearsalReceipt(row) {
+  if (!['first', 'withheld', 'missing'].includes(row.mode) || !matches(row)) return;
+  const submission = row.events.findIndex((e) => e.kind === 'submit');
+  const delivery = { first: 'confirmed', withheld: 'absent', missing: 'unknown' }[row.mode];
+  return {
+    delivery,
+    version: row.version,
+    request: row.events[submission + 1].ms,
+    action: row.events[submission + 2].ms,
+  };
+}
+
+module.exports = { inspect, matches, rehearsalReceipt };

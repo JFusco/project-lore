@@ -72,7 +72,7 @@ func openJournal(ctx context.Context, dir, name string) (*Journal, error) {
 	}
 	db.SetMaxOpenConns(1)
 	j := &Journal{db}
-	if err = j.init(ctx); err != nil {
+	if err = j.init(ctx, name == "registry.sqlite"); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func openJournal(ctx context.Context, dir, name string) (*Journal, error) {
 
 func (j *Journal) Close() error { return j.db.Close() }
 
-func (j *Journal) init(ctx context.Context) error {
+func (j *Journal) init(ctx context.Context, managed bool) error {
 	tx, err := j.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -105,6 +105,15 @@ func (j *Journal) init(ctx context.Context) error {
 			return err
 		}
 	case 1:
+	case 2:
+		// An older binary must never interpret a paused enrollment as a manual grant.
+		if !managed {
+			return ErrSchema
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('enrollments','session_grants')").Scan(&n); err != nil || n != 2 {
+			return ErrSchema
+		}
 	default:
 		return ErrSchema
 	}

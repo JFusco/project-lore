@@ -42,6 +42,9 @@ func sessionCommand(ctx context.Context, src event.Source, id int64, in io.Reade
 	}
 	watch := id == 0
 	if watch {
+		if err = checkout.AuthorizeInput(ctx, details); err != nil {
+			return err
+		}
 		id, err = stream.Watch(ctx, checkout, in, adapter, func(session int64, row *event.Entry) error {
 			if machine {
 				return json.NewEncoder(out).Encode(sessionOutput{Version: 1, Client: src.Client, Session: session, Entry: row})

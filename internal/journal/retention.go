@@ -82,6 +82,15 @@ func (r *Registry) Forget(ctx context.Context, root string) error {
 		if err != nil {
 			return err
 		}
+		p, err := loadPermission(ctx, tx, checkout)
+		if err != nil {
+			return err
+		}
+		if p.generation != 0 && p.State != "removed" {
+			if a, inspectErr := project.InspectAnchor(ctx, root); inspectErr == nil {
+				_ = a.Remove(p.marker)
+			}
+		}
 		if err := retire(ctx, tx, "checkout=?", checkout); err != nil {
 			return err
 		}

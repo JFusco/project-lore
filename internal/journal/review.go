@@ -61,6 +61,11 @@ func (c Checkout) reviewable(ctx context.Context, tx *sql.Tx, d Draft) (Draft, e
 	if d.State != "collecting" && d.State != "blocked" {
 		// Hash the complete, ordered detail before producing a compact list.
 		h := sha256.New()
+		if c.generation != 0 {
+			if err := json.NewEncoder(h).Encode(c.generation); err != nil {
+				return Draft{}, err
+			}
+		}
 		if err := json.NewEncoder(h).Encode([]any{"review-v1", c.project, c.checkout, c.identity.Revision, d}); err != nil {
 			return Draft{}, err
 		}

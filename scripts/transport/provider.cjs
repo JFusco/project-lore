@@ -42,7 +42,7 @@ function reply(res, claude, serial, call, fill = false) {
           type: 'function_call',
           call_id: call.id,
           namespace: 'mcp__fixture',
-          name: 'wait',
+          name: call.format ? 'format' : 'wait',
           arguments: JSON.stringify({ tag: call.tag }),
         }
       : { id, type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'done' }] };

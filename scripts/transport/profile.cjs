@@ -4,12 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 
-function profile(root, client, url, mode, signal) {
+function profile(root, client, url, mode, signal, checkout) {
   const claude = client === 'claude';
-  const cwd = path.join(root, 'checkout');
+  const cwd = checkout ?? path.join(root, 'checkout');
   const home = path.join(root, 'home');
   const codex = path.join(home, '.codex');
-  fs.mkdirSync(cwd);
+  if (!checkout) fs.mkdirSync(cwd);
   fs.mkdirSync(codex, { recursive: true });
   const env = {
     PATH: process.env.PATH,
@@ -43,7 +43,7 @@ function profile(root, client, url, mode, signal) {
   for (const event of events) {
     hooks[event] = [{ hooks: [{ type: 'command', command, timeout: 1 }] }];
   }
-  const args = [script, mode === 'offline' ? 'offline' : 'mcp', url];
+  const args = [script, mode === 'offline' ? 'offline' : checkout ? 'price' : 'mcp', url];
   const fixture = { command: process.execPath, args };
   const persist = ['resume', 'compact'].includes(mode);
   if (!claude) {

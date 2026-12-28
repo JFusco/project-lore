@@ -111,7 +111,7 @@ func (r *Registry) initialize(ctx context.Context, backup string) error {
 			return ErrPrivate
 		}
 	}
-	if _, err := db.ExecContext(ctx, "PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF;"+registryDDL+evidenceDDL+lessonDDL); err != nil {
+	if _, err := db.ExecContext(ctx, "PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF;"+registryDDL+evidenceDDL+lessonDDL+enrollmentDDL); err != nil {
 		return err
 	}
 	return r.update(ctx, func(tx *sql.Tx) error {
@@ -136,6 +136,8 @@ type Checkout struct {
 	root              string
 	identity          project.Identity
 	project, checkout int64
+	generation        int64
+	options           Options
 }
 
 func (r *Registry) Approve(ctx context.Context, root string) (Checkout, error) {
@@ -144,6 +146,14 @@ func (r *Registry) Approve(ctx context.Context, root string) (Checkout, error) {
 
 func (r *Registry) Resolve(ctx context.Context, root string) (Checkout, error) {
 	return r.bind(ctx, root, false)
+}
+
+func (c *Checkout) grant(ctx context.Context, tx *sql.Tx) error {
+	id := c.identity
+	return tx.QueryRowContext(ctx, `INSERT INTO grants(checkout,project,repo,root,revision)
+ VALUES(?,COALESCE((SELECT project FROM grants WHERE repo=? LIMIT 1),?),?,?,?)
+ ON CONFLICT(root) DO UPDATE SET revision=excluded.revision WHERE repo=excluded.repo
+ RETURNING project,checkout`, alias(), id.Repository[:], alias(), id.Repository[:], id.Checkout[:], id.Revision[:]).Scan(&c.project, &c.checkout)
 }
 
 func (r *Registry) bind(ctx context.Context, root string, approve bool) (Checkout, error) {
@@ -155,19 +165,25 @@ func (r *Registry) bind(ctx context.Context, root string, approve bool) (Checkou
 		}
 		c.identity = id
 		if approve {
-			_, err := tx.ExecContext(ctx, `INSERT INTO grants(checkout,project,repo,root,revision)
-    VALUES(?,COALESCE((SELECT project FROM grants WHERE repo=? LIMIT 1),?),?,?,?)
-    ON CONFLICT(root) DO UPDATE SET revision=excluded.revision WHERE repo=excluded.repo`,
-				alias(), id.Repository[:], alias(), id.Repository[:], id.Checkout[:], id.Revision[:])
-			if err != nil {
+			var enrolled bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM grants g JOIN enrollments e ON g.checkout=e.checkout WHERE g.root=?)`, id.Checkout[:]).Scan(&enrolled); err != nil {
 				return err
 			}
+			if enrolled {
+				return ErrDenied
+			}
+			return c.grant(ctx, tx)
 		}
 		err = tx.QueryRowContext(ctx, "SELECT project,checkout FROM grants WHERE repo=? AND root=? AND revision=?", id.Repository[:], id.Checkout[:], id.Revision[:]).Scan(&c.project, &c.checkout)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrDenied
+		if err != nil {
+			return available(err)
 		}
-		return err
+		p, err := loadPermission(ctx, tx, c.checkout)
+		if err != nil {
+			return err
+		}
+		c.generation, c.options = p.generation, p.Options
+		return c.checkGrant(ctx, tx)
 	})
 	if err != nil {
 		return Checkout{}, err
@@ -188,6 +204,9 @@ func (c Checkout) access(ctx context.Context, fn func(*sql.Tx) error) error {
 		}
 		if id != c.identity {
 			return ErrDenied
+		}
+		if err = c.checkGrant(ctx, tx); err != nil {
+			return err
 		}
 		return authorized(ctx, tx, "SELECT 1 FROM grants WHERE project=? AND checkout=? AND repo=? AND root=? AND revision=?",
 			[]any{c.project, c.checkout, id.Repository[:], id.Checkout[:], id.Revision[:]}, fn)

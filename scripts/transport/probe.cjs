@@ -12,10 +12,20 @@ const { reply } = require('./provider.cjs');
 
 const token = () => randomBytes(16).toString('hex');
 
-async function probe(client, mode, signal) {
+function rehearsalContext(mode, { lesson, withheld }) {
+  if (mode === 'withheld') {
+    if (lesson !== '' || typeof withheld !== 'string' || !withheld) throw Error();
+    return { marker: withheld, reply: '' };
+  }
+  if (typeof lesson !== 'string' || !lesson || withheld !== undefined) throw Error();
+  const marker = token() + ' ' + lesson;
+  return { marker, reply: marker };
+}
+
+async function probe(client, mode, signal, trial) {
   const claude = client === 'claude';
-  const marker = token(),
-    prompt = token(),
+  let marker = trial ? undefined : token();
+  const prompt = trial?.prompt ?? token(),
     secret = '/' + token();
   const calls = [1, 2].map(() => ({ id: 'call_' + token(), tag: token(), proof: token() }));
   const started = new Date().toISOString();
@@ -41,6 +51,12 @@ async function probe(client, mode, signal) {
         await delay(2000);
         if (res.destroyed) return;
       }
+      if (trial) {
+        if (!same || events.filter((e) => e.kind === 'submit').length !== 1) throw Error();
+        const context = rehearsalContext(mode, await trial.lookup(prompt));
+        marker = context.marker;
+        return res.end(context.reply);
+      }
       return res.end(mode === 'late' ? '' : marker);
     }
     if (['SessionStart', 'PreCompact', 'PostCompact', 'Stop'].includes(h.kind)) {
@@ -54,6 +70,7 @@ async function probe(client, mode, signal) {
         log(h.kind, { index, matched: index >= 0 && calls[index].id === h.call, same });
       }
       if (h.kind === 'finish' && index >= 0) {
+        if (trial?.format && index === 0) await trial.result(h.price);
         return res.end(calls[index].proof + (mode === 'late' && index === 0 ? ' ' + marker : ''));
       }
     }
@@ -77,7 +94,15 @@ async function probe(client, mode, signal) {
     if (route !== secret + (claude ? '/v1/messages' : '/v1/responses')) return res.writeHead(404).end();
     const body = JSON.parse(data);
     requests++;
-    if (active || compacting) log('request', { ...inspect(body, claude, prompt, marker, calls), hookReply });
+    if (active || compacting) {
+      if (!marker) throw Error();
+      const observed = inspect(body, claude, prompt, marker, calls);
+      if (mode === 'missing' && requests === 1) {
+        log('unacknowledged', { prompt: observed.prompt, results: observed.results });
+      } else {
+        log('request', { ...observed, hookReply });
+      }
+    }
     if (!active || compacting) {
       return reply(res, claude, requests, null, mode === 'compact' && requests === 1);
     }
@@ -86,6 +111,7 @@ async function probe(client, mode, signal) {
         .writeHead(400, { 'Content-Type': 'application/json' })
         .end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'fixture' } }));
     const call = mode === 'offline' ? undefined : calls[sent++];
+    if (trial?.format && call && sent === 1) call.format = true;
     reply(res, claude, requests, call);
   }
 
@@ -105,6 +131,7 @@ async function probe(client, mode, signal) {
       'http://127.0.0.1:' + server.address().port + secret,
       mode,
       signal,
+      trial?.checkout,
     );
     if (mode === 'resume' || mode === 'compact') {
       if ((await launch(token())) !== 0 || !/^[0-9a-f-]{36}$/.test(session)) throw Error();
@@ -122,7 +149,7 @@ async function probe(client, mode, signal) {
       exit,
       events: events.map(({ rpc, ...e }) => (rpc == null ? e : { ...e, child: children.indexOf(rpc) })),
     };
-    return { ...row, control: matches(row) ? 'observed' : 'unknown' };
+    return trial ? row : { ...row, control: matches(row) ? 'observed' : 'unknown' };
   } finally {
     server.close();
     server.closeAllConnections();
@@ -147,7 +174,9 @@ async function main(args) {
   }
 }
 
-main(process.argv.slice(2)).catch(() => {
+module.exports = { probe, rehearsalContext };
+
+if (require.main === module) main(process.argv.slice(2)).catch(() => {
   console.error('Fixture could not complete. Check client availability and disposable profile cleanup.');
   process.exitCode = 1;
 });
