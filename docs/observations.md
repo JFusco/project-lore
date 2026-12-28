@@ -121,8 +121,13 @@ with a nonempty subtype and a boolean `is_error` mark the turn failed.
 - Recognize Read, Write, Edit, MultiEdit, Grep, Glob, Bash, Agent, Task,
   Skill and qualified MCP names. Other well-formed uses stay paired under
   an unsupported operation. Ignore partial deltas, progress, replay
-  messages, reasoning and conversational text. Hook starts and responses
-  are separate receipts and never supply a second call or a verified effect.
+  messages, reasoning and conversational text. A `system` message with
+  subtype `status` and a `status` of `compacting` or JSON `null` describes
+  the session. So does a `rate_limit_event` with `rate_limit_info.status`
+  of `allowed`, `allowed_warning` or `rejected`. These notices add no
+  calls, denials or gaps. Other compaction or rate limit notices and
+  unrecognized message kinds still add a gap. Hook starts and responses are
+  separate receipts and never supply a second call or a verified effect.
 - A [tool result](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)
   with `is_error: true` reports an error. False or absent means returned.
   Only explicit result-message permission denials with an unambiguous

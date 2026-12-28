@@ -55,7 +55,16 @@ func (a *Adapter) Next(f stream.Fields) ([]stream.Projection, error) {
 			return []stream.Projection{stream.Mark("hook.started")}, nil
 		case "hook_response":
 			return []stream.Projection{stream.Mark("hook.returned")}, nil
+		case "status":
+			if string(f["status"]) == "null" || f.Text("status") == "compacting" {
+				return nil, nil
+			}
 		case "hook_progress":
+			return nil, nil
+		}
+	case "rate_limit_event":
+		switch stream.Object(f["rate_limit_info"]).Text("status") {
+		case "allowed", "allowed_warning", "rejected":
 			return nil, nil
 		}
 	case "stream_event", "tool_progress":

@@ -61,6 +61,33 @@ func checkCoverage(t *testing.T, s trace.Snapshot, op, state string, want int) {
 	t.Fatalf("no coverage for %s", op)
 }
 
+func TestClaudeNoticesAndUnknownCoverage(t *testing.T) {
+	checkout(t)
+	invoke(t, 0, nil, "project", "approve")
+	const notices = `{"type":"rate_limit_event","session_id":"sample","rate_limit_info":{"status":"allowed_warning"}}
+{"type":"system","subtype":"status","session_id":"sample","status":"compacting"}
+{"type":"system","subtype":"status","session_id":"sample","status":null}
+`
+	const end = `{"type":"result","subtype":"success","is_error":false,"session_id":"sample"}` + "\n"
+	id, _ := importClaude(t, claudeHeader+notices+end, false)
+	s := claudeReport(t, id).Snapshot
+	checkCoverage(t, s, "read", "measured", 0)
+	if s.Gaps != 0 || len(s.Calls) != 0 {
+		t.Fatal(s)
+	}
+
+	const unknown = `{"type":"system","subtype":"status","session_id":"sample","status":"future"}
+{"type":"rate_limit_event","session_id":"sample"}
+{"type":"future","session_id":"sample"}
+`
+	id, _ = importClaude(t, strings.ReplaceAll(claudeHeader+unknown+end, "sample", "other"), false)
+	s = claudeReport(t, id).Snapshot
+	checkCoverage(t, s, "read", "unknown", -1)
+	if s.Gaps != 3 {
+		t.Fatal(s)
+	}
+}
+
 func TestClaudeParallelCallsAndScopedDetails(t *testing.T) {
 	data, err := os.ReadFile("testdata/claude.events")
 	if err != nil {
