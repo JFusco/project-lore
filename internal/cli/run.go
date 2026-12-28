@@ -26,6 +26,7 @@ const usage = `Usage: lore doctor|replay [--json]
        lore draft list|show|correction|decision|dispute --help
        lore draft approve|reject|replace --help
        lore lesson search|show|status|suspend|forget|expose|link --help
+       lore mcp serve
        lore ui [--demo]
        lore health [--watch] [--json]
 UI prints a private local URL. Use --demo for synthetic examples.
@@ -104,6 +105,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "check" || cmd == "draft" {
 		return evidenceCommand(ctx, args, in, out)
+	}
+	if cmd == "mcp" {
+		return mcpCommand(ctx, rest, in, out)
 	}
 	if cmd == "project" {
 		if len(rest) == 0 || len(rest) == 1 && help(rest[0]) {

@@ -91,6 +91,10 @@ in that checkout. Inspect delivery and independently checked results on
 later tasks with `lore lesson status --id VERSION`. See the
 [review and recall guide](docs/review.md) for the full CLI workflow.
 
+Start `lore mcp serve` from the same approved root for [read-only MCP
+access](docs/mcp.md). Clients can search, read a version or request matching
+lessons for a task. Only the operator can change what is approved.
+
 See [independent checks and drafts](docs/observations.md#independent-checks-and-drafts)
 for the exact-file workflow, supported inputs and retention limits.
 
