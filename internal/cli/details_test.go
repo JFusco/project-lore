@@ -27,6 +27,10 @@ func TestDetailedImportFiltersDisplayText(t *testing.T) {
 		{"marker after equals", "example=" + marker, true},
 		{"marker after quote", `example "` + marker + `"`, true},
 		{"long alphanumeric run", strings.Repeat("a1", 20), true},
+		{"symbol first", "/" + strings.Repeat("a", 39), true},
+		{"multiple leading symbols", "+/_-" + strings.Repeat("b", 36), true},
+		{"short run", "+" + strings.Repeat("a", 38), false},
+		{"separator before marker", strings.Repeat("-", 60) + "\n/" + strings.Repeat("b", 39), true},
 		{"long mixed run", strings.Repeat("a_+/-=", 7), true},
 	}
 	var stream strings.Builder
