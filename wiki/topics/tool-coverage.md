@@ -17,3 +17,8 @@ remains disputed. No output grants permission to act or learn.
 See [checkout access](lifecycle.md) and [recovery](recovery.md).
 
 [Implementation record](../journal/2026-12-28-tool-coverage.md)
+
+Transport qualification in `docs/transport.md` separates a prompt hook
+from its first outgoing request. Correlate the tool call with its child RPC
+and returned proof before claiming a pair. Installed CLI loopback results
+leave Desktop and live exposure unknown. See the [experiment](../journal/2026-12-28-transport.md).
