@@ -17,16 +17,18 @@ type Page struct {
 }
 
 type session struct {
-	Links    []journal.CheckLink     `json:"checks,omitempty"`
-	ID       int64                   `json:"id"`
-	Client   string                  `json:"client"`
-	Title    string                  `json:"title,omitempty"`
-	Project  *int                    `json:"project,omitempty"`
-	Values   map[int64]content.Value `json:"values,omitempty"`
-	Entries  []event.Entry           `json:"entries"`
-	Snapshot trace.Snapshot          `json:"snapshot"`
-	Status   string                  `json:"status"`
-	Tone     string                  `json:"tone"`
+	Attempt    *journal.Attempt        `json:"attempt,omitempty"`
+	Links      []journal.CheckLink     `json:"checks,omitempty"`
+	ID         int64                   `json:"id"`
+	ReceivedMS *int64                  `json:"received_ms,omitempty"`
+	Client     string                  `json:"client"`
+	Title      string                  `json:"title,omitempty"`
+	Project    *int                    `json:"project,omitempty"`
+	Values     map[int64]content.Value `json:"values,omitempty"`
+	Entries    []event.Entry           `json:"entries"`
+	Snapshot   trace.Snapshot          `json:"snapshot"`
+	Status     string                  `json:"status"`
+	Tone       string                  `json:"tone"`
 }
 
 func recent(checkout journal.Checkout) Load {
@@ -37,11 +39,14 @@ func recent(checkout journal.Checkout) Load {
 		}
 		p := Page{More: more, Sessions: make([]session, 0, len(rows))}
 		for _, r := range rows {
-			s := session{Links: r.Links, ID: r.ID, Client: r.Source.Client, Entries: r.Entries, Snapshot: trace.Imported(r.Source, r.Entries)}
+			s := session{Attempt: r.Attempt, Links: r.Links, ID: r.ID, ReceivedMS: &r.ReceivedMS, Client: r.Source.Client, Entries: r.Entries, Snapshot: trace.Imported(r.Source, r.Entries)}
 			if s.Entries == nil {
 				s.Entries = []event.Entry{}
 			}
 			s.Status, s.Tone = label(s.Snapshot)
+			if r.Attempt != nil {
+				s.Status, s.Tone = attemptLabel(r.Attempt, s.Snapshot)
+			}
 			s.Values = r.Values
 			p.Sessions = append(p.Sessions, s)
 		}
@@ -105,4 +110,35 @@ func label(s trace.Snapshot) (string, string) {
 		return "Evidence gaps", "warn"
 	}
 	return "Turn complete", "good"
+}
+
+// A newer complete turn cannot settle an earlier gap or interrupted wait.
+func attemptLabel(a *journal.Attempt, s trace.Snapshot) (string, string) {
+	switch {
+	case a.Disputed:
+		return "Disputed", "warn"
+	case a.Gap || s.Gaps > 0:
+		return "Missing evidence", "warn"
+	case a.Declined:
+		return "Declined", "muted"
+	case len(s.Turns) == 0 && s.Conflicts == 0 && s.Gaps == 0:
+		return "Pending", "info"
+	case slices.ContainsFunc(a.Exchanges, func(x journal.Exchange) bool { return x.Disputed }):
+		return "Disputed", "warn"
+	}
+	status, tone := label(s)
+	if tone == "good" {
+		for _, turn := range s.Turns {
+			if turn.Status != "completed" {
+				return "Earlier turn unresolved", "warn"
+			}
+		}
+		for _, x := range a.Exchanges {
+			if x.Request.State == "missing" || x.Reply.State == "missing" {
+				return "Incomplete exchange", "warn"
+			}
+		}
+		return "Turn ended", "muted"
+	}
+	return status, tone
 }

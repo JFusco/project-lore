@@ -245,3 +245,56 @@ All check and draft commands accept `--json`. Version 1 supports up to
 256 groups per checkout and 256 cases per group. Each case follows the
 [source session lifecycle](lifecycle.md#independent-checks-and-local-proposals).
 Only [explicit review](review.md) can authorize advice. No agent is started.
+
+## Task journal
+
+The internal live v1 contract distinguishes Codex CLI, Claude Code and
+Codex Desktop from imports and fixtures. No adapter is connected here.
+All examples and tests use disposable data. The [enrollment](enrollment.md)
+must authorize capture at the current checkout, revision and generation.
+
+1. Stage a stable dispatch key before the first action. A task can own
+   multiple attempts. Each attempt gets a client session. A handoff needs
+   permission and reserves a pending receiver under the same task even if
+   the receiver never starts. Decline is durable. A replay returns the
+   existing attempt. A contradictory parent disputes the allocation.
+   Allocation never grants permission to run or repeat an action.
+2. Record the turn start and a contiguous sequence of observation v1
+   records. Resume the same session and original sequence numbers after
+   restart. An out-of-order receipt leaves a gap until the missing prefix
+   and that receipt arrive. Conflicting positions stay disputed. Resolve
+   late exits by owner turn, parent agent and original item. A turn ending
+   cannot resolve a surviving child. Read existing effects independently.
+3. When staging a failure, bind the original commit and digests for the
+   target, failing bytes, exact expectation and optional prerequisite.
+   A newly approved direct child with a changed target and unchanged
+   prerequisite can record one observed transition. Changing a goal,
+   declining, reverting or redoing cannot multiply that evidence. This
+   records neither attribution nor success and spends no verification grant.
+
+### Local model exchanges
+
+A trusted producer assigns a stable invocation key within the attempt and
+turn. Repeat the same key and context for both sides, even out of order.
+Use distinct keys for parallel calls and retries. Sessions shows the client,
+workflow, role, stage and input origin. It distinguishes a prompt from
+the actual dispatched instructions, and a requested model from one
+observed in the reply. The journal retains only explicitly recognized model
+names. Other nonempty names become `unknown`, so differences solely between
+unrecognized names cannot establish a conflict. The journal has no reader
+for referenced packets or earlier conversations.
+
+Supply only selected display text from the actual request, user-visible
+reply, refusal or structured result. Tool input origins carry no raw tool
+output. Never supply reasoning, code, provider IDs, packets, credentials
+or logs. The producer must exclude those fields before calling the API.
+Filtering can miss sensitive prose. Conversation text defaults off and
+requires its own opt-in. The journal checks the whole selected value before
+shortening to 4,096 bytes. It accepts up to 128 exchanges per session and
+omits text over 1 MiB or beyond the 64 KiB session display budget.
+
+Missing, withheld, redacted, omitted, truncated and unsupported values
+remain explicit. A conflicting retained side or context disputes the pair
+and hides both sides. Identical filtered deliveries are idempotent. A
+reviewer's response never advances a tool cursor, supplies a check, becomes
+an independent case or enters automatic lesson context.

@@ -1,0 +1,96 @@
+package journal
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strconv"
+
+	"github.com/JFusco/project-lore/internal/content"
+	"github.com/JFusco/project-lore/internal/event"
+)
+
+// LiveRef is provided by the trusted recorder. Native identifiers never
+// enter the observation. Owner and turn are local ordinal numbers.
+type LiveRef struct {
+	Reference
+	WaitFor string
+}
+
+// RecordLive has no input pipe, hooks or automatic retry. The adapter must
+// give the same receipt its original sequence across collector restarts.
+func (s Session) RecordLive(ctx context.Context, e event.Event, ref LiveRef) (bool, error) {
+	if !s.source.IsLive() || s.parent.generation == 0 || !s.parent.options.Capture {
+		return false, ErrDenied
+	}
+	if e.Call != 0 || e.Agent != 0 || e.WaitFor != 0 || e.Target != 0 || e.Kind == "check.finished" {
+		return false, event.ErrInvalid
+	}
+	for _, v := range []string{ref.Item, ref.Agent, ref.WaitFor} {
+		if v != "" && !validKey(v) {
+			return false, event.ErrInvalid
+		}
+	}
+	if len(ref.Target) > 4096 || ref.Agent != "" && ref.Item == "" {
+		return false, event.ErrInvalid
+	}
+	turn := e.Turn
+	if e.Owner != 0 {
+		turn = e.Owner
+	}
+	var keys streamKeys
+	if ref.Item != "" {
+		// Length prefix the parent identity. Parallel child calls and reused
+		// item IDs on a later turn live in different namespaces.
+		name := strconv.FormatInt(turn, 10) + ":" + strconv.Itoa(len(ref.Agent)) + ":" + ref.Agent
+		key := func(item string) []byte { return fingerprint(s.source, s.id, nil, "live-item:", name+item) }
+		keys.call = key(ref.Item)
+		if ref.WaitFor != "" {
+			keys.wait = key(ref.WaitFor)
+		}
+		if ref.Agent != "" && e.Kind == "call.started" {
+			keys.agent = fingerprint(s.source, s.id, nil, "live-agent:", ref.Agent)
+		}
+	} else if ref.WaitFor != "" {
+		return false, event.ErrInvalid
+	}
+	if ref.Target != "" {
+		keys.target = fingerprint(s.source, s.id, nil, "live-target:", ref.Target)
+	}
+	_, inserted, err := s.record(ctx, e, keys, 0, content.Value{})
+	return inserted, err
+}
+
+var errMissingPrefix = fmt.Errorf("missing live prefix: %w", ErrGap)
+
+// A turn must be staged before its first tool action. A receipt for a
+// previous sequence is compared with its original, never staged again.
+func (s Session) advanceTurn(ctx context.Context, tx *sql.Tx, e event.Event, last int64) error {
+	var turn int64
+	err := tx.QueryRowContext(ctx, "SELECT turn FROM attempts WHERE session=? AND declined=0 AND disputed=0", s.id).Scan(&turn)
+	if err != nil {
+		return available(err)
+	}
+	if e.Seq <= last {
+		return nil
+	}
+	if e.Seq != last+1 {
+		// The missing prefix may arrive later. Preserve a warning without
+		// accepting this payload, moving the cursor or assigning any aliases.
+		if _, err := tx.ExecContext(ctx, "UPDATE attempts SET high=max(high,?) WHERE session=?", e.Seq, s.id); err != nil {
+			return err
+		}
+		return errMissingPrefix
+	}
+	if e.Kind == "turn.started" {
+		if e.Turn != turn+1 {
+			return ErrGap
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE attempts SET turn=? WHERE session=?", e.Turn, s.id)
+		return err
+	}
+	if turn == 0 || e.Turn > turn {
+		return ErrGap
+	}
+	return nil
+}

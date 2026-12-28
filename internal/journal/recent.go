@@ -9,11 +9,13 @@ import (
 )
 
 type History struct {
-	Links   []CheckLink
-	Source  event.Source
-	ID      int64
-	Entries []event.Entry
-	Values  map[int64]content.Value
+	Attempt    *Attempt
+	Links      []CheckLink
+	Source     event.Source
+	ID         int64
+	ReceivedMS int64
+	Entries    []event.Entry
+	Values     map[int64]content.Value
 }
 
 // Recent returns a bounded window of whole sessions. The checkout, grant,
@@ -26,20 +28,31 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
 	var result []History
 	var more bool
 	err := c.access(ctx, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT id,client,source,version FROM sessions
-            WHERE checkout=? AND revision=? AND ((client=? AND source=? AND version=?) OR (client=? AND source=? AND version=?))
-            AND id NOT IN (SELECT id FROM forgotten)
-            AND COALESCE((SELECT generation FROM session_grants WHERE session=sessions.id),0)=?
-            ORDER BY (SELECT received_ms FROM observations WHERE session=sessions.id ORDER BY seq DESC LIMIT 1) DESC,created DESC,id DESC
-            LIMIT ?`, c.checkout, c.identity.Revision[:], codex.Client, codex.Transport, codex.Version, claude.Client, claude.Transport, claude.Version, c.generation, maxSessions+1)
+		rows, err := tx.QueryContext(ctx, `WITH eligible AS (
+              SELECT id,client,source,version,created,
+                COALESCE((SELECT received_ms FROM observations WHERE session=sessions.id ORDER BY seq DESC LIMIT 1),created) AS observed_ms,
+                (SELECT received_ms FROM exchange_activity WHERE session=sessions.id) AS exchange_ms
+              FROM sessions
+              WHERE checkout=? AND revision=? AND ((client=? AND source=? AND version=?) OR (client=? AND source=? AND version=?)
+                OR (source='live' AND version=1 AND client IN ('codex-cli','claude-code','codex-desktop')))
+              AND id NOT IN (SELECT id FROM forgotten)
+              AND COALESCE((SELECT generation FROM session_grants WHERE session=sessions.id),0)=?
+            )
+            SELECT id,client,source,version,max(observed_ms,coalesce(exchange_ms,observed_ms)) AS received_ms
+            FROM eligible ORDER BY received_ms DESC,created DESC,id DESC LIMIT ?`,
+			c.checkout, c.identity.Revision[:], codex.Client, codex.Transport, codex.Version, claude.Client, claude.Transport, claude.Version, c.generation, maxSessions+1)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		var sessions []Session
+		type recentSession struct {
+			Session
+			receivedMS int64
+		}
+		var sessions []recentSession
 		for rows.Next() {
-			s := Session{parent: c}
-			if err := rows.Scan(&s.id, &s.source.Client, &s.source.Transport, &s.source.Version); err != nil {
+			s := recentSession{Session: Session{parent: c}}
+			if err := rows.Scan(&s.id, &s.source.Client, &s.source.Transport, &s.source.Version, &s.receivedMS); err != nil {
 				return err
 			}
 			sessions = append(sessions, s)
@@ -73,7 +86,11 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
 			if err != nil {
 				return err
 			}
-			result = append(result, History{Links: links, Source: s.source, ID: s.id, Entries: entries, Values: values})
+			a, err := s.attempt(ctx, tx, entries)
+			if err != nil {
+				return err
+			}
+			result = append(result, History{Attempt: a, Links: links, Source: s.source, ID: s.id, ReceivedMS: s.receivedMS, Entries: entries, Values: values})
 			total += len(entries)
 		}
 		return c.revalidate(ctx)

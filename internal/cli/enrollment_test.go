@@ -114,3 +114,25 @@ func TestEnrollmentLifecycle(t *testing.T) {
 		t.Fatal("unowned hook changed")
 	}
 }
+
+func TestEnrollmentConversationPermission(t *testing.T) {
+	checkout(t)
+	check := func(want bool, args ...string) {
+		t.Helper()
+		got := invoke(t, 0, nil, append(append([]string{"enrollment"}, args...), "--json")...)
+		var result struct {
+			Live *bool
+			journal.Enrollment
+		}
+		requireOK(t, json.Unmarshal([]byte(got), &result))
+		if result.Live == nil || *result.Live || result.Options.Conversations != want || !want && strings.Contains(got, "conversations") {
+			t.Fatal(got)
+		}
+	}
+	check(true, "preview", "--capture", "--conversations")
+	check(false, "status")
+	check(false, "enable", "--capture", "--text", "--confirm")
+	check(true, "enable", "--capture", "--conversations", "--confirm")
+	check(true, "status")
+	check(false, "enable", "--confirm")
+}

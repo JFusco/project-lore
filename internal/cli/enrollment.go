@@ -13,7 +13,7 @@ import (
 	"github.com/JFusco/project-lore/internal/project"
 )
 
-const enrollmentUsage = `Usage: lore enrollment preview|enable [--capture] [--handoff] [--injection] [--text] [--json]
+const enrollmentUsage = `Usage: lore enrollment preview|enable [--capture] [--handoff] [--injection] [--text] [--conversations] [--json]
        lore enrollment status|pause|remove [--json]
 Enable and remove require --confirm from the trusted operator.
 Enable writes a private grant and checks or installs an inert Git admin marker.
@@ -37,6 +37,7 @@ func enrollmentCommand(ctx context.Context, args []string, out io.Writer) (err e
 		flags.BoolVar(&options.Capture, "capture", false, "session input")
 		flags.BoolVar(&options.Handoff, "handoff", false, "handoff offers")
 		flags.BoolVar(&options.Injection, "injection", false, "approved prompt context")
+		flags.BoolVar(&options.Conversations, "conversations", false, "filtered model exchanges for authorized capture")
 		flags.BoolVar(&options.Text, "text", false, "optional display text")
 	case "status", "pause", "remove":
 	default:
@@ -95,6 +96,6 @@ func enrollmentCommand(ctx context.Context, args []string, out io.Writer) (err e
 			Live bool `json:"live"`
 		}{1, result, false})
 	}
-	_, err = fmt.Fprintf(out, "Enrollment %s · capture %t · handoff %t · injection %t · text %t · live off\n", result.State, result.Capture, result.Handoff, result.Injection, result.Text)
+	_, err = fmt.Fprintf(out, "Enrollment %s · capture %t · handoff %t · injection %t · text %t · conversations %t · live off\n", result.State, result.Capture, result.Handoff, result.Injection, result.Text, result.Conversations)
 	return err
 }

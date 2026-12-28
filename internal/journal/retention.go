@@ -38,7 +38,7 @@ func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	err = fn(tx)
-	if err != nil && err != ErrDenied && err != ErrConflict && err != ErrExpired {
+	if err != nil && err != ErrDenied && err != ErrConflict && err != ErrExpired && err != errMissingPrefix {
 		return err
 	}
 	if commitErr := tx.Commit(); commitErr != nil {
@@ -110,6 +110,7 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
 		var excess int64
 		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(sum(size),0)
        +(SELECT COALESCE(sum(length(body)),0) FROM display_values)
+       +(SELECT coalesce(sum(length(context)+coalesce(length(request),0)+coalesce(length(reply),0)),0) FROM exchanges)
        +(SELECT COALESCE(sum(length(CAST(summary||reason||objection AS BLOB))),0) FROM proposals)
        +(SELECT COALESCE(sum(length(CAST(value AS BLOB))),0) FROM lessons)
        -? FROM sessions`, limit).Scan(&excess); err != nil {

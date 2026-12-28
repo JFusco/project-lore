@@ -1,6 +1,7 @@
 package journal
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"strconv"
@@ -13,26 +14,31 @@ import (
 // Its local alias identifies a separate namespace, never an inferred call.
 type Reference struct{ Item, Agent, Target string }
 type streamKeys struct {
-	call, agent, target      []byte
-	writeTarget, foldedWrite []byte
-	writeHardlinked          bool
+	call, agent, target, wait []byte
+	writeTarget, foldedWrite  []byte
+	writeHardlinked           bool
 }
 
-func (s Session) resolveKeys(ctx context.Context, tx *sql.Tx, e *event.Event, keys streamKeys, replay bool) error {
+func (s Session) resolveKeys(ctx context.Context, tx *sql.Tx, e *event.Event, keys streamKeys, readOnly bool) error {
 	for _, field := range []struct {
 		key  []byte
 		dest *int64
 	}{
-		{keys.call, &e.Call}, {keys.agent, &e.Agent}, {keys.target, &e.Target},
+		{keys.call, &e.Call}, {keys.agent, &e.Agent}, {keys.target, &e.Target}, {keys.wait, &e.WaitFor},
 	} {
 		if field.key == nil {
 			continue
 		}
-		id, err := s.streamAlias(ctx, tx, field.key, replay)
+		id, err := s.streamAlias(ctx, tx, field.key, readOnly)
 		if err != nil {
 			return err
 		}
 		*field.dest = id
+	}
+	// Distinct unseen keys share the next alias in read-only lookups.
+	// Only the call and its wait target must compare distinct in the schema.
+	if readOnly && e.Call == e.WaitFor && keys.call != nil && keys.wait != nil && !bytes.Equal(keys.call, keys.wait) {
+		e.WaitFor++
 	}
 	return nil
 }
