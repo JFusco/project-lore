@@ -5,6 +5,7 @@
 - [Claude Code and tool coverage](tool-coverage.md)
 - [Codex CLI receipts](codex-cli.md)
 - [Evidence and recovery](recovery.md)
+- [Independent artifact checks](independent-checks.md)
 - [Foundation journal](../journal/2026-12-27.md)
 - [Executed lifecycle plan](../plans/2026-12-27-project-identity-and-lifecycle-ccb5d36443.md)
 - [Executed foundation plan](../plans/2026-12-27-foundation-scope-f86f0fc110.md)

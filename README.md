@@ -12,6 +12,7 @@ Use Go 1.27.5, Git and Node 24.14 for local development. The wrapper also recogn
 ./scripts/go build -trimpath -o bin/lore ./cmd/lore
 ./bin/lore doctor
 ./bin/lore demo
+./bin/lore demo --checks
 ./bin/lore replay --json < internal/cli/testdata/stop.events
 ./bin/lore project --help
 ```
@@ -25,6 +26,11 @@ The demo replays a synthetic Codex Desktop interruption. Follow T1/C2.
 | Late exit | The original process exited with code 1. The check still stands. Only one write was recorded. |
 
 Doctor, demo and replay use owner-only temporary databases. Replay reads synthetic v1 records from stdin and prints a report only after the final record. Ctrl+C interrupts the local reader without sending instructions to an agent.
+
+Run `lore demo --checks` to see how an independent artifact check can
+distinguish a failed repair from a verified recovery. Add `--json` for
+the cases and supporting task IDs. The example uses synthetic data,
+reads no project files and saves no advice.
 
 ## Checkout commands
 

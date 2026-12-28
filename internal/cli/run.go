@@ -16,7 +16,8 @@ import (
 	"github.com/JFusco/project-lore/internal/stream"
 )
 
-const usage = `Usage: lore doctor|demo|replay [--json]
+const usage = `Usage: lore doctor|replay [--json]
+       lore demo [--checks] [--json]
        lore project approve|status [--json]
        lore project forget --confirm [--json]
        lore watch --stdin [--client codex-cli|claude-code] [--details] [--json]
@@ -100,7 +101,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return uiCommand(ctx, out, *examples)
 	}
 	machine := flags.Bool("json", false, "emit JSON")
-	var confirm, stdin, details, continuous bool
+	var confirm, stdin, details, continuous, checks bool
 	var id int64
 	var client string
 	if cmd == "watch" || cmd == "session" {
@@ -126,7 +127,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		flags.BoolVar(&confirm, "confirm", false, "remove checkout data")
 	case "health":
 		flags.BoolVar(&continuous, "watch", false, "repeat public status checks once a minute")
-	case "project approve", "project status", "doctor", "replay", "demo":
+	case "demo":
+		flags.BoolVar(&checks, "checks", false, "compare synthetic artifact checks")
+	case "project approve", "project status", "doctor", "replay":
 	default:
 		return errUsage
 	}
@@ -158,6 +161,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 		return projectCommand(ctx, cmd, out, *machine)
 	case "demo":
+		if checks {
+			return displayChecks(out, *machine)
+		}
 		in = bytes.NewReader(demo)
 	}
 	r, err := exercise(ctx, cmd, in)

@@ -40,6 +40,7 @@ See [ownership and lifecycle](docs/lifecycle.md) for the data flow.
 | `internal/event` | Own the versioned observation contract and source capabilities |
 | `internal/content` | Bound optional display text and mask sensitive values before storage |
 | `internal/journal` | Authorize access and own SQLite, retention, deletion and recovery |
+| `internal/evidence` | Compare independent artifact checks and count distinct support for review |
 | `internal/trace` | Derive outcomes from entries without storage, Git or client calls |
 | `internal/webui` | Serve the local read-only app and project the authorized trace |
 | `web/src` | React and strict TypeScript grouped by domain, Tailwind 4 and Brain UI |
