@@ -18,6 +18,7 @@ These numbers identify review units independently of GitHub PR numbers. Start lo
 | 11 · [Transport qualification](transport.md) | Exercise prompt-time delivery and delayed tool calls in disposable client profiles | Independently check request ordering, the late control, timeout, missing Stop, resume, compaction and offline MCP. Record unknowns per surface and leave live routes off. |
 | 12 · [Checkout enrollment](enrollment.md) | Independent permissions, operator isolation and single-use child verification | Deny stale sessions, tampering and unauthorized revision changes. Spend a witnessed check before reading the committed target. |
 | 13 · [Cross-client rehearsal](enrollment.md) | Two imported Claude Code repairs, one approved version and a disposable Codex receiver | Check exact first-request delivery and target separately. Compare withheld, unrelated and missing evidence. Exclude synthetic results from live counts. |
+| 14 · [Go call coverage](personal-v1.md#check-the-committed-map) | Resolve concrete UI field calls during the GitHub map refresh | Check the three review calls, retained path and removed shortcut against the committed map. Require an independent Go inventory and matching exports. |
 
 ## Decisions to preserve
 

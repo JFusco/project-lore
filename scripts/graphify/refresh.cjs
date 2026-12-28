@@ -1,9 +1,14 @@
 'use strict';
 
 const { execFileSync } = require('node:child_process');
-const { appendFileSync, readFileSync } = require('node:fs');
+const { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { files, changedPaths, isMapInput, mapOnly } = require('./map-files.cjs');
-const { writeDetailHtml } = require('./detail-html.cjs');
+const path = require('node:path');
+const { checkArtifacts } = require('./artifacts.cjs');
+const { detailHtml } = require('./detail-html.cjs');
+const { withSource } = require('./source.cjs');
+const { resolveFields } = require('./selectors.cjs');
+const { compare } = require('../knowledge/checkout-calls.cjs');
 
 function refreshNeeded(source, head, git = execFileSync) {
   if (source === head) return false;
@@ -27,10 +32,29 @@ function mappedCommit() {
 }
 
 // Extract from the committed Go allowlist without invoking model providers.
-function rebuildMap() {
-  const options = { stdio: 'inherit', env: { ...process.env, GRAPHIFY_VIZ_NODE_LIMIT: '100000' } };
-  execFileSync('graphify', ['extract', '.', '--code-only', '--force'], options);
-  execFileSync('graphify', ['cluster-only', '.', '--no-label'], options);
+function rebuildMap(head) {
+  withSource(head, root => {
+    const options = {
+      cwd: root, stdio: 'inherit',
+      env: { ...process.env, GRAPHIFY_SKIP_HOOK: '1', GRAPHIFY_VIZ_NODE_LIMIT: '100000' },
+    };
+    execFileSync('graphify', ['extract', '.', '--code-only', '--force'], options);
+    const graph = path.join(root, 'graphify-out/graph.json');
+    const map = JSON.parse(readFileSync(graph, 'utf8'));
+    if (map.built_at_commit !== head) throw new Error('Wrong extraction revision');
+    resolveFields(map, root);
+    writeFileSync(graph, JSON.stringify(map));
+    // Recompute the report, communities and HTML from the resolved graph.
+    execFileSync('graphify', ['cluster-only', '.', '--no-label'], options);
+    const result = JSON.parse(readFileSync(graph, 'utf8'));
+    if (result.built_at_commit !== head || result.graph?.schema_version !== 1
+        || compare(result, root).status !== 'present') throw new Error('Checkout call mismatch');
+    const html = path.join(root, 'graphify-out/graph.html');
+    writeFileSync(html, detailHtml(readFileSync(html, 'utf8')));
+    checkArtifacts(root, result);
+    mkdirSync('graphify-out', { recursive: true });
+    for (const file of files) copyFileSync(path.join(root, file), file);
+  });
 }
 
 function refresh(head) {
@@ -39,8 +63,8 @@ function refresh(head) {
     return false;
   }
 
-  rebuildMap();
-  writeDetailHtml();
+  if (changedPaths('HEAD').length) throw new Error('Refresh requires a clean checkout');
+  rebuildMap(head);
   // Include newly created outputs in the very first publication diff.
   execFileSync('git', ['add', '--intent-to-add', '--', ...files]);
   const paths = changedPaths('HEAD');
