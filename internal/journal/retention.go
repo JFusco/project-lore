@@ -85,13 +85,13 @@ func (s Session) Forget(ctx context.Context) error {
 // Expire whole sessions, oldest first, so a retained cursor never loses its prefix.
 func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
 	var excess int64
-	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(sum(size),0)-? FROM sessions", limit).Scan(&excess); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(sum(size),0)+(SELECT COALESCE(sum(length(body)),0) FROM display_values)-? FROM sessions", limit).Scan(&excess); err != nil {
 		return err
 	}
 	expired := false
 	for excess > 0 {
 		var id, size int64
-		if err := tx.QueryRowContext(ctx, "SELECT id,size FROM sessions WHERE size>0 ORDER BY created,id LIMIT 1").Scan(&id, &size); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT id,size+(SELECT COALESCE(sum(length(body)),0) FROM display_values WHERE session=sessions.id) FROM sessions WHERE size>0 ORDER BY created,id LIMIT 1").Scan(&id, &size); err != nil {
 			return err
 		}
 		if err := retire(ctx, tx, "id=?", id); err != nil {

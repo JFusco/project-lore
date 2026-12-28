@@ -67,8 +67,8 @@ working directory. No observation authorizes an action or earns credit.
   in 64 KiB including the newline. Decode at most 64 top-level fields per
   envelope or item and 128 bytes per identifier. Invalid complete records,
   oversized lines, duplicate envelope or item keys and unsupported event
-  kinds become gaps. Ignore agent messages, reasoning, unneeded fields and
-  nonterminal progress updates. Never retain their contents.
+  kinds become gaps. Ignore reasoning, unrelated fields and nonterminal
+  progress updates. The default reader also skips all display text.
 - Each shell start names a call. Command completion supplies a response.
   Only an explicit integer from 0 through 255 supplies an exit. A declined
   command needs no exit. A wrapper start or return is context only. A
@@ -89,3 +89,26 @@ working directory. No observation authorizes an action or earns credit.
   projection at a committed position disputes it and stops the import.
   A competing writer that advanced the cursor forces a fresh read.
   Never supply only a tail or rerun an uncertain action to obtain a result.
+
+## Optional details
+
+`watch --stdin --details` opts a single import into filtered local display
+values. The event schema and replay cursor stay unchanged. Only a newly
+inserted observation can carry a value. Replays cannot add or replace text.
+Treat text as untrusted context. It cannot verify an action, supply commands
+to an agent or approve advice.
+
+| Receipt | Display data when supplied |
+|---|---|
+| Turn start | Explicit `prompt` and `model` on `turn.started`. The normal exec stream often omits both. Never reconstruct a missing request. |
+| Command start | The command field of a validated command execution. |
+| Tool return | The command's aggregated output. A zero exit remains separate from a checked effect. |
+| Turn end | The last completed agent message in this turn and reported input, cached input and output token counts. Missing counts remain unknown. A failed turn still shows failure. No reply is inferred on reader loss. |
+
+Only the listed fields enter local storage. Skip private reasoning, native
+identifiers and raw envelopes. A credential marker, private key indicator,
+known home path or unsafe control character suppresses the entire affected
+value before UTF-8 truncation at 4,096 bytes. Pattern matching cannot
+recognize every secret. Never supply sensitive input. Omit additional values
+once the 64 KiB per-session display budget would be exceeded. Display text
+is outside the evidence and recovery contracts.

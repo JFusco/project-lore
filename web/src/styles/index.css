@@ -1,0 +1,12 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "@jfusco/brain-ui";
+@import "./theme.css";
+@import "../shell/layout.css" layer(components);
+@import "../shell/filters.css" layer(components);
+@import "../shared/rows.css" layer(components);
+@import "./compact.css" layer(components);
+@import "../events/drawer/drawer.css" layer(components);
+@import "../session/session.css" layer(components);
+@source "../**/*.{ts,tsx}";

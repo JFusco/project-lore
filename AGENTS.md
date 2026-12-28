@@ -36,8 +36,11 @@ See [ownership and lifecycle](docs/lifecycle.md) for the data flow.
 | `internal/codex` | Project one bounded exec JSON stream and reconcile full-prefix replay |
 | `internal/project` | Inspect physical Git checkout and revision identity |
 | `internal/event` | Own the versioned observation contract and source capabilities |
+| `internal/content` | Bound optional display text and mask sensitive values before storage |
 | `internal/journal` | Authorize access and own SQLite, retention, deletion and recovery |
 | `internal/trace` | Derive outcomes from entries without storage, Git or client calls |
+| `internal/webui` | Serve the local read-only app and project the authorized trace |
+| `web/src` | React and strict TypeScript grouped by domain, Tailwind 4 and Brain UI |
 | `internal/repocheck` | Repository and portable wiki integrity |
 
 - Organize by domain. Give each file one responsibility. When a file grows a
@@ -58,6 +61,14 @@ See [ownership and lifecycle](docs/lifecycle.md) for the data flow.
   special cases for one ticket, checkout or client.
 - Fix the cause of a regression. If a necessary compromise remains, record
   its impact, the reason and a concrete removal condition in the handoff.
+
+## Frontend
+
+Follow [frontend development](web/README.md). Keep selection, drawer pages,
+filters and transport in their owning domains. Use shared semantic tokens
+and native utilities. Verify the actual compiled UI in light, dark, compact
+and reduced-motion states. Run `./scripts/build-web` before direct Go builds
+or tests in a clean checkout. Never commit generated assets or node_modules.
 
 ## CLI and compatibility
 
