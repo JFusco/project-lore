@@ -35,7 +35,7 @@ Store managed state in the user configuration directory under Project Lore, outs
 
 Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations, optional display values and proposal text (summaries, reasons and objections) across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
 
-Forgetting deletes observations and their index entries, queued export references, managed snapshots and session metadata in one transaction. Checkout forgetting also removes its approval. Keep only a random deleted session ID to deny restoration. No export transport or recall index exists yet.
+Forgetting deletes observations and their index entries, queued export references, managed snapshots and session metadata in one transaction. Checkout forgetting also removes its approval. Keep only a random deleted session ID to deny restoration. Search uses a temporary index. No export transport is enabled.
 
 ## Managed recovery
 
@@ -111,4 +111,40 @@ base in the same checkout. The comparison reads immutable Git blobs, never
 uncommitted files. An approved checkout can inspect its retained proposals
 and case aliases across revisions. The original session data stays pinned
 to its own revision. A case expires with its session. Removing the last
-case removes the proposal. Review and recall are separate later steps.
+case removes the proposal. See [review and recall](review.md) for versioned decisions.
+
+### Write aliases and review eligibility
+
+New imports retain session-scoped digests of the normalized Git path and
+its canonically decomposed, case-folded form alongside the original replay
+alias. The selected write must still match the Git spelling exactly. Only
+ambiguity detection uses Unicode normalization and full case folding from
+the already pinned `golang.org/x/text` module. If a target cannot be bound,
+such as through a symlink below the checkout root, the registry records its
+rejection at import. Prefix replay preserves that decision. A multiply
+linked file cannot establish distinct targets in a session with competing
+writes. The registry adds the binding table on open and removes its rows
+with their sessions. It stores no paths or filesystem identifiers. Older
+readers can still replay observations and read recovery images. Use this
+version to inspect eligibility. A single write imported by an older version
+can still be checked using its literal fingerprint. Multi-write cases with
+missing bindings or an alias of the selected write are inconclusive.
+
+## Reviewed versions and local recall
+
+The registry adds review versions, source references and optional local
+receipts. Existing proposals start unreviewed. No prior task is credited.
+A review applies only to the draft and current checkout revision shown.
+Advice is retained only while eligible. Its bytes count toward the registry
+limit. A suspension, contradiction, rejection or replacement cannot supply
+advice. A reviewed source expiring makes its version ineligible. Removal
+of the final case removes the proposal and its history. An age eviction
+can leave an opaque version alias and expiry time in that checkout for
+another 30 days to explain a missing version.
+
+The full-text index is built in memory for each query and discarded.
+No review or receipt enters the recovery image. Forgetting a lesson
+deletes the whole proposal, evidence links, versions and usage receipts.
+Source sessions have their own deletion controls. Forgetting the checkout
+also erases expiry markers. Older readers ignore review data and its
+budget. Use this version to forget data before a downgrade.

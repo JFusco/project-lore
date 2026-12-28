@@ -25,34 +25,52 @@ func Contributors(records []Record, outcome Outcome) []int64 {
 			blocked[r.Transition] = true
 		}
 	}
-	transitions := make(map[string]bool)
-	tasks := make(map[string]bool)
-	ids := []int64{}
-	taskOverlap, transitionOverlap := -1, -1
+	// Build a bipartite matching between tasks and revision pairs. A task
+	// with two eligible changes can give up a shared pair so another task
+	// can contribute. The queue bounds each graph to 256 receipts.
+	var tasks []string
+	choices := make(map[string][]int)
 	for i, r := range records {
 		if r.Outcome != outcome || r.Task == "" || r.Transition == "" || blocked[r.Transition] {
 			continue
 		}
-		taskUsed, transitionUsed := tasks[r.Task], transitions[r.Transition]
-		if taskUsed || transitionUsed {
-			if len(ids) == 1 {
-				// Two receipts that each share a different key with the
-				// first contributor can form an independent pair.
-				switch {
-				case taskUsed && !transitionUsed && taskOverlap < 0:
-					taskOverlap = i
-				case transitionUsed && !taskUsed && transitionOverlap < 0:
-					transitionOverlap = i
-				}
-			}
-			continue
+		if len(choices[r.Task]) == 0 {
+			tasks = append(tasks, r.Task)
 		}
-		tasks[r.Task], transitions[r.Transition] = true, true
-		ids = append(ids, r.ID)
+		choices[r.Task] = append(choices[r.Task], i)
 	}
-	if len(ids) == 1 && taskOverlap >= 0 && transitionOverlap >= 0 {
-		first, second := min(taskOverlap, transitionOverlap), max(taskOverlap, transitionOverlap)
-		return []int64{records[first].ID, records[second].ID}
+	assigned := make(map[string]int)
+	var place func(string, map[string]bool) bool
+	place = func(task string, seen map[string]bool) bool {
+		if seen[task] {
+			return false
+		}
+		seen[task] = true
+		// Prefer an unused change before displacing an earlier receipt.
+		for _, i := range choices[task] {
+			key := records[i].Transition
+			if _, used := assigned[key]; !used {
+				assigned[key] = i
+				return true
+			}
+		}
+		for _, i := range choices[task] {
+			key := records[i].Transition
+			if place(records[assigned[key]].Task, seen) {
+				assigned[key] = i
+				return true
+			}
+		}
+		return false
+	}
+	for _, task := range tasks {
+		place(task, make(map[string]bool))
+	}
+	ids := make([]int64, 0, len(assigned))
+	for i, r := range records {
+		if j, ok := assigned[r.Transition]; ok && j == i {
+			ids = append(ids, r.ID)
+		}
 	}
 	return ids
 }

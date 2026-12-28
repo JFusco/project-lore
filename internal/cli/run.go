@@ -24,6 +24,8 @@ const usage = `Usage: lore doctor|replay [--json]
        lore session ID [--client codex-cli|claude-code] [--json]
        lore check start|finish --help
        lore draft list|show|correction|decision|dispute --help
+       lore draft approve|reject|replace --help
+       lore lesson search|show|status|suspend|forget|expose|link --help
        lore ui [--demo]
        lore health [--watch] [--json]
 UI prints a private local URL. Use --demo for synthetic examples.
@@ -44,6 +46,11 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 	case errors.Is(err, errUsage):
 		fmt.Fprintln(diagnostics, usage)
 		return 2
+	case errors.Is(err, errLessonInput):
+		fmt.Fprintln(diagnostics, errLessonInput)
+		return 2
+	case errors.Is(err, journal.ErrReview):
+		fmt.Fprintln(diagnostics, "Stale review or ineligible evidence. Inspect the latest draft and lesson status.")
 	case errors.Is(err, errEvidenceInput), errors.Is(err, journal.ErrProposal):
 		fmt.Fprintln(diagnostics, errEvidenceInput)
 		return 2
@@ -92,6 +99,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return err
 	}
 	cmd, rest := args[0], args[1:]
+	if cmd == "lesson" || cmd == "draft" && len(rest) > 0 && (rest[0] == "approve" || rest[0] == "reject" || rest[0] == "replace") {
+		return lessonCommand(ctx, args, in, out)
+	}
 	if cmd == "check" || cmd == "draft" {
 		return evidenceCommand(ctx, args, in, out)
 	}

@@ -217,11 +217,16 @@ or Git blob as part of a check. Keep those details out of free text.
 Two independent recoveries for the same checkout, client, target, goal,
 condition and prerequisites yield one pending draft. Each needs a
 different native task and a different base-to-child revision pair.
+When tasks and changes overlap, Lore counts the largest set of independent
+cases. Each task and revision pair can appear at most once. Equivalent
+relative and absolute spellings of a write target, including a leading
+`./`, cannot establish separate writes to different files. An older
+multi-write case without enough target evidence becomes inconclusive.
 A recovered full-prefix replay can close a transport gap. An incomplete
 turn, conflicting result or ambiguous write cannot earn credit. A later
 conflict blocks the group. The first recorded objection also blocks it.
 `draft list` shows pending and blocked groups. `--all` includes groups
-still collecting evidence. In `draft show --json`, `support` identifies
+still collecting evidence and past decisions. In `draft show --json`, `support` identifies
 the cases that count. `persistent_failures` separately lists independent
 tasks by case where a changed file still failed the same check.
 
@@ -239,4 +244,4 @@ printf '%s\n' '{"v":1,"reason":"The currency has a different minor unit."}' |
 All check and draft commands accept `--json`. Version 1 supports up to
 256 groups per checkout and 256 cases per group. Each case follows the
 [source session lifecycle](lifecycle.md#independent-checks-and-local-proposals).
-No check, statement or count authorizes advice or starts an agent.
+Only [explicit review](review.md) can authorize advice. No agent is started.

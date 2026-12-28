@@ -23,7 +23,8 @@ Supply one v1 JSON object on stdin. Both check steps use the same input:
   {"v":1,"path":"state.txt","expected":"ready","goal":"Verify the ready marker"}
 An optional prerequisite names another committed file that must remain unchanged.
 Decisions and corrections require summary and reason. Disputes require reason.
-List --all to find unfinished checks. No command approves advice.`
+List --all to include unfinished or reviewed groups.
+Use lore lesson --help for review decisions and recall.`
 
 var errEvidenceInput = errors.New("Invalid check or draft input. See lore check --help.")
 

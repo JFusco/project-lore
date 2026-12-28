@@ -27,6 +27,8 @@ type Draft struct {
 	Failures  []int64 `json:"persistent_failures"`
 	Support   []int64 `json:"support"`
 	Cases     []Case  `json:"cases,omitempty"`
+	Review    string  `json:"review,omitempty"`
+	Latest    *Lesson `json:"latest,omitempty"`
 }
 
 func available(err error) error {
@@ -36,9 +38,17 @@ func available(err error) error {
 	return err
 }
 
-// Proposals are stored once. Derive eligibility from retained cases on
-// every read so expiry, a conflict or a late dispute cannot leave stale credit.
 func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error) {
+	d, err := c.draftEvidence(ctx, tx, id, 0)
+	if err != nil {
+		return Draft{}, err
+	}
+	return c.reviewable(ctx, tx, d)
+}
+
+// Derive eligibility from retained cases on every read. For an approved
+// version, count only the cases available when it was reviewed.
+func (c Checkout) draftEvidence(ctx context.Context, tx *sql.Tx, id, lesson int64) (Draft, error) {
 	d := Draft{ID: id, State: "collecting", Support: []int64{}}
 	var version int
 	err := tx.QueryRowContext(ctx, `SELECT version,client,kind,summary,reason,objection FROM proposals
@@ -54,7 +64,8 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 		FROM cases c JOIN sessions s ON s.id=c.session
 		LEFT JOIN stream_tasks t ON t.session=s.id
 		WHERE c.proposal=? AND s.checkout=? AND s.client=? AND s.id NOT IN (SELECT id FROM forgotten)
-		ORDER BY c.ordinal`, id, c.checkout, d.Client)
+		AND (?4=0 OR c.id IN (SELECT evidence FROM lesson_sources WHERE lesson=?4))
+		ORDER BY c.ordinal`, id, c.checkout, d.Client, lesson)
 	if err != nil {
 		return Draft{}, err
 	}
@@ -70,6 +81,18 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 		}
 		if !src.IsStream() || len(base) != 32 {
 			return Draft{}, ErrSchema
+		}
+		if item.Call > 0 && item.Outcome != "disputed" {
+			s := Session{c, src, item.Session}
+			err := s.checkObservationSize(ctx, tx)
+			if err == nil {
+				_, err = writeBinding(ctx, tx, item.Session, item.Call)
+			}
+			if errors.Is(err, errIncomplete) || errors.Is(err, ErrCheck) {
+				item.Outcome = "inconclusive"
+			} else if err != nil {
+				return Draft{}, err
+			}
 		}
 		d.Cases = append(d.Cases, item)
 		if d.Kind != "recovery" {
@@ -137,10 +160,12 @@ func (c Checkout) Drafts(ctx context.Context, id int64, includeCollecting bool) 
 				return err
 			}
 			if id == 0 {
-				if d.State == "collecting" && !includeCollecting {
+				if d.State != "pending" && d.State != "blocked" && !includeCollecting {
 					continue
 				}
 				d.Cases = nil
+				d.Review = ""
+				d.Latest = nil
 			}
 			result = append(result, d)
 		}
