@@ -12,16 +12,19 @@ only. Changes to the frontend require a new binary.
 - `connection/` owns the read contract and cancellable refresh. Discard stale
   responses on cleanup and unmount the browser on errors.
 - `shell/` owns top-level navigation, filters and paging. `session/` owns the
-  session list and summary. `events/` maps observations to display labels.
+  session list, call summary and turn exchange. `events/` maps observations to display labels.
   `events/drawer/` owns the event, call history and normalized record pages.
 - `shared/` contains presentation used by multiple domains. Import from the
   owning module. Keep authorization, retention and evidence decisions in Go.
 - Use React 19, strict TypeScript, Tailwind 4 and the pinned Brain UI package.
   Keep Tailwind source detection explicit. Use complete utility names,
   semantic theme tokens and distinct spacing names. The app owns the reset.
-  `styles/package-defaults.css` supplies temporary light and drawer definitions pending
-  a library release. Remove them on adoption. Use Motion with native dialog
-  focus and immediate dismissal when reduced motion is enabled.
+  Brain UI provides scoped light colors and drawer styles. Follow the system
+  theme on the document root. Motion consumes the shared timing tokens in
+  seconds, including when CSS is minified. Keep native dialog focus and
+  immediate dismissal when reduced motion is enabled. Full values use the
+  native Brain UI modal. Keep the dialog mounted during both transitions.
+  Escape should close only the topmost surface.
 
 ## Browser checks
 

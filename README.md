@@ -68,7 +68,19 @@ Start in **Sessions** to inspect one trace in receipt order. **Events**
 combines recent receipts, newest first. Select a row to see its client,
 original call and results. Follow **Call history** for a late exit or
 check and **Event record** for the normalized observation. Escape closes
-the drawer. The demo includes synthetic Desktop examples.
+the topmost detail view. The demo includes synthetic Desktop examples.
+
+In Session Details, **Events** shows every receipt. **Tool calls** lists
+each original call once, with its response, process exit and effect check.
+Open a row to follow the related events across turns. Use **View input**
+or **View output** to expand available tool text.
+
+Text capture is off by default. In an approved checkout, use
+`lore watch --stdin --details` only for input you are willing to keep
+locally. The [optional details](docs/observations.md#optional-details) can
+include a request, reply, command and output. Filters miss some sensitive
+values. The local browser can read retained text. The CLI receipt stream
+does not echo it. Existing sessions are never backfilled.
 
 The Go binary embeds the React app. Run `./scripts/build-web` before a
 standalone Go build and after frontend changes. Verification does this

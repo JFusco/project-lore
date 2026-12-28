@@ -9,6 +9,7 @@
 | internal/codex | Read an explicit exec JSON stream, project safe fields and reconcile redelivery |
 | internal/project | Inspect the physical Git checkout and committed revision |
 | internal/event | Validate observations and identify permitted sources |
+| internal/content | Bound and filter untrusted display values for optional local viewing |
 | internal/journal | Enforce approvals, bind sessions, persist observations, expire and restore |
 | internal/trace | Derive turns, calls and effects from validated entries without Git or SQLite |
 | internal/webui | Serve embedded assets and present authorized journal snapshots over loopback |
@@ -29,7 +30,7 @@ Use a single executable with internal packages. Keep transport choices out of th
 
 Store managed state in the user configuration directory under Project Lore, outside a Git checkout. On macOS this is under Library/Application Support. Require owner-only state directories and regular, single-link, owner-only database files.
 
-Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observation bodies across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
+Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations and optional display values across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
 
 Forgetting deletes observations and their index entries, queued export references, managed snapshots and session metadata in one transaction. Checkout forgetting also removes its approval. Keep only a random deleted session ID to deny restoration. No export transport or recall index exists yet.
 
@@ -75,4 +76,13 @@ refresh completes. The view requests up to 25 recent whole CLI sessions
 within a 16,384-observation budget. Filtering applies to that window.
 Session detail uses receipt sequence. The cross-session list orders local
 receipt timestamps with deterministic tie breakers. The demo bypasses
-the registry entirely. No schema migration or client installation.
+the registry entirely. No client installation.
+
+The optional [display values](observations.md#optional-details) live in a
+separate local SQLite table created on registry open. No observation rewrite
+or historical backfill is needed. A fresh receipt and its filtered value
+commit together. Only an authorized recent-session read includes these
+values. They count toward the retention limit and are deleted with the
+session. They stay out of the recovery file and CLI output. Forget the
+checkout before downgrading if the content must be erased. Older versions
+ignore the extra table and cannot enforce its byte budget.

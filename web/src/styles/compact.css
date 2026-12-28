@@ -14,7 +14,7 @@
   .row.events {
     grid-template-columns: 0.95fr 1.2fr 1.6fr 1fr 14px;
   }
-  .row:not(.trace) > span:nth-child(3) {
+  .row:is(.events, .sessions) > span:nth-child(3) {
     display: none;
   }
 }

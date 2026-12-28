@@ -3,6 +3,8 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Page } from "../connection/contracts";
 import { sessions, title, client, type Session } from "../session/session";
 import { SessionCells, SessionHeading } from "../session/SessionCells";
+import { Exchange } from "../session/Exchange";
+import { ToolCells, toolCalls } from "../session/ToolCalls";
 import { EventCells } from "../events/EventCells";
 import { matches } from "./search";
 import { describe } from "../events/describe";
@@ -13,6 +15,14 @@ import { Topbar, type Tab } from "./Topbar";
 const labels = {
   sessions: ["Session", "Client", "Project", "Status", "Last received", ""],
   events: ["Received", "Client", "Project", "Event", "Result", ""],
+  calls: [
+    "Tool",
+    "Started",
+    "Tool response",
+    "Process exit",
+    "Effect check",
+    "",
+  ],
   trace: ["Received", "Type", "Event", "Turn / Call", "Result", ""],
 };
 const size = 8;
@@ -21,6 +31,7 @@ export function Browser({ data }: { data: Page }) {
   const [id, select] = useState<number>();
   const [target, inspect] = useState<{ id: number; seq: number }>();
   const [filters, change] = useState(initial);
+  const [callsOnly, setCallsOnly] = useState(false);
   const [within, refine] = useState(initial);
   const list = useMemo(() => sessions(data.sessions), [data]);
   const events = useMemo(
@@ -39,10 +50,23 @@ export function Browser({ data }: { data: Page }) {
   const event =
     target &&
     events.find((r) => r.s.id === target.id && r.e.seq === target.seq);
-  const view = selected ? "trace" : tab === "Sessions" ? "sessions" : "events";
-  const heading = view === "sessions" ? "Sessions" : "Events";
-  const source = selected
-    ? selected.entries.map((entry) => describe(selected, entry))
+  const view = selected
+    ? callsOnly
+      ? "calls"
+      : "trace"
+    : tab === "Sessions"
+      ? "sessions"
+      : "events";
+  const heading = selected ? (callsOnly ? "Tool calls" : "Events") : tab;
+  const timeline =
+    selected?.entries.map((entry) => describe(selected, entry)) ?? [];
+  const calls = toolCalls(timeline);
+  const source: Array<
+    Session | (typeof timeline)[number] | (typeof calls)[number]
+  > = selected
+    ? callsOnly
+      ? calls
+      : timeline
     : tab === "Sessions"
       ? list
       : events;
@@ -56,6 +80,7 @@ export function Browser({ data }: { data: Page }) {
   function show(s?: Session) {
     inspect(undefined);
     select(s?.id);
+    setCallsOnly(false);
     refine(initial);
     requestAnimationFrame(() => document.querySelector("h1")?.focus());
   }
@@ -81,11 +106,35 @@ export function Browser({ data }: { data: Page }) {
             <SessionHeading s={selected} />
           </div>
         )}
+        {selected && <Exchange key={selected.id} s={selected} />}
         <div className="tools">
-          <h1 tabIndex={-1}>
-            {heading}
-            <span id="count">{rows.length}</span>
-          </h1>
+          {selected ? (
+            <div
+              className="session-views"
+              role="group"
+              aria-label="Session details"
+            >
+              {[false, true].map((only) => (
+                <button
+                  key={String(only)}
+                  aria-pressed={only === callsOnly}
+                  onClick={() => {
+                    if (only === callsOnly) return;
+                    setCallsOnly(only);
+                    refine(initial);
+                  }}
+                >
+                  {only ? "Tool calls" : "Events"}{" "}
+                  <span>{only ? calls.length : timeline.length}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <h1 tabIndex={-1}>
+              {heading}
+              <span id="count">{rows.length}</span>
+            </h1>
+          )}
           <Controls
             filters={f}
             clients={list.map(client)}
@@ -111,7 +160,9 @@ export function Browser({ data }: { data: Page }) {
                     "s" in r ? inspect({ id: r.s.id, seq: r.e.seq }) : show(r)
                   }
                 >
-                  {"s" in r ? (
+                  {"exit" in r ? (
+                    <ToolCells row={r} />
+                  ) : "s" in r ? (
                     <EventCells row={r} trace={!!selected} />
                   ) : (
                     <SessionCells s={r} />
@@ -134,7 +185,9 @@ export function Browser({ data }: { data: Page }) {
                   <h2>No {heading.toLowerCase()} yet</h2>
                   <p>
                     {selected
-                      ? "Waiting for the first observation."
+                      ? callsOnly
+                        ? "No call starts were observed in this session."
+                        : "Waiting for the first observation."
                       : "Use lore watch --stdin in this approved checkout to capture a session."}
                   </p>
                 </>

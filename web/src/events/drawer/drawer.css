@@ -1,7 +1,7 @@
 body:has(dialog[open]) {
   overflow: hidden;
 }
-dialog {
+.event-dialog {
   position: fixed;
   inset: 0;
   max-height: none;
@@ -9,12 +9,13 @@ dialog {
   width: 100%;
   height: 100dvh;
   background: none;
-  overflow: hidden;
+  /* Native focus must not scroll the dialog along with the entering panel. */
+  overflow: clip;
   padding: 0;
   margin: 0;
   color: inherit;
 }
-dialog::backdrop {
+.event-dialog::backdrop {
   background: rgb(9 30 42 / 0.17);
 }
 .panel {
@@ -40,22 +41,42 @@ dialog::backdrop {
   @apply flex min-h-11 items-center gap-1 text-xs text-bui-action-focus;
 }
 .panel h3 {
-  @apply text-bui-label font-semibold;
+  @apply text-sm font-semibold tracking-tight;
 }
 .panel .project svg {
   @apply size-6 rounded-md;
 }
-.facts {
-  @apply my-4 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3 text-bui-label;
+.detail-group {
+  @apply my-5;
 }
+
+.facts {
+  @apply mt-2 grid grid-cols-[auto_1fr] items-center rounded-bui-control border border-bui-muted/25 text-bui-label;
+}
+.facts dt,
+.facts dd {
+  @apply flex h-full min-h-10 items-center px-3.5 py-2;
+}
+.facts dt:not(:first-of-type),
+.facts dd:not(:first-of-type),
+.value-row + .value-row {
+  @apply border-t border-bui-muted/15;
+}
+.value-row {
+  @apply px-3.5 py-2.5 text-bui-label;
+}
+.value-row .value-link {
+  @apply text-xs;
+}
+
 .facts dt {
   @apply text-bui-muted;
 }
 .facts dd {
-  @apply justify-self-end text-right tabular-nums;
+  @apply justify-end text-right tabular-nums;
 }
 .links {
-  @apply mt-3 overflow-hidden rounded-bui-control border border-bui-muted/25;
+  @apply mt-2 overflow-hidden rounded-bui-control border border-bui-muted/25;
 }
 .bui-drawer-row:last-child {
   border-bottom: 0;

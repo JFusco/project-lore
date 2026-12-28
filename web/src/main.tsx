@@ -1,9 +1,21 @@
-import { StrictMode } from "react";
+import { StrictMode, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { useRecent } from "./connection/useRecent";
 import { Browser } from "./shell/Browser";
 import "./styles/index.css";
+
 function App() {
+  useLayoutEffect(() => {
+    const preference = window.matchMedia("(prefers-color-scheme: light)");
+    const root = document.documentElement;
+    function syncTheme() {
+      if (preference.matches) root.dataset.buiTheme = "light";
+      else delete root.dataset.buiTheme;
+    }
+    syncTheme();
+    preference.addEventListener("change", syncTheme);
+    return () => preference.removeEventListener("change", syncTheme);
+  }, []);
   const page = useRecent();
   return page ? (
     <Browser data={page} />

@@ -3,6 +3,7 @@ package webui
 import (
 	"context"
 
+	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
 	"github.com/JFusco/project-lore/internal/journal"
 	"github.com/JFusco/project-lore/internal/trace"
@@ -15,14 +16,15 @@ type Page struct {
 }
 
 type session struct {
-	ID       int64          `json:"id"`
-	Client   string         `json:"client"`
-	Title    string         `json:"title,omitempty"`
-	Project  *int           `json:"project,omitempty"`
-	Entries  []event.Entry  `json:"entries"`
-	Snapshot trace.Snapshot `json:"snapshot"`
-	Status   string         `json:"status"`
-	Tone     string         `json:"tone"`
+	ID       int64                   `json:"id"`
+	Client   string                  `json:"client"`
+	Title    string                  `json:"title,omitempty"`
+	Project  *int                    `json:"project,omitempty"`
+	Values   map[int64]content.Value `json:"values,omitempty"`
+	Entries  []event.Entry           `json:"entries"`
+	Snapshot trace.Snapshot          `json:"snapshot"`
+	Status   string                  `json:"status"`
+	Tone     string                  `json:"tone"`
 }
 
 func Recent(checkout journal.Checkout) Load {
@@ -34,7 +36,9 @@ func Recent(checkout journal.Checkout) Load {
 		}
 		p := Page{More: more, Sessions: make([]session, 0, len(rows))}
 		for _, r := range rows {
-			p.Sessions = append(p.Sessions, summarize(r.ID, source.Client, r.Entries))
+			s := summarize(r.ID, source.Client, r.Entries)
+			s.Values = r.Values
+			p.Sessions = append(p.Sessions, s)
 		}
 		return p, nil
 	}

@@ -24,7 +24,6 @@ input::placeholder {
   color: var(--dim);
 }
 select.bui-select {
-  color-scheme: inherit;
   max-width: 210px;
   appearance: none;
   padding-right: 31px;

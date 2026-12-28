@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 
+	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
 )
 
@@ -67,7 +68,7 @@ func (s Session) callAlias(ctx context.Context, tx *sql.Tx, key []byte, replay b
 
 // RecordCodex takes a projected event, never a raw JSON record. The item
 // identifier is used only to resolve a private alias on command events.
-func (s Session) RecordCodex(ctx context.Context, e event.Event, item string, cursor int64) (event.Entry, bool, error) {
+func (s Session) RecordCodex(ctx context.Context, e event.Event, item string, cursor int64, value content.Value) (event.Entry, bool, error) {
 	if s.source != event.CodexCLI() || cursor < 0 || e.Turn != 1 || e.Call != 0 || len(item) > 128 {
 		return event.Entry{}, false, ErrDenied
 	}
@@ -85,5 +86,5 @@ func (s Session) RecordCodex(ctx context.Context, e event.Event, item string, cu
 	default:
 		return event.Entry{}, false, event.ErrInvalid
 	}
-	return s.record(ctx, e, key, cursor)
+	return s.record(ctx, e, key, cursor, value)
 }

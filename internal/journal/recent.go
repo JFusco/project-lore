@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
 )
 
 type History struct {
 	ID      int64
 	Entries []event.Entry
+	Values  map[int64]content.Value
 }
 
 // Recent returns a bounded window of whole sessions. The checkout, grant,
@@ -62,7 +64,11 @@ func (c Checkout) Recent(ctx context.Context, source event.Source) ([]History, b
 				more = true
 				break
 			}
-			result = append(result, History{ID: id, Entries: entries})
+			values, err := s.values(ctx, tx)
+			if err != nil {
+				return err
+			}
+			result = append(result, History{ID: id, Entries: entries, Values: values})
 			total += len(entries)
 		}
 		return nil

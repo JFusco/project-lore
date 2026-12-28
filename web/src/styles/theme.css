@@ -44,8 +44,10 @@
     display: block;
     flex: none;
   }
+  :root:not([data-bui-theme="light"]) {
+    color-scheme: dark;
+  }
   :root {
-    color-scheme: light dark;
     --paper: var(--color-bui-field);
     --page: var(--color-bui-canvas);
     --line: light-dark(#dce5e8, #283c50);

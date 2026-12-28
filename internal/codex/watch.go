@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
 	"github.com/JFusco/project-lore/internal/journal"
 )
@@ -46,7 +47,7 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 	return nil, err
 }
 
-func Watch(ctx context.Context, c journal.Checkout, in io.Reader, notify Notify) (int64, error) {
+func Watch(ctx context.Context, c journal.Checkout, in io.Reader, includeText bool, notify Notify) (int64, error) {
 	limited := &io.LimitedReader{R: in, N: maxStream + 1}
 	r := bufio.NewReaderSize(limited, maxLine)
 	header, err := readLine(r)
@@ -70,10 +71,11 @@ func Watch(ctx context.Context, c journal.Checkout, in io.Reader, notify Notify)
 		w.notify = nil
 		return 0, errors.Join(err, w.disconnect(ctx))
 	}
-	return s.ID(), w.consume(ctx, r, limited)
+	return s.ID(), w.consume(ctx, r, limited, includeText)
 }
 
-func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.LimitedReader) error {
+func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.LimitedReader, includeText bool) error {
+	var text details
 	var t turn
 	for n := 1; ; n++ {
 		line, err := readLine(r)
@@ -97,8 +99,15 @@ func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.Limi
 		if kind := f.text("type"); kind == "thread.started" || kind == "turn.started" && t.started {
 			return errors.Join(ErrStream, w.disconnect(ctx))
 		}
+		if includeText {
+			text.observe(f, t)
+		}
 		for _, p := range t.project(f) {
-			if err := w.record(ctx, p); err != nil {
+			var v content.Value
+			if includeText {
+				v = text.value(f, p.Kind)
+			}
+			if err := w.record(ctx, p, v); err != nil {
 				return errors.Join(err, w.disconnect(ctx))
 			}
 		}
@@ -107,12 +116,12 @@ func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.Limi
 
 // Loss belongs to the reader, not to an input position. On full-prefix
 // replay, walk past historical disconnects but preserve them in the journal.
-func (w *watcher) record(ctx context.Context, p projection) error {
+func (w *watcher) record(ctx context.Context, p projection, v content.Value) error {
 	for w.position < int64(len(w.previous)) && w.previous[w.position].Event.Kind == "stream.lost" {
 		w.position++
 	}
 	p.Version, p.Turn, p.Seq = 1, 1, w.position+1
-	row, added, err := w.session.RecordCodex(ctx, p.Event, p.item, w.cursor)
+	row, added, err := w.session.RecordCodex(ctx, p.Event, p.item, w.cursor, v)
 	if err != nil {
 		return err
 	}
@@ -134,5 +143,5 @@ func (w *watcher) disconnect(ctx context.Context) error {
 	// SIGINT stops this reader. It says nothing about the upstream process.
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	defer cancel()
-	return w.record(cleanup, mark("stream.lost"))
+	return w.record(cleanup, mark("stream.lost"), content.Value{})
 }

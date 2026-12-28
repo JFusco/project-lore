@@ -1,0 +1,87 @@
+.session-views {
+  @apply inline-flex items-center gap-1 rounded-xl border p-1;
+  background: var(--paper);
+  border-color: var(--line);
+}
+.session-views button {
+  @apply inline-flex min-h-9 items-center gap-2 rounded-bui-control px-3 text-sm font-medium text-bui-muted hover:bg-bui-selected;
+}
+.session-views button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--blue);
+}
+.session-views span {
+  @apply text-xs tabular-nums;
+}
+.row.calls {
+  grid-template-columns: 1fr 1.15fr 1.2fr 1fr 1fr 16px;
+}
+@media (max-width: 790px) {
+  .row.calls:not(.labels) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 14px;
+    row-gap: 6px;
+  }
+  .row.calls > span:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .row.calls > span:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .row.calls > span:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .row.calls > span:nth-child(4) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .row.calls > span:nth-child(5) {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .row.calls > span:nth-child(4)::before {
+    content: "Process · ";
+    color: var(--dim);
+  }
+  .row.calls > span:nth-child(5)::before {
+    content: "Check · ";
+    color: var(--dim);
+  }
+  .row.calls > span:last-child {
+    grid-row: 1/4;
+  }
+}
+.exchange {
+  @apply mb-6 rounded-2xl border bg-bui-field px-5;
+  border-color: var(--line);
+}
+.message {
+  @apply grid items-start gap-x-5 gap-y-2 border-t py-4 text-sm leading-relaxed;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  border-color: var(--line);
+}
+.value-link {
+  @apply shrink-0 text-bui-label font-medium hover:underline;
+  color: var(--blue);
+}
+.step {
+  @apply flex size-8 items-center justify-center rounded-bui-control enabled:hover:bg-bui-selected;
+}
+@media (max-width: 700px) {
+  .exchange {
+    @apply px-3;
+  }
+  .message {
+    grid-template-columns: 1fr auto;
+  }
+  .message > p {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .message .value-link {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

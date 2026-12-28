@@ -22,7 +22,7 @@ footer,
 .meta,
 .meta span,
 .back,
-.inline {
+.session-title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -136,7 +136,7 @@ footer button:hover:enabled,
   padding-bottom: 25px;
   margin-bottom: 26px;
 }
-#context h2 {
+#context h1 {
   font-size: 26px;
 }
 .meta .project svg {
@@ -144,7 +144,7 @@ footer button:hover:enabled,
   height: 23px;
   border-radius: 6px;
 }
-.inline {
+.session-title {
   gap: 15px;
   flex-wrap: wrap;
 }

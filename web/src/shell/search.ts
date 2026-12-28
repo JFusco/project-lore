@@ -10,6 +10,7 @@ export function matches(row: Session | Observation, f: typeof initial) {
   const extra =
     "s" in row
       ? [
+          ...("exit" in row && "effect" in row ? [row.exit, row.effect] : []),
           row.action,
           row.e.kind,
           row.result,

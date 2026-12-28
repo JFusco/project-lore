@@ -1,3 +1,4 @@
+import { CallValues } from "./CallValues";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Agent, Status, Project, clock } from "../../shared/Cells";
@@ -64,37 +65,41 @@ export function Overview({
           {note}
         </p>
       )}
-      <dl className="facts">
-        <dt>Project</dt>
-        <dd>
-          <Project s={s} compact />
-        </dd>
-        <dt>Received</dt>
-        <dd>
-          {clock(entry.received_ms)} · Turn {e.turn}
-        </dd>
-        {e.call && (
-          <>
-            <dt>Original call</dt>
-            <dd>
-              Turn {e.owner || e.turn} · Call {e.call}
-            </dd>
-          </>
-        )}
-        {call?.wait_for && (
-          <>
-            <dt>Waiting for</dt>
-            <dd>Call {call.wait_for}</dd>
-          </>
-        )}
-      </dl>
+      <section className="detail-group">
+        <h3>Context</h3>
+        <dl className="facts">
+          <dt>Project</dt>
+          <dd>
+            <Project s={s} compact />
+          </dd>
+          <dt>Received</dt>
+          <dd>
+            {clock(entry.received_ms)} · Turn {e.turn}
+          </dd>
+          {e.call && (
+            <>
+              <dt>Original call</dt>
+              <dd>
+                Turn {e.owner || e.turn} · Call {e.call}
+              </dd>
+            </>
+          )}
+          {call?.wait_for && (
+            <>
+              <dt>Waiting for</dt>
+              <dd>Call {call.wait_for}</dd>
+            </>
+          )}
+        </dl>
+      </section>
       {call &&
+        !call.disputed &&
         (call.tool_response !== "unknown" ||
           call.exit != null ||
           call.has_wait ||
           call.operation !== "read" ||
           call.effect_check !== "unknown") && (
-          <section className="mb-6">
+          <section className="detail-group">
             <h3>Call outcome</h3>
             <dl className="facts">
               {call.tool_response !== "unknown" && (
@@ -110,8 +115,8 @@ export function Overview({
               {call.exit != null ? (
                 <>
                   <dt>Process exit</dt>
-                  <dd>
-                    {call.exit} · Turn {call.exited_on_turn}
+                  <dd className={call.exit === 0 ? "muted" : "bad"}>
+                    Exit {call.exit} · Turn {call.exited_on_turn}
                   </dd>
                 </>
               ) : (
@@ -142,7 +147,8 @@ export function Overview({
             </dl>
           </section>
         )}
-      <h3>Explore</h3>
+      <CallValues row={row} />
+      <h3>Related activity</h3>
       <div className="links">
         {related > 1 && (
           <LinkRow

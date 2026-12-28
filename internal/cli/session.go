@@ -22,7 +22,7 @@ type sessionOutput struct {
 	Entries  []event.Entry   `json:"entries,omitempty"`
 }
 
-func sessionCommand(ctx context.Context, id int64, in io.Reader, out io.Writer, machine bool) (err error) {
+func sessionCommand(ctx context.Context, id int64, in io.Reader, out io.Writer, machine, details bool) (err error) {
 	r, root, err := openRegistry(ctx, false)
 	if err != nil {
 		return err
@@ -35,7 +35,7 @@ func sessionCommand(ctx context.Context, id int64, in io.Reader, out io.Writer, 
 	src := event.CodexCLI()
 	watch := id == 0
 	if watch {
-		id, err = codex.Watch(ctx, checkout, in, func(session int64, row *event.Entry) error {
+		id, err = codex.Watch(ctx, checkout, in, details, func(session int64, row *event.Entry) error {
 			if machine {
 				return json.NewEncoder(out).Encode(sessionOutput{Version: 1, Client: src.Client, Session: session, Entry: row})
 			}

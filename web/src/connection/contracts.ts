@@ -31,7 +31,17 @@ export type Call = {
   disputed: boolean;
   has_wait?: boolean;
 };
+export type DisplayValue = {
+  model?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  cached_input_tokens?: number;
+  text: string;
+  redacted?: boolean;
+  truncated?: boolean;
+};
 export type Receipt = {
+  values?: Record<number, DisplayValue>;
   id: number;
   client: "codex-cli" | "codex-desktop";
   status: string;

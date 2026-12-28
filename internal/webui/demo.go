@@ -5,6 +5,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
 )
 
@@ -37,6 +38,25 @@ func Demo(desktop []byte) (Load, error) {
 		s := summarize(id, client, rows)
 		s.Title = title
 		s.Project = &project
+		if client == "codex-desktop" {
+			s.Values = map[int64]content.Value{}
+			for _, row := range rows {
+				if v := desktopText[row.Event.Seq]; v != "" {
+					s.Values[row.Event.Seq] = content.Filter(v)
+				}
+			}
+		}
+		if id == 117 {
+			s.Values = map[int64]content.Value{
+				1: content.Filter("Check the catalog schema types and report any errors."),
+				3: content.Filter("npm run typecheck"), 4: content.Filter("Type check complete."),
+				7: content.Filter("The type check finished with no reported errors."),
+			}
+			v := s.Values[7]
+			in, out := uint32(320), uint32(19)
+			v.Input, v.Output = &in, &out
+			s.Values[7] = v
+		}
 		page.Sessions = append(page.Sessions, s)
 	}
 	const desk = "codex-desktop"
@@ -50,6 +70,17 @@ func Demo(desktop []byte) (Load, error) {
 	add(112, desk, "Wait for a background write", 0, 25*time.Hour, stop[:10])
 	add(111, cli, "Run the import check", 2, 27*time.Hour, command("failed"))
 	return func(context.Context) (Page, error) { return page, nil }, nil
+}
+
+// The demo text describes the fixture and is never supplied to the live adapter.
+var desktopText = map[int64]string{
+	1: "Update the checkout marker and check the result.",
+	2: "Read the current checkout marker", 3: "Marker not found",
+	4: "Write the new checkout marker", 6: "Write submitted. Process still running.",
+	7: "Wait for the original write", 8: "Wait interrupted",
+	11: "Check whether the marker was written before I stopped the last turn. Don’t repeat the write.",
+	12: "Read the checkout marker", 13: "Marker present",
+	15: "The marker is present. I checked the file without repeating the write.",
 }
 
 func command(result string) []event.Event {

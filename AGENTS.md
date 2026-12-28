@@ -36,6 +36,7 @@ See [ownership and lifecycle](docs/lifecycle.md) for the data flow.
 | `internal/codex` | Project one bounded exec JSON stream and reconcile full-prefix replay |
 | `internal/project` | Inspect physical Git checkout and revision identity |
 | `internal/event` | Own the versioned observation contract and source capabilities |
+| `internal/content` | Bound optional display text and mask sensitive values before storage |
 | `internal/journal` | Authorize access and own SQLite, retention, deletion and recovery |
 | `internal/trace` | Derive outcomes from entries without storage, Git or client calls |
 | `internal/webui` | Serve the local read-only app and project the authorized trace |

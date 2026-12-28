@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
 )
 
@@ -108,13 +109,13 @@ func (s Session) Append(ctx context.Context, line []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, added, err := s.record(ctx, e, nil, -1)
+	_, added, err := s.record(ctx, e, nil, -1, content.Value{})
 	return added, err
 }
 
 // record assigns call aliases and receipt time inside the authorized write.
 // A watcher that fell behind a concurrent writer must reload the stream.
-func (s Session) record(ctx context.Context, e event.Event, key []byte, cursor int64) (event.Entry, bool, error) {
+func (s Session) record(ctx context.Context, e event.Event, key []byte, cursor int64, value content.Value) (event.Entry, bool, error) {
 	var entry event.Entry
 	added := false
 	err := s.access(ctx, func(tx *sql.Tx) error {
@@ -159,6 +160,9 @@ func (s Session) record(ctx context.Context, e event.Event, key []byte, cursor i
 		delta := 0
 		if inserted {
 			delta = len(body)
+			if err := s.storeValue(ctx, tx, e.Seq, value); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET size=size+?,digest=NULL WHERE id=?", delta, s.id); err != nil {
 			return err

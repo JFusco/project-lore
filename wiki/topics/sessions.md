@@ -5,7 +5,11 @@ Run `lore ui --demo` for synthetic examples. In an approved checkout,
 printed private link on the same machine. Stop the process with Ctrl+C.
 
 Start in Sessions to find unresolved work. Select a session to follow
-receipt order. Events combines recent sessions with newest receipts first.
+receipt order. Tool calls groups receipts under each original call. Events
+combines recent sessions with newest receipts first. The optional
+display text described in `docs/observations.md` can show the
+request, reply and tool values when supplied. Inspect each value in a
+separate modal. Text never supplies independent verification.
 Open an event to distinguish its observed turn from the original call,
 inspect related observations and compare exit and effect. A late failure
 can coexist with a passed effect check. See [recovery](recovery.md).

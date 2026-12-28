@@ -11,8 +11,12 @@ export type Frame = { section: Section; trigger?: HTMLElement };
 export function timings(reduced: boolean) {
   const style = getComputedStyle(document.documentElement);
   const token = (name: string) => style.getPropertyValue("--" + name).trim();
-  const duration = (name: string) =>
-    reduced ? 0 : parseFloat(token("bui-drawer-" + name)) / 1000;
+  function duration(name: string) {
+    if (reduced) return 0;
+    // CSS minification can rewrite milliseconds as fractional seconds.
+    const raw = token("bui-drawer-" + name);
+    return parseFloat(raw) / (raw.endsWith("ms") ? 1000 : 1);
+  }
   function curve(suffix: string) {
     const raw = token("ease-bui-drawer" + suffix);
     return raw

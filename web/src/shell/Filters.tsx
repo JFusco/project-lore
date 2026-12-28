@@ -16,7 +16,12 @@ export function Controls({
   trace: boolean;
   change: (f: Filters) => void;
 }) {
-  const name = subject === "Sessions" ? "Status" : "Event type";
+  const name =
+    subject === "Sessions"
+      ? "Status"
+      : subject === "Tool calls"
+        ? "Tool"
+        : "Event type";
   const list = (values: string[]) =>
     Array.from(new Set(values.filter(Boolean))).map((v) => (
       <option key={v}>{v}</option>
@@ -60,7 +65,11 @@ export function Controls({
         onChange={(e) => change({ ...filters, kind: e.target.value, page: 0 })}
       >
         <option value="">
-          {name === "Status" ? "All statuses" : "All types"}
+          {name === "Status"
+            ? "All statuses"
+            : subject === "Tool calls"
+              ? "All tools"
+              : "All types"}
         </option>
         {list([...options, filters.kind])}
       </select>

@@ -51,9 +51,11 @@ export function EventDrawer({ row, onClose, onSession }: Props) {
   const dismiss = () => (reduced ? onClose() : close(true));
   return (
     <dialog
+      className="event-dialog"
       ref={ref}
       aria-labelledby={"drawer-title-" + path[current].section.kind}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         dismiss();
       }}

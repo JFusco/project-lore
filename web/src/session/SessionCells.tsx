@@ -24,8 +24,8 @@ export function SessionHeading({ s }: { s: Session }) {
     m = s.snapshot.unresolved_calls;
   return (
     <>
-      <div className="inline">
-        <h2>{title(s)}</h2>
+      <div className="session-title">
+        <h1 tabIndex={-1}>{title(s)}</h1>
         <Status name={s.status} tone={s.tone} />
       </div>
       <div className="meta">
