@@ -21,7 +21,9 @@ const usage = `Usage: lore doctor|demo|replay [--json]
        lore watch --stdin [--details] [--json]
        lore session ID [--json]
        lore ui [--demo]
+       lore health [--watch] [--json]
 UI prints a private local URL. Use --demo for synthetic examples.
+Health reads public provider feeds. No project approval or API key is needed.
 Watch reads one Codex exec JSON stream in an approved checkout.
 Replay reads synthetic v1 observations. Neither command starts a client.`
 
@@ -47,6 +49,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		return 2
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
 		fmt.Fprintln(diagnostics, "Interrupted.")
+	case errors.Is(err, errHealthOutput):
+		fmt.Fprintln(diagnostics, errHealthOutput)
 	case errors.Is(err, codex.ErrStream):
 		fmt.Fprintln(diagnostics, "Invalid or oversized Codex stream.")
 		return 2
@@ -95,7 +99,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return uiCommand(ctx, out, *examples)
 	}
 	machine := flags.Bool("json", false, "emit JSON")
-	var confirm, stdin, details bool
+	var confirm, stdin, details, continuous bool
 	var id int64
 	switch cmd {
 	case "watch":
@@ -115,6 +119,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 	case "project forget":
 		flags.BoolVar(&confirm, "confirm", false, "remove checkout data")
+	case "health":
+		flags.BoolVar(&continuous, "watch", false, "repeat public status checks once a minute")
 	case "project approve", "project status", "doctor", "replay", "demo":
 	default:
 		return errUsage
@@ -126,6 +132,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return errUsage
 	}
 	switch cmd {
+	case "health":
+		return healthCommand(ctx, out, *machine, continuous)
 	case "watch", "session":
 		if cmd == "watch" && !stdin || cmd == "session" && id == 0 {
 			return errUsage
