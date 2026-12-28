@@ -70,12 +70,34 @@ uncommitted edits. It compares the map revision with the publisher's
 source selection, so documentation commits alone do not invalidate a map.
 A stale map or unavailable ancestry prevents relationship checks.
 
-On a current map, look for the path from `uiCommand` through `Local`
-to `recent` and the removal of the old direct call. Confirm the two
-checkout method calls in `internal/webui/review.go`. A missing method
-edge can be an extraction gap. Verify the source before deciding that
-a call disappeared. Exit 0 means these checks passed. Exit 1 means
-stale, partial or unavailable. Only the GitHub workflow publishes changes.
+Run `./scripts/verify` first to populate the pinned Go toolchain's module
+cache. The map check works offline. It reads the stamped commit in a
+temporary local clone and type-checks the UI and journal with Go. A virtual
+asset satisfies the UI embed pattern without installing the frontend there.
+Missing packages, declaration mismatches and unavailable history fail closed.
+
+On a current map, look for `uiCommand → Local → recent` and the removal
+of the old direct call. Three review handlers use the checkout field.
+`review` calls `Decide`, `queue` calls `Drafts` and `detail` calls
+`ReviewDetail`. A separate inventory matches each static UI caller and
+declared `journal.Checkout` method to one map relationship. Repeated calls
+share that relationship, and its location must match one of their call
+sites. The audit counts every field call and checks the parameter call to
+`Recent` separately.
+An interface alone cannot identify an implementation. Confirm other graph
+relationships in source. Exit 0 means `checked` for this scope. Exit 1
+means stale, partial or unavailable.
+
+GitHub alone publishes the four artifacts. The pinned extractor resolves
+ordinary selectors but can miss a field promoted through an embedded type.
+Before clustering, the publisher supplements concrete field calls from Go
+selections. The checker independently walks call expressions and static
+callees. Both use `golang.org/x/tools/go/packages` to load the same build
+with module and type identity. A name search would mix unrelated methods.
+The tooling dependency adds cache requirements to verification and updates
+the module's indirect dependencies. No application code imports the checker.
+To roll back, revert the tooling, workflow and dependency changes together
+and let the publisher rebuild. Treat missing calls as unknown.
 
 ## Open a separate local reader
 

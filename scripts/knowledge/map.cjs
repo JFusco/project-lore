@@ -1,5 +1,7 @@
 'use strict';
 
+const { withSource } = require('../graphify/source.cjs');
+const { compare } = require('./checkout-calls.cjs');
 const { git } = require('./git.cjs');
 const { refreshNeeded } = require('../graphify/refresh.cjs');
 
@@ -13,6 +15,7 @@ const expected = [
   [local, recent, 'Local → recent', true],
   [entry, recent, 'uiCommand → recent', false],
   ['webui_app_review', 'journal_checkout_decide', 'review → Checkout.Decide', true],
+  ['webui_app_queue', 'journal_checkout_drafts', 'queue → Checkout.Drafts', true],
   ['webui_app_detail', 'journal_checkout_reviewdetail', 'detail → Checkout.ReviewDetail', true],
 ];
 
@@ -35,6 +38,11 @@ function qualify(map, head) {
     const status = present ? (wanted ? 'present' : 'unexpected') : wanted ? 'missing' : 'removed';
     return { name, status };
   });
+  try {
+    checks.push(withSource(source, root => compare(map, root)));
+  } catch {
+    checks.push({ status: 'unresolved', name: 'Go package load or declaration lookup failed' });
+  }
   const ok = checks.every((check) => ['present', 'removed'].includes(check.status));
   return { status: ok ? 'checked' : 'partial', source, head, checks };
 }

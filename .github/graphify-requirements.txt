@@ -1,5 +1,5 @@
 # CPython 3.13 on ubuntu-latest x64. Update this complete set with Graphify.
-graphifyy==0.9.105 --hash=sha256:cc28c042c9031b2e07088506e576dc67b88a7dc86fb8a34b96a687bc27c2eae4
+graphifyy==0.9.137 --hash=sha256:29480176e69f2002207f772ab022d1b898634518f740f24dbb9256d6f697fc4c
 networkx==3.7 --hash=sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0
 numpy==2.5.5 --hash=sha256:824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4
 pyyaml==6.0.5 --hash=sha256:7ff4001d34d9ff63ad938638843db68848258d6c7f5d3590b2fd95ace847002e

@@ -15,7 +15,10 @@ function changedPaths(range, run = execFileSync) {
 }
 
 function isMapInput(file) {
-  return ['.graphifyignore', '.gitignore', '.github/graphify-requirements.txt'].includes(file)
+  return [
+    'go.mod', 'go.sum', 'internal/event/v1.schema.json', '.graphifyignore', '.gitignore',
+    '.github/graphify-requirements.txt', 'scripts/knowledge/checkout-calls.cjs',
+  ].includes(file)
     || file.startsWith('scripts/graphify/')
     || (/^(cmd|internal)\/.*\.go$/.test(file)
       && !file.endsWith('_test.go') && !/\/(testdata|fixtures|generated|private)\//.test(file));
