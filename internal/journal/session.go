@@ -109,13 +109,13 @@ func (s Session) Append(ctx context.Context, line []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, added, err := s.record(ctx, e, nil, -1, content.Value{})
+	_, added, err := s.record(ctx, e, streamKeys{}, -1, content.Value{})
 	return added, err
 }
 
 // record assigns call aliases and receipt time inside the authorized write.
 // A watcher that fell behind a concurrent writer must reload the stream.
-func (s Session) record(ctx context.Context, e event.Event, key []byte, cursor int64, value content.Value) (event.Entry, bool, error) {
+func (s Session) record(ctx context.Context, e event.Event, keys streamKeys, cursor int64, value content.Value) (event.Entry, bool, error) {
 	var entry event.Entry
 	added := false
 	err := s.access(ctx, func(tx *sql.Tx) error {
@@ -131,12 +131,8 @@ func (s Session) record(ctx context.Context, e event.Event, key []byte, cursor i
 				return ErrGap
 			}
 		}
-		if key != nil {
-			id, err := s.callAlias(ctx, tx, key, e.Seq <= cursor)
-			if err != nil {
-				return err
-			}
-			e.Call = id
+		if err := s.resolveKeys(ctx, tx, &e, keys, e.Seq <= cursor); err != nil {
+			return err
 		}
 		body, err := json.Marshal(e)
 		if err != nil {

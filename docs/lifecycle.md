@@ -6,7 +6,9 @@
 |---|---|
 | cmd/lore | Signals, interruptible process input, exit status |
 | internal/cli | Parse each command, translate errors, write human or JSON output |
-| internal/codex | Read an explicit exec JSON stream, project safe fields and reconcile redelivery |
+| internal/stream | Bound input, record loss and reconcile redelivery |
+| internal/codex | Project Codex CLI exec JSON |
+| internal/claude | Project Claude Code messages, nested tool uses and denials |
 | internal/project | Inspect the physical Git checkout and committed revision |
 | internal/event | Validate observations and identify permitted sources |
 | internal/content | Bound and filter untrusted display values for optional local viewing |
@@ -24,7 +26,7 @@ Use a single executable with internal packages. Keep transport choices out of th
 - Hash the resolved path and filesystem identity of the common Git directory for the repository. Separately bind the physical root and per-worktree Git directory. Verify a linked worktree's reverse pointer as described in [Git worktree details](https://git-scm.com/docs/git-worktree#_details). A copied directory, nested path, unapproved worktree, invalid pointer or missing commit fails closed. Separate Git directories outside this layout are unsupported.
 - Grant related worktrees the same private project alias only after individual approval. Assign random checkout and session aliases. Store digests for local identity and revision. Identifiers alone confer no access. Local permissions and control of the operating system account are trusted.
 - Every managed operation inspects Git and matches the grant and session inside the database transaction. A revision change blocks access until approved. Existing sessions remain pinned to their original revision. Forget can still revoke the checkout at a different HEAD.
-- Only fixture replay v1 and explicit Codex CLI exec JSON v1 can record managed sessions. Each has its own write path. Other clients, transports and versions are denied. No agent is connected. The standalone synthetic CLI uses a separate ephemeral journal that cannot address the registry.
+- Only fixture replay v1, Codex CLI exec JSON v1 and Claude Code stream-json v1 can record managed sessions. Stream writes have producer-specific capabilities. Other clients, transports and versions are denied. No agent is connected. The standalone synthetic CLI uses a separate ephemeral journal that cannot address the registry.
 
 ## Expiration and forgetting
 
@@ -49,13 +51,17 @@ Start with a concrete user-visible failure. Test the public runner with argument
 The registry adds a private `stream_keys` table and a deletion trigger when
 opened. Existing sessions need no backfill. A digest scoped to the checkout
 alias, revision and producer identifies the input thread. Session-scoped
-digests bind item identifiers to local call numbers. The digests are
+digests bind item identifiers to local call numbers. Claude Code also
+scopes nested IDs by their parent and assigns separate agent and target
+aliases. These numbers may skip as they share a sequence. No migration is
+needed. Existing Codex fingerprints remain stable. The digests are
 pseudonymous lookup keys, unsuitable for authentication. They stay in the
 registry and share the session lifetime. They never enter the backup or CLI
 output. Retention and forgetting delete them with the session.
 
-The v1 observation schema adds shell starts without targets and wrapper
-starts. Older readers cannot interpret those kinds. Before downgrading,
+The v1 observation schema also recognizes agent and unsupported tool
+starts, optional agent aliases on starts, explicit permission denials
+and reader errors. Older readers cannot interpret those kinds. Before downgrading,
 forget the disposable checkout if its managed data can be discarded. If
 preserving the data, use the newer reader to inspect it. Older clients
 cannot address the new source. Never delete or rewind just one database.

@@ -1,7 +1,7 @@
 # Sessions and Events
 
 Run `lore ui --demo` for synthetic examples. In an approved checkout,
-`lore ui` shows recent [Codex CLI receipts](codex-cli.md). Open the
+`lore ui` shows recent [Codex CLI receipts](codex-cli.md) and [Claude Code activity](tool-coverage.md). Open the
 printed private link on the same machine. Stop the process with Ctrl+C.
 
 Start in Sessions to find unresolved work. Select a session to follow

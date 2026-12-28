@@ -29,14 +29,17 @@ type session struct {
 
 func Recent(checkout journal.Checkout) Load {
 	return func(ctx context.Context) (Page, error) {
-		source := event.CodexCLI()
-		rows, more, err := checkout.Recent(ctx, source)
+		rows, more, err := checkout.Recent(ctx)
 		if err != nil {
 			return Page{}, err
 		}
 		p := Page{More: more, Sessions: make([]session, 0, len(rows))}
 		for _, r := range rows {
-			s := summarize(r.ID, source.Client, r.Entries)
+			s := session{ID: r.ID, Client: r.Source.Client, Entries: r.Entries, Snapshot: trace.Imported(r.Source, r.Entries)}
+			if s.Entries == nil {
+				s.Entries = []event.Entry{}
+			}
+			s.Status, s.Tone = label(s.Snapshot)
 			s.Values = r.Values
 			p.Sessions = append(p.Sessions, s)
 		}
@@ -80,6 +83,9 @@ func label(s trace.Snapshot) (string, string) {
 		return "Open turn", "info"
 	}
 	for _, c := range s.Calls {
+		if c.Operation == "unsupported" {
+			return "Unsupported tool", "warn"
+		}
 		if c.Check == "failed" || c.Check == "wrong_target" {
 			return "Check failed", "bad"
 		}

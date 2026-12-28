@@ -16,19 +16,20 @@
   },
   "oneOf": [
     {
-      "properties": {"kind":{"enum":["turn.started","turn.completed","turn.interrupted","turn.failed","stream.lost","gap","wrapper.started","wrapper.returned","hook.started","hook.returned"]}}
+      "properties": {"kind":{"enum":["turn.started","turn.completed","turn.interrupted","turn.failed","stream.lost","stream.error","gap","wrapper.started","wrapper.returned","hook.started","hook.returned"]}}
     },
     {
       "required": ["call","op"],
       "properties": {
-        "kind":{"const":"call.started"}, "call":{"$ref":"#/$defs/id"}, "op":{"const":"shell"}
+        "kind":{"const":"call.started"}, "call":{"$ref":"#/$defs/id"}, "op":{"enum":["shell","agent","unsupported"]},
+        "agent":{"$ref":"#/$defs/id"}
       }
     },
     {
       "required": ["call","op","target"],
       "properties": {
         "kind":{"const":"call.started"}, "call":{"$ref":"#/$defs/id"},
-        "op":{"enum":["read","search","write","test","build","mcp"]},
+        "agent":{"$ref":"#/$defs/id"}, "op":{"enum":["read","search","write","test","build","mcp"]},
         "target":{"$ref":"#/$defs/id"}
       }
     },
@@ -46,7 +47,7 @@
     },
     {
       "$ref":"#/$defs/link",
-      "properties":{"kind":{"const":"process.running"}}
+      "properties":{"kind":{"enum":["process.running","permission.denied"]}}
     },
     {
       "$ref":"#/$defs/link",

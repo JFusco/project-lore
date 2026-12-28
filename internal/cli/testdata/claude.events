@@ -1,0 +1,11 @@
+{"type":"system","subtype":"init","session_id":"sample","model":"Claude Code demo"}
+{"type":"system","subtype":"hook_started","hook_id":"prepare","session_id":"sample"}
+{"type":"system","subtype":"hook_response","hook_id":"prepare","session_id":"sample","output":"DEMO_SECRET"}
+{"type":"assistant","session_id":"sample","parent_tool_use_id":null,"message":{"role":"assistant","content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"example.go"}},{"type":"tool_use","id":"b","name":"Read","input":{"file_path":"other.go"}},{"type":"tool_use","id":"agent1","name":"Agent","input":{"prompt":"DEMO_SECRET"}}]}}
+{"type":"assistant","session_id":"sample","parent_tool_use_id":"agent1","message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"example.go"}}]}}
+{"type":"user","session_id":"sample","parent_tool_use_id":null,"message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"No file at the second path.","is_error":true},{"type":"tool_result","tool_use_id":"a","content":"Found the configuration."}]}}
+{"type":"user","session_id":"sample","parent_tool_use_id":"agent1","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"The subagent could not read the file."}]}}
+{"type":"user","session_id":"sample","parent_tool_use_id":null,"message":{"content":[{"type":"tool_result","tool_use_id":"agent1","content":"Finished inspecting the checkout."}]}}
+{"type":"assistant","session_id":"sample","parent_tool_use_id":null,"message":{"content":[{"type":"tool_use","id":"m","name":"mcp__example__lookup","input":{}},{"type":"tool_use","id":"w","name":"Write","input":{"file_path":"example.go","content":"DEMO_SECRET"}}]}}
+{"type":"user","session_id":"sample","parent_tool_use_id":null,"message":{"content":[{"type":"tool_result","tool_use_id":"w","is_error":true},{"type":"tool_result","tool_use_id":"m","is_error":false,"content":"The lookup returned one reference."}]}}
+{"type":"result","session_id":"sample","subtype":"success","is_error":false,"permission_denials":[{"tool_name":"Write","tool_use_id":"w","tool_input":{"file_path":"DEMO_SECRET"}}],"result":"Found the configuration. The write was denied, so the file was left unchanged.","usage":{"input_tokens":220,"output_tokens":17}}

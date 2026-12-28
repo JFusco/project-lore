@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, User } from "lucide-react";
-import { client, type Session } from "./session";
+import { client, icon, type Session } from "./session";
 import { FullValue } from "../shared/FullValue";
 import type { DisplayValue } from "../connection/contracts";
 
@@ -38,9 +38,9 @@ export function Exchange({ s }: { s: Session }) {
           {request ? (
             <User aria-hidden size={18} />
           ) : (
-            <img alt="" width={19} height={19} src="/codex.png" />
+            <img alt="" width={19} height={19} src={icon(s)} />
           )}
-          {request ? "You" : "Codex"}
+          {request ? "You" : s.client === "claude-code" ? "Claude" : "Codex"}
         </span>
         <p className="line-clamp-2 wrap-anywhere">
           {value?.text ||

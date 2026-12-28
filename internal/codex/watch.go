@@ -1,147 +1,39 @@
 package codex
 
 import (
-	"bufio"
-	"context"
-	"errors"
-	"io"
-	"time"
-
-	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
-	"github.com/JFusco/project-lore/internal/journal"
+	"github.com/JFusco/project-lore/internal/stream"
 )
 
-const (
-	maxLine   = 64 << 10
-	maxStream = 16 << 20
-	maxLines  = 4096
-)
-
-// Notify receives the local session ID once before the first observation,
-// then only freshly committed rows. Redelivery never fires a second receipt.
-type Notify func(session int64, entry *event.Entry) error
-
-type watcher struct {
-	session          journal.Session
-	notify           Notify
-	previous         []event.Entry
-	position, cursor int64
+type Adapter struct {
+	IncludeText bool
+	t           turn
+	text        details
 }
 
-// ReadSlice limits the in-memory record. Drain oversized lines without
-// interpreting their tails as new events. An unterminated tail is never used.
-func readLine(r *bufio.Reader) ([]byte, error) {
-	line, err := r.ReadSlice('\n')
-	if !errors.Is(err, bufio.ErrBufferFull) {
-		return line, err
+func (*Adapter) Source() event.Source { return event.CodexCLI() }
+func (*Adapter) Header(f stream.Fields) (string, []stream.Projection) {
+	if f.Text("type") != "thread.started" {
+		return "", nil
 	}
-	for errors.Is(err, bufio.ErrBufferFull) {
-		_, err = r.ReadSlice('\n')
-	}
-	// Preserve the distinction between a truncated oversized record and
-	// EOF at a record boundary. Neither case yields a parseable object.
-	if errors.Is(err, io.EOF) {
-		return nil, io.ErrUnexpectedEOF
-	}
-	return nil, err
+	return f.Text("thread_id"), nil
 }
-
-func Watch(ctx context.Context, c journal.Checkout, in io.Reader, includeText bool, notify Notify) (int64, error) {
-	limited := &io.LimitedReader{R: in, N: maxStream + 1}
-	r := bufio.NewReaderSize(limited, maxLine)
-	header, err := readLine(r)
-	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return 0, err
+func (a *Adapter) Ended() bool { return a.t.ended }
+func (a *Adapter) Next(f stream.Fields) ([]stream.Projection, error) {
+	if kind := f.Text("type"); kind == "thread.started" || kind == "turn.started" && a.t.started {
+		return nil, stream.ErrStream
 	}
-	f := object(header)
-	if err != nil || f.text("type") != "thread.started" || f.text("thread_id") == "" {
-		return 0, ErrStream
+	if a.IncludeText {
+		a.text.observe(f, a.t)
 	}
-	s, err := c.CodexStream(ctx, f.text("thread_id"))
-	if err != nil {
-		return 0, err
-	}
-	previous, err := s.Read(ctx)
-	if err != nil {
-		return 0, err
-	}
-	w := watcher{s, notify, previous, 0, int64(len(previous))}
-	if err := notify(s.ID(), nil); err != nil {
-		w.notify = nil
-		return 0, errors.Join(err, w.disconnect(ctx))
-	}
-	return s.ID(), w.consume(ctx, r, limited, includeText)
-}
-
-func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.LimitedReader, includeText bool) error {
-	var text details
-	var t turn
-	for n := 1; ; n++ {
-		line, err := readLine(r)
-		// Read-ahead can leave the extra byte buffered after a complete record.
-		if limited.N == 0 && r.Buffered() == 0 || n >= maxLines && err == nil {
-			return errors.Join(ErrStream, w.disconnect(ctx))
+	var rows []stream.Projection
+	for _, p := range a.t.project(f) {
+		r := stream.Projection{Event: p.Event}
+		r.Ref.Item = p.item
+		if a.IncludeText {
+			r.Value = a.text.value(f, p.Kind)
 		}
-		if err != nil {
-			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-				if errors.Is(err, io.EOF) && len(line) == 0 && t.ended {
-					return nil
-				}
-				return w.disconnect(ctx)
-			}
-			return errors.Join(err, w.disconnect(ctx))
-		}
-		if err := ctx.Err(); err != nil {
-			return errors.Join(err, w.disconnect(ctx))
-		}
-		f := object(line)
-		if kind := f.text("type"); kind == "thread.started" || kind == "turn.started" && t.started {
-			return errors.Join(ErrStream, w.disconnect(ctx))
-		}
-		if includeText {
-			text.observe(f, t)
-		}
-		for _, p := range t.project(f) {
-			var v content.Value
-			if includeText {
-				v = text.value(f, p.Kind)
-			}
-			if err := w.record(ctx, p, v); err != nil {
-				return errors.Join(err, w.disconnect(ctx))
-			}
-		}
+		rows = append(rows, r)
 	}
-}
-
-// Loss belongs to the reader, not to an input position. On full-prefix
-// replay, walk past historical disconnects but preserve them in the journal.
-func (w *watcher) record(ctx context.Context, p projection, v content.Value) error {
-	for w.position < int64(len(w.previous)) && w.previous[w.position].Event.Kind == "stream.lost" {
-		w.position++
-	}
-	p.Version, p.Turn, p.Seq = 1, 1, w.position+1
-	row, added, err := w.session.RecordCodex(ctx, p.Event, p.item, w.cursor, v)
-	if err != nil {
-		return err
-	}
-	w.position++
-	if !added {
-		return nil
-	}
-	w.cursor++
-	if w.notify == nil {
-		return nil
-	}
-	return w.notify(w.session.ID(), &row)
-}
-
-func (w *watcher) disconnect(ctx context.Context) error {
-	if w.position < w.cursor {
-		return nil
-	}
-	// SIGINT stops this reader. It says nothing about the upstream process.
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-	defer cancel()
-	return w.record(cleanup, mark("stream.lost"), content.Value{})
+	return rows, nil
 }

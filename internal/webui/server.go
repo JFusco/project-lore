@@ -87,7 +87,7 @@ func handler(host, key string, load Load) http.Handler {
 			}
 			h.Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(data)
-		case "/", "/lore.js", "/lore.css", "/codex.png":
+		case "/", "/lore.js", "/lore.css", "/codex.png", "/claude-code.png":
 			name := r.URL.Path
 			if name == "/" {
 				name = "/index.html"
@@ -97,7 +97,7 @@ func handler(host, key string, load Load) http.Handler {
 				http.NotFound(w, r)
 				return
 			}
-			h.Set("Content-Type", map[string]string{"/index.html": "text/html; charset=utf-8", "/lore.css": "text/css", "/lore.js": "text/javascript", "/codex.png": "image/png"}[name])
+			h.Set("Content-Type", map[string]string{"/index.html": "text/html; charset=utf-8", "/lore.css": "text/css", "/lore.js": "text/javascript", "/codex.png": "image/png", "/claude-code.png": "image/png"}[name])
 			w.Write(body)
 		default:
 			http.NotFound(w, r)

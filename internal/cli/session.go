@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/JFusco/project-lore/internal/claude"
 	"github.com/JFusco/project-lore/internal/codex"
 	"github.com/JFusco/project-lore/internal/event"
+	"github.com/JFusco/project-lore/internal/stream"
 	"github.com/JFusco/project-lore/internal/trace"
 )
 
@@ -22,7 +24,7 @@ type sessionOutput struct {
 	Entries  []event.Entry   `json:"entries,omitempty"`
 }
 
-func sessionCommand(ctx context.Context, id int64, in io.Reader, out io.Writer, machine, details bool) (err error) {
+func sessionCommand(ctx context.Context, src event.Source, id int64, in io.Reader, out io.Writer, machine, details bool) (err error) {
 	r, root, err := openRegistry(ctx, false)
 	if err != nil {
 		return err
@@ -32,15 +34,20 @@ func sessionCommand(ctx context.Context, id int64, in io.Reader, out io.Writer, 
 	if err != nil {
 		return err
 	}
-	src := event.CodexCLI()
+	var adapter stream.Adapter = &codex.Adapter{IncludeText: details}
+	label := "Codex CLI"
+	if src == event.ClaudeCode() {
+		adapter = &claude.Adapter{IncludeText: details}
+		label = "Claude Code"
+	}
 	watch := id == 0
 	if watch {
-		id, err = codex.Watch(ctx, checkout, in, details, func(session int64, row *event.Entry) error {
+		id, err = stream.Watch(ctx, checkout, in, adapter, func(session int64, row *event.Entry) error {
 			if machine {
 				return json.NewEncoder(out).Encode(sessionOutput{Version: 1, Client: src.Client, Session: session, Entry: row})
 			}
 			if row == nil {
-				_, err := fmt.Fprintf(out, "Codex CLI · session %d\n", session)
+				_, err := fmt.Fprintf(out, "%s · session %d\n", label, session)
 				return err
 			}
 			return printReceipt(out, *row)
@@ -57,7 +64,7 @@ func sessionCommand(ctx context.Context, id int64, in io.Reader, out io.Writer, 
 	if err != nil {
 		return err
 	}
-	snapshot := trace.Build(rows)
+	snapshot := trace.Imported(src, rows)
 	if machine {
 		result := sessionOutput{Version: 1, Client: src.Client, Session: id, Snapshot: &snapshot}
 		if !watch {
@@ -73,7 +80,7 @@ func sessionCommand(ctx context.Context, id int64, in io.Reader, out io.Writer, 
 			}
 		}
 	}
-	printTrace(&buf, fmt.Sprintf("Codex CLI · session %d", id), &snapshot)
+	printTrace(&buf, fmt.Sprintf("%s · session %d", label, id), &snapshot)
 	_, err = io.Copy(out, &buf)
 	return err
 }
