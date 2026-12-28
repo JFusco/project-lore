@@ -13,7 +13,7 @@ import (
 // FinishCheck accepts only the approved direct child of the saved baseline.
 // This grant can read a case across revisions, never the old session body.
 func (c Checkout) FinishCheck(ctx context.Context, id int64, q Condition) (Receipt, error) {
-	if !q.valid() {
+	if !q.Valid() {
 		return Receipt{}, ErrProposal
 	}
 	var result Receipt

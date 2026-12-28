@@ -19,8 +19,9 @@ type Condition struct {
 	Path, Expected, Prerequisite, Goal string
 }
 
-func (q Condition) valid() bool {
-	return project.ArtifactPath(q.Path) && len(q.Expected) <= project.MaxArtifact && validText(q.Goal) &&
+// Valid reports whether the condition is acceptable before accessing a checkout.
+func (q Condition) Valid() bool {
+	return project.ArtifactPath(q.Path) && len(q.Expected) <= project.MaxArtifact && ValidProposalText(q.Goal) &&
 		(q.Prerequisite == "" || project.ArtifactPath(q.Prerequisite) && q.Prerequisite != q.Path)
 }
 
@@ -71,28 +72,41 @@ func (s Session) matchWrite(ctx context.Context, tx *sql.Tx, call int64, path st
 	if err := s.checkObservationSize(ctx, tx); err != nil {
 		return 0, err
 	}
-	rows, err := readEntries(ctx, tx, s.scope())
+	entries, err := readEntries(ctx, tx, s.scope())
 	if err != nil {
 		return 0, err
 	}
-	report := trace.Build(rows)
+	report := trace.Build(entries)
 	if len(report.Turns) != 1 || report.Turns[0].Status != "completed" || report.Conflicts != 0 || report.Gaps != report.Disconnects {
 		return 0, ErrCheck
 	}
-	var target int64
+	physicalRoot, err := filepath.EvalSymlinks(s.parent.root)
+	if err != nil {
+		return 0, project.ErrCheckout
+	}
 	relative := fingerprint(s.source, s.id, nil, "target", path)
 	absolute := fingerprint(s.source, s.id, nil, "target", filepath.Join(s.parent.root, path))
-	err = tx.QueryRowContext(ctx, `SELECT k.alias FROM stream_keys k JOIN stream_tasks t ON k.session=t.session
-		WHERE k.session=? AND k.alias>0 AND k.fingerprint IN (?,?) GROUP BY k.session HAVING count(*)=1`, s.id, relative, absolute).Scan(&target)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrCheck
-	}
+	physical := fingerprint(s.source, s.id, nil, "target", filepath.Join(physicalRoot, path))
+	rows, err := tx.QueryContext(ctx, `SELECT k.alias FROM stream_keys k JOIN stream_tasks t ON k.session=t.session
+		WHERE k.session=? AND k.alias>0 AND k.fingerprint IN (?,?,?)`, s.id, relative, absolute, physical)
 	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	targets := make(map[int64]bool)
+	for rows.Next() {
+		var target int64
+		if err := rows.Scan(&target); err != nil {
+			return 0, err
+		}
+		targets[target] = true
+	}
+	if err := rows.Err(); err != nil {
 		return 0, err
 	}
 	found := false
 	for _, item := range report.Calls {
-		if item.Operation != "write" || item.Target != target {
+		if item.Operation != "write" || !targets[item.Target] {
 			continue
 		}
 		if item.ID != call || item.Response != "ok" || item.Disputed || found {
@@ -107,7 +121,7 @@ func (s Session) matchWrite(ctx context.Context, tx *sql.Tx, call int64, path st
 }
 
 func (c Checkout) StartCheck(ctx context.Context, session, call int64, q Condition) (Receipt, error) {
-	if !q.valid() {
+	if !q.Valid() {
 		return Receipt{}, ErrProposal
 	}
 	s := Session{c, event.ClaudeCode(), session}

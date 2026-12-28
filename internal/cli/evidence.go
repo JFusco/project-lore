@@ -28,11 +28,12 @@ List --all to find unfinished checks. No command approves advice.`
 var errEvidenceInput = errors.New("Invalid check or draft input. See lore check --help.")
 
 type evidenceArgs struct {
-	all      bool
-	verb     string
-	id, call int64
-	machine  bool
-	payload  stream.Fields
+	all             bool
+	verb            string
+	id, call        int64
+	machine         bool
+	condition       journal.Condition
+	summary, reason string
 }
 
 func identifier(text string) (int64, error) {
@@ -132,9 +133,23 @@ func evidenceCommand(ctx context.Context, args []string, in io.Reader, out io.Wr
 		}
 	}
 	if input {
-		req.payload, err = readPayload(in, keys...)
+		payload, err := readPayload(in, keys...)
 		if err != nil {
 			return err
+		}
+		text := func(k string) string { return payload.Bounded(k, 64<<10) }
+		switch req.verb {
+		case "check start", "check finish":
+			req.condition = journal.Condition{Path: text("path"), Expected: text("expected"), Goal: text("goal"), Prerequisite: text("prerequisite")}
+			if !req.condition.Valid() {
+				return errEvidenceInput
+			}
+		case "draft decision", "draft correction", "draft dispute":
+			req.summary, req.reason = text("summary"), text("reason")
+			if !journal.ValidProposalText(req.reason) ||
+				(req.verb != "draft dispute" && !journal.ValidProposalText(req.summary)) {
+				return errEvidenceInput
+			}
 		}
 	}
 	return req.execute(ctx, out)
@@ -150,15 +165,13 @@ func (req evidenceArgs) execute(ctx context.Context, out io.Writer) (err error) 
 	if err != nil {
 		return err
 	}
-	text := func(k string) string { return req.payload.Bounded(k, 64<<10) }
 	switch req.verb {
 	case "check start", "check finish":
-		q := journal.Condition{Path: text("path"), Expected: text("expected"), Goal: text("goal"), Prerequisite: text("prerequisite")}
 		var result journal.Receipt
 		if req.verb == "check start" {
-			result, err = c.StartCheck(ctx, req.id, req.call, q)
+			result, err = c.StartCheck(ctx, req.id, req.call, req.condition)
 		} else {
-			result, err = c.FinishCheck(ctx, req.id, q)
+			result, err = c.FinishCheck(ctx, req.id, req.condition)
 		}
 		if err != nil {
 			return err
@@ -173,9 +186,9 @@ func (req evidenceArgs) execute(ctx context.Context, out io.Writer) (err error) 
 	}
 	var d journal.Draft
 	if req.verb == "draft dispute" {
-		d, err = c.Dispute(ctx, req.id, text("reason"))
+		d, err = c.Dispute(ctx, req.id, req.reason)
 	} else {
-		d, err = c.Submit(ctx, req.id, strings.TrimPrefix(req.verb, "draft "), text("summary"), text("reason"))
+		d, err = c.Submit(ctx, req.id, strings.TrimPrefix(req.verb, "draft "), req.summary, req.reason)
 	}
 	if err != nil {
 		return err

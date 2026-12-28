@@ -22,6 +22,23 @@ func drafts(t *testing.T, args ...string) []journal.Draft {
 	return r.Drafts
 }
 
+func TestDraftInputBeforeApproval(t *testing.T) {
+	checkout(t)
+	const statement = `{"v":1,"summary":"Keep prices in cents.","reason":"Avoid rounding."}`
+	const objection = `{"v":1,"reason":"Recheck the constraint."}`
+	for _, test := range []struct {
+		verb, flag, valid, invalid string
+	}{
+		{"decision", "--session", statement, strings.Replace(statement, "Keep prices", "DEMO_SECRET", 1)},
+		{"correction", "--session", statement, strings.Replace(statement, "Avoid rounding", "DEMO_SECRET", 1)},
+		{"dispute", "--id", objection, strings.Replace(objection, "Recheck the constraint", "DEMO_SECRET", 1)},
+	} {
+		args := []string{"draft", test.verb, test.flag, "1", "--stdin", "--json"}
+		invoke(t, 2, strings.NewReader(test.invalid), args...)
+		invoke(t, 1, strings.NewReader(test.valid), args...)
+	}
+}
+
 func TestOperatorDraftIsScopedAndCanBeDisputed(t *testing.T) {
 	checkout(t)
 	invoke(t, 0, nil, "project", "approve")

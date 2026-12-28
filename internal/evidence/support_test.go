@@ -43,6 +43,23 @@ func TestIndependentSupport(t *testing.T) {
 			}
 		})
 	}
+	t.Run("overlapping recoveries", func(t *testing.T) {
+		overlap := fix(rule, 1, 3)
+		for _, test := range []struct {
+			trials []evidence.Trial
+			tasks  []int64
+		}{
+			{[]evidence.Trial{first, overlap, second}, []int64{1, 2}},
+			{[]evidence.Trial{overlap, first, second}, []int64{1, 2}},
+			{[]evidence.Trial{overlap, second, first}, []int64{2, 1}},
+			{[]evidence.Trial{second, overlap, first}, []int64{2, 1}},
+		} {
+			s := evidence.Assess(rule, test.trials)
+			if !s.Eligible || !slices.Equal(s.Tasks, test.tasks) {
+				t.Fatalf("support %v, want %v", s, test.tasks)
+			}
+		}
+	})
 	dispute := copyOfFirst
 	dispute.Change.Effect = evidence.Disputed
 	for _, inputs := range [][]evidence.Trial{{first, second, dispute}, {dispute, first, second}} {

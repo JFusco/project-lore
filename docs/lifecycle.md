@@ -33,7 +33,7 @@ Use a single executable with internal packages. Keep transport choices out of th
 
 Store managed state in the user configuration directory under Project Lore, outside a Git checkout. On macOS this is under Library/Application Support. Require owner-only state directories and regular, single-link, owner-only database files.
 
-Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations and optional display values across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
+Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations, optional display values and proposal text (summaries, reasons and objections) across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
 
 Forgetting deletes observations and their index entries, queued export references, managed snapshots and session metadata in one transaction. Checkout forgetting also removes its approval. Keep only a random deleted session ID to deny restoration. No export transport or recall index exists yet.
 

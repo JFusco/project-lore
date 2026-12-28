@@ -25,18 +25,34 @@ func Contributors(records []Record, outcome Outcome) []int64 {
 			blocked[r.Transition] = true
 		}
 	}
-	seen := make(map[string]bool)
+	transitions := make(map[string]bool)
 	tasks := make(map[string]bool)
 	ids := []int64{}
-	for _, r := range records {
+	taskOverlap, transitionOverlap := -1, -1
+	for i, r := range records {
 		if r.Outcome != outcome || r.Task == "" || r.Transition == "" || blocked[r.Transition] {
 			continue
 		}
-		duplicate := seen[r.Transition] || tasks[r.Task]
-		seen[r.Transition], tasks[r.Task] = true, true
-		if !duplicate {
-			ids = append(ids, r.ID)
+		taskUsed, transitionUsed := tasks[r.Task], transitions[r.Transition]
+		if taskUsed || transitionUsed {
+			if len(ids) == 1 {
+				// Two receipts that each share a different key with the
+				// first contributor can form an independent pair.
+				switch {
+				case taskUsed && !transitionUsed && taskOverlap < 0:
+					taskOverlap = i
+				case transitionUsed && !taskUsed && transitionOverlap < 0:
+					transitionOverlap = i
+				}
+			}
+			continue
 		}
+		tasks[r.Task], transitions[r.Transition] = true, true
+		ids = append(ids, r.ID)
+	}
+	if len(ids) == 1 && taskOverlap >= 0 && transitionOverlap >= 0 {
+		first, second := min(taskOverlap, transitionOverlap), max(taskOverlap, transitionOverlap)
+		return []int64{records[first].ID, records[second].ID}
 	}
 	return ids
 }

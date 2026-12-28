@@ -46,8 +46,8 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 	if err != nil {
 		return Draft{}, available(err)
 	}
-	if version != 1 || !validText(d.Summary) || !validText(d.Reason) ||
-		(d.Objection != "" && !validText(d.Objection)) {
+	if version != 1 || !ValidProposalText(d.Summary) || !ValidProposalText(d.Reason) ||
+		(d.Objection != "" && !ValidProposalText(d.Objection)) {
 		return Draft{}, ErrSchema
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT c.id,c.session,c.call,c.outcome,s.source,s.version,t.task,s.revision,c.destination

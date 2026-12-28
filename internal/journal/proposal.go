@@ -15,9 +15,8 @@ import (
 var ErrProposal = errors.New("invalid proposal")
 var ErrLimit = errors.New("local proposal limit reached")
 
-// Only an operator's explicit, short, single-line text may reach a proposal.
-// Refuse rather than store a masked or truncated substitute for the intent.
-func validText(s string) bool {
+// ValidProposalText accepts short, single-line text that can be stored verbatim.
+func ValidProposalText(s string) bool {
 	v := content.Filter(s)
 	return len(s) > 0 && len(s) <= 480 && !v.Truncated && !v.Redacted && s == v.Text &&
 		strings.IndexFunc(s, func(r rune) bool {
@@ -72,7 +71,7 @@ func addCase(ctx context.Context, tx *sql.Tx, proposal, session, call, cursor in
 // Submit records an explicit statement, not a tool-derived verification.
 // The current session fixes its source, scope, lifetime and provenance.
 func (c Checkout) Submit(ctx context.Context, session int64, kind, summary, reason string) (Draft, error) {
-	if (kind != "correction" && kind != "decision") || !validText(summary) || !validText(reason) {
+	if (kind != "correction" && kind != "decision") || !ValidProposalText(summary) || !ValidProposalText(reason) {
 		return Draft{}, ErrProposal
 	}
 	var draft Draft
@@ -108,7 +107,7 @@ func (c Checkout) Submit(ctx context.Context, session int64, kind, summary, reas
 
 // Dispute preserves the first objection. Retries cannot overwrite or clear it.
 func (c Checkout) Dispute(ctx context.Context, id int64, reason string) (Draft, error) {
-	if !validText(reason) {
+	if !ValidProposalText(reason) {
 		return Draft{}, ErrProposal
 	}
 	var draft Draft

@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -51,6 +53,75 @@ func checkReceipt(t *testing.T, input string, args ...string) journal.Receipt {
 
 func number(n int64) string { return strconv.FormatInt(n, 10) }
 
+func TestCheckInputBeforeApproval(t *testing.T) {
+	checkout(t)
+	invalid := strings.Replace(condition, "state.txt", "../DEMO_SECRET", 1)
+	for _, args := range [][]string{
+		{"check", "start", "--session", "1", "--call", "1", "--stdin", "--json"},
+		{"check", "finish", "--id", "1", "--stdin", "--json"},
+	} {
+		invoke(t, 2, strings.NewReader(invalid), args...)
+		invoke(t, 1, strings.NewReader(condition), args...)
+	}
+}
+
+func TestCheckMatchesWritesAcrossPathSpellings(t *testing.T) {
+	checkout(t)
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logical := filepath.Join(t.TempDir(), "checkout")
+	if err := os.Symlink(root, logical); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PWD", logical)
+	revision(t, "pending", "local")
+	invoke(t, 0, nil, "project", "approve")
+
+	toolCall := func(tool, id, path string) string {
+		target, _ := json.Marshal(path)
+		return strings.NewReplacer(`"Write"`, strconv.Quote(tool), `"file"`, strconv.Quote(id), `"state.txt"`, string(target)).
+			Replace(strings.TrimPrefix(writeMessages, claudeHeader))
+	}
+	physical := toolCall("Write", "file", filepath.Join(root, "state.txt"))
+	relative := toolCall("Write", "second", "state.txt")
+	read := toolCall("Read", "second", "state.txt")
+	for _, test := range []struct {
+		name, calls string
+		codes       []int
+	}{
+		{"physical", physical, []int{0}},
+		{"logical", toolCall("Write", "file", filepath.Join(logical, "state.txt")), []int{0}},
+		{"read then write", read + physical, []int{1, 0}},
+		{"mixed writes", relative + physical, []int{1, 1}},
+		{"same spelling writes", relative + toolCall("Write", "file", "state.txt"), []int{1, 1}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := strings.ReplaceAll(claudeHeader+test.calls+writeFinished, `"sample"`, strconv.Quote(test.name))
+			session, _ := importClaude(t, fixture, false)
+			calls := claudeReport(t, session).Snapshot.Calls
+			if len(calls) != len(test.codes) {
+				t.Fatalf("got %d calls, want %d", len(calls), len(test.codes))
+			}
+			for i, call := range calls {
+				id := number(call.ID)
+				if test.codes[i] == 0 {
+					if r := checkReceipt(t, condition, "start", "--session", session, "--call", id); r.Outcome != "baseline_failed" {
+						t.Fatal(r)
+					}
+				} else {
+					invoke(t, 1, strings.NewReader(condition), "check", "start", "--session", session, "--call", id, "--stdin")
+				}
+			}
+		})
+	}
+}
+
 func TestCommittedChecksAndRecoverySupport(t *testing.T) {
 	checkout(t)
 	verify := func(task string) journal.Receipt {
@@ -96,6 +167,41 @@ func TestCommittedChecksAndRecoverySupport(t *testing.T) {
 		t.Fatal("a forgotten case returned")
 	}
 	invoke(t, 1, nil, "draft", "show", "--id", number(one.Group))
+}
+
+func TestLateOverlappingRecoveryPreservesPendingDraft(t *testing.T) {
+	checkout(t)
+	start := func(task string) journal.Receipt {
+		t.Helper()
+		session, _ := importClaude(t, strings.ReplaceAll(writeMessages+writeFinished, "sample", task), false)
+		return checkReceipt(t, condition, "start", "--session", session, "--call", "1")
+	}
+	finish := func(r journal.Receipt) journal.Receipt {
+		t.Helper()
+		return checkReceipt(t, condition, "finish", "--id", number(r.Case))
+	}
+	revision(t, "pending", "local")
+	invoke(t, 0, nil, "project", "approve")
+	first := start("first")
+	revision(t, "ready", "local")
+	invoke(t, 0, nil, "project", "approve")
+	if r := finish(first); r.Outcome != "verified_recovery" || r.Independent != 1 {
+		t.Fatal(r)
+	}
+	revision(t, "pending", "local")
+	invoke(t, 0, nil, "project", "approve")
+	overlap, second := start("first"), start("second")
+	revision(t, "ready", "local")
+	invoke(t, 0, nil, "project", "approve")
+	for _, baseline := range []journal.Receipt{second, overlap} {
+		if r := finish(baseline); r.Outcome != "verified_recovery" || r.State != "pending" || r.Independent != 2 {
+			t.Fatal(r)
+		}
+	}
+	if ds := drafts(t, "list"); len(ds) != 1 || ds[0].ID != first.Group ||
+		!slices.Equal(ds[0].Support, []int64{first.Case, second.Case}) {
+		t.Fatal(ds)
+	}
 }
 
 func TestChecksExcludeMissingEvidenceAndChangedPrerequisites(t *testing.T) {
