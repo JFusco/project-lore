@@ -18,8 +18,10 @@ import (
 const usage = `Usage: lore doctor|demo|replay [--json]
        lore project approve|status [--json]
        lore project forget --confirm [--json]
-       lore watch --stdin [--json]
+       lore watch --stdin [--details] [--json]
        lore session ID [--json]
+       lore ui [--demo]
+UI prints a private local URL. Use --demo for synthetic examples.
 Watch reads one Codex exec JSON stream in an approved checkout.
 Replay reads synthetic v1 observations. Neither command starts a client.`
 
@@ -82,11 +84,22 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	flags := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	if cmd == "ui" {
+		examples := flags.Bool("demo", false, "show synthetic sessions")
+		if err := flags.Parse(rest); err == flag.ErrHelp {
+			_, err = fmt.Fprintln(out, usage)
+			return err
+		} else if err != nil || flags.NArg() != 0 {
+			return errUsage
+		}
+		return uiCommand(ctx, out, *examples)
+	}
 	machine := flags.Bool("json", false, "emit JSON")
-	var confirm, stdin bool
+	var confirm, stdin, details bool
 	var id int64
 	switch cmd {
 	case "watch":
+		flags.BoolVar(&details, "details", false, "retain filtered display text for this input")
 		flags.BoolVar(&stdin, "stdin", false, "read a Codex stream")
 	case "session":
 		if len(rest) == 0 {
@@ -117,7 +130,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		if cmd == "watch" && !stdin || cmd == "session" && id == 0 {
 			return errUsage
 		}
-		return sessionCommand(ctx, id, in, out, *machine)
+		return sessionCommand(ctx, id, in, out, *machine, details)
 	case "project forget", "project status", "project approve":
 		if cmd == "project forget" && !confirm {
 			return errUsage

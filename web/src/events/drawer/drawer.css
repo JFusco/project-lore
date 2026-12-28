@@ -1,0 +1,112 @@
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.event-dialog {
+  position: fixed;
+  inset: 0;
+  max-height: none;
+  max-width: none;
+  width: 100%;
+  height: 100dvh;
+  background: none;
+  /* Native focus must not scroll the dialog along with the entering panel. */
+  overflow: clip;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+}
+.event-dialog::backdrop {
+  background: rgb(9 30 42 / 0.17);
+}
+.panel {
+  @apply absolute inset-y-0 right-0 border-l shadow-2xl;
+  border-color: var(--line);
+  box-shadow: -16px 0 60px rgb(6 29 45 / 0.14);
+}
+.sheet {
+  @apply absolute inset-0 flex flex-col bg-bui-field;
+}
+#close {
+  @apply absolute z-10 flex size-8 items-center justify-center rounded-bui-control hover:bg-bui-selected;
+  top: calc((var(--spacing-bui-drawer-head) - 2rem) / 2);
+  right: var(--spacing-bui-drawer-inset);
+}
+.bui-drawer-head h2 {
+  @apply text-bui-label font-semibold tracking-normal;
+}
+.centered {
+  @apply absolute left-1/2 -translate-x-1/2;
+}
+.return {
+  @apply flex min-h-11 items-center gap-1 text-xs text-bui-action-focus;
+}
+.panel h3 {
+  @apply text-sm font-semibold tracking-tight;
+}
+.panel .project svg {
+  @apply size-6 rounded-md;
+}
+.detail-group {
+  @apply my-5;
+}
+
+.facts {
+  @apply mt-2 grid grid-cols-[auto_1fr] items-center rounded-bui-control border border-bui-muted/25 text-bui-label;
+}
+.facts dt,
+.facts dd {
+  @apply flex h-full min-h-10 items-center px-3.5 py-2;
+}
+.facts dt:not(:first-of-type),
+.facts dd:not(:first-of-type),
+.value-row + .value-row {
+  @apply border-t border-bui-muted/15;
+}
+.value-row {
+  @apply px-3.5 py-2.5 text-bui-label;
+}
+.value-row .value-link {
+  @apply text-xs;
+}
+
+.facts dt {
+  @apply text-bui-muted;
+}
+.facts dd {
+  @apply justify-end text-right tabular-nums;
+}
+.links {
+  @apply mt-2 overflow-hidden rounded-bui-control border border-bui-muted/25;
+}
+.bui-drawer-row:last-child {
+  border-bottom: 0;
+}
+@media (min-width: 1600px) {
+  .panel {
+    @apply w-bui-drawer-wide;
+  }
+}
+@media (max-width: 1000px) {
+  .panel {
+    @apply w-bui-drawer-tablet;
+  }
+}
+@media (max-width: 700px) {
+  .panel {
+    @apply w-bui-drawer;
+  }
+  .bui-drawer-page {
+    @apply p-bui-drawer-compact;
+  }
+  .bui-drawer-head {
+    @apply px-bui-drawer-compact;
+  }
+  #close {
+    right: var(--spacing-bui-drawer-compact);
+  }
+}
+@media (max-width: 360px) {
+  .return {
+    font-size: 0;
+  }
+}

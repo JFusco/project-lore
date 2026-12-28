@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../web"
+# Go's offline verification also exercises the locked frontend build.
+if [ "${GOPROXY:-}" = off ]; then export npm_config_offline=true; fi
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
