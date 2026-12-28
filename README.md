@@ -13,6 +13,7 @@ Use Go 1.27.5, Git and Node 24.14 for local development. The wrapper also recogn
 ./bin/lore doctor
 ./bin/lore demo
 ./bin/lore demo --checks
+./bin/lore demo --effectiveness
 ./bin/lore replay --json < internal/cli/testdata/stop.events
 ./bin/lore project --help
 ```
@@ -25,12 +26,17 @@ The demo replays a synthetic Codex Desktop interruption. Follow T1/C2.
 | Continue | After reopening SQLite, a check on turn 2 confirms the intended effect. The exit is still unknown. |
 | Late exit | The original process exited with code 1. The check still stands. Only one write was recorded. |
 
-Doctor, demo and replay use owner-only temporary databases. Replay reads synthetic v1 records from stdin and prints a report only after the final record. Ctrl+C interrupts the local reader without sending instructions to an agent.
+Doctor, the interruption demo and replay use owner-only temporary databases. Replay reads synthetic v1 records from stdin and prints a report only after the final record. Ctrl+C interrupts the local reader without sending instructions to an agent.
 
 Run `lore demo --checks` to see how an independent artifact check can
 distinguish a failed repair from a verified recovery. Add `--json` for
 the cases and supporting task IDs. The example uses synthetic data,
 reads no project files and saves no advice.
+
+Run `lore demo --effectiveness` for paired simulations with and without
+guidance. Compare repeated mistakes and wasted calls alongside verified
+completion. See [personal v1 checks](docs/personal-v1.md) for custom
+fixtures, the code map, a separate wiki reader and optional local standards.
 
 ## Checkout commands
 

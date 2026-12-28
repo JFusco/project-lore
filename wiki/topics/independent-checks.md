@@ -46,3 +46,10 @@ Every call rechecks access. Requesting context leaves use unknown.
 [Inspect and review](../journal/2026-12-28-inspect-review.md) follows
 one checked write to its supporting cases and human decision. A missing
 result gives no credit. The local demo cannot submit a decision.
+
+## Compare outcomes
+
+[Personal v1 checks](../journal/2026-12-28-personal-v1.md) keep the
+assigned pairs together. Retrieval, delivery and measured use have
+different meanings. Inspect completion before celebrating fewer retries.
+Synthetic outcomes cannot justify a change to saved advice on their own.

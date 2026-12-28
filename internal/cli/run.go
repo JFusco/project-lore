@@ -17,7 +17,7 @@ import (
 )
 
 const usage = `Usage: lore doctor|replay [--json]
-       lore demo [--checks] [--json]
+       lore demo [--checks|--effectiveness [--stdin]] [--json]
        lore project approve|status [--json]
        lore project forget --confirm [--json]
        lore watch --stdin [--client codex-cli|claude-code] [--details] [--json]
@@ -46,6 +46,9 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		return 0
 	case errors.Is(err, errUsage):
 		fmt.Fprintln(diagnostics, usage)
+		return 2
+	case errors.Is(err, errComparison):
+		fmt.Fprintln(diagnostics, errComparison)
 		return 2
 	case errors.Is(err, errLessonInput):
 		fmt.Fprintln(diagnostics, errLessonInput)
@@ -129,7 +132,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return uiCommand(ctx, out, *examples)
 	}
 	machine := flags.Bool("json", false, "emit JSON")
-	var confirm, stdin, details, continuous, checks bool
+	var confirm, stdin, details, continuous, checks, effectiveness bool
 	var id int64
 	var client string
 	if cmd == "watch" || cmd == "session" {
@@ -156,6 +159,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	case "health":
 		flags.BoolVar(&continuous, "watch", false, "repeat public status checks once a minute")
 	case "demo":
+		flags.BoolVar(&stdin, "stdin", false, "read a synthetic task batch")
+		flags.BoolVar(&effectiveness, "effectiveness", false, "compare synthetic held-out tasks")
 		flags.BoolVar(&checks, "checks", false, "compare synthetic artifact checks")
 	case "project approve", "project status", "doctor", "replay":
 	default:
@@ -189,6 +194,12 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 		return projectCommand(ctx, cmd, out, *machine)
 	case "demo":
+		if checks && effectiveness || stdin && !effectiveness {
+			return errUsage
+		}
+		if effectiveness {
+			return displayComparison(in, out, *machine, stdin)
+		}
 		if checks {
 			return displayChecks(out, *machine)
 		}
