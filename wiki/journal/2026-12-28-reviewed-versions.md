@@ -1,6 +1,8 @@
 ---
 topics: [independent-checks]
 plans: [2026-12-28-review-and-recall-local-lesson-versions-31a261d1d3.md]
+issue: 'https://github.com/jfusco/project-lore/issues/34'
+issues: ['https://github.com/jfusco/project-lore/issues/34']
 ---
 
 # Approve advice and check its later use

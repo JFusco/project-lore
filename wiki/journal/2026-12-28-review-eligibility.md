@@ -1,6 +1,8 @@
 ---
 topics: [independent-checks]
 plans: [2026-12-28-resolve-ambiguous-evidence-before-review-0e9ec6e324.md]
+issue: 'https://github.com/jfusco/project-lore/issues/34'
+issues: ['https://github.com/jfusco/project-lore/issues/34']
 ---
 
 # Count independent cases before reviewing advice
