@@ -10,3 +10,5 @@
 Keep this wiki portable and curated. Use relative Markdown links. A later read-only Obsidian vault can open a separate sparse copy. Keep all runtime data and editor settings out of the wiki.
 
 [Wiki index](../INDEX.md)
+
+- [Tooling health](tooling-health.md)

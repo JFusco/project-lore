@@ -20,6 +20,8 @@ const usage = `Usage: lore doctor|demo|replay [--json]
        lore project forget --confirm [--json]
        lore watch --stdin [--json]
        lore session ID [--json]
+       lore health [--watch] [--json]
+Health reads public provider feeds. No project approval or API key is needed.
 Watch reads one Codex exec JSON stream in an approved checkout.
 Replay reads synthetic v1 observations. Neither command starts a client.`
 
@@ -83,7 +85,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	flags := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	machine := flags.Bool("json", false, "emit JSON")
-	var confirm, stdin bool
+	var confirm, stdin, continuous bool
 	var id int64
 	switch cmd {
 	case "watch":
@@ -102,6 +104,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		}
 	case "project forget":
 		flags.BoolVar(&confirm, "confirm", false, "remove checkout data")
+	case "health":
+		flags.BoolVar(&continuous, "watch", false, "repeat public status checks once a minute")
 	case "project approve", "project status", "doctor", "replay", "demo":
 	default:
 		return errUsage
@@ -113,6 +117,8 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return errUsage
 	}
 	switch cmd {
+	case "health":
+		return healthCommand(ctx, out, *machine, continuous)
 	case "watch", "session":
 		if cmd == "watch" && !stdin || cmd == "session" && id == 0 {
 			return errUsage
