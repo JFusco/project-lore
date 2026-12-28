@@ -13,12 +13,13 @@ Within a scope, seq is a contiguous normalized position from one, independent of
 | Record | Meaning |
 |---|---|
 | turn.started, turn.completed, turn.interrupted, turn.failed | A turn lifecycle. Open means the terminal status is unknown. |
-| call.started | The pair of turn and call names a unique action. Target is an artifact alias. A shell start omits it. A wait links to a call on the same turn with `wait_for`, which must differ from its own `call` ID. |
+| call.started | The pair of turn and call names a unique action. Target is an artifact alias. Shell, agent and unsupported tool starts omit it. A nested call can carry an agent alias. A wait links to a call on the same turn with `wait_for`, which must differ from its own `call` ID. |
+| permission.denied | An explicit client refusal linked to one call. A generic error may accompany a refusal. A reported success contradicts it. |
 | call.returned | The tool response for owner and call, independently of any process it launched. |
 | process.running, process.exited | Last observed process state for an original call. Only an explicit exit sets an exit code. |
 | check.finished | A synthetic independent check observed on turn against owner and call. A mismatched target leaves the intended effect unverified. |
 | hook.started, hook.returned, wrapper.started, wrapper.returned | Context only. Never counted as underlying actions or used to infer success. |
-| stream.lost, gap | Missing evidence. A disconnection counts once as a gap even if the turn start is missing and never implies cancellation. |
+| stream.lost, stream.error, gap | Missing evidence. A disconnection counts once as a gap even if the turn start is missing and never implies cancellation. |
 
 When a record arrives later, `turn` identifies the observation turn and `owner` names the originating turn. When present, `owner` must be less than or equal to `turn`. Neither a similar filename nor the closest timestamp establishes a join. Late evidence updates only its matching call. Multiple starts reusing an alias or contradictory terminal evidence require review. Results lacking a start remain gaps until a matching start appears.
 
@@ -78,17 +79,79 @@ working directory. No observation authorizes an action or earns credit.
   come from the journal clock. They include processing delays. They do not
   measure native execution time. `lore session ID [--json]` rereads the
   authorized session, including its receipt history and current snapshot.
-- EOF before a terminal turn or in a partial final line preserves the
-  committed prefix and records a disconnect. Ctrl+C stops just the reader
-  with exit 1 and attempts a bounded disconnect write. A hard kill may
-  leave only the prefix. Invalid framing or total limits yield exit 2.
-  Streaming output and prior commits can survive either error.
+- EOF before a terminal turn, a partial final line or an input read error
+  leaves the committed prefix and records `stream.lost`. Ctrl+C stops just
+  the reader with exit 1 and attempts a bounded disconnect write. A hard
+  kill may leave only the prefix. Invalid framing or total limits yield
+  exit 2. Streaming output and prior commits can survive either error.
 - Refeed the same stream from its header, including the complete final
   line. Old disconnects stay visible but consume no input position.
   Identical projections retain their original receipts. A different
   projection at a committed position disputes it and stops the import.
   A competing writer that advanced the cursor forces a fresh read.
   Never supply only a tail or rerun an uncertain action to obtain a result.
+
+## Claude Code input
+
+Use `watch --stdin --client claude-code` on a single synthetic invocation.
+Select the same client with `session ID --client claude-code`. The default
+remains Codex CLI. These inputs are operator supplied. Neither source
+attests the upstream process, authenticates the agent or proves an effect.
+
+The adapter accepts a subset of [stream-json](https://code.claude.com/docs/en/headless)
+and [SDK messages](https://platform.claude.com/docs/en/agent-sdk/typescript).
+Begin with a system init record. Its session ID must match subsequent
+envelopes. This defines one local turn through the result message. A
+second init, foreign session or further envelope after a result stops
+the reader. The shared line and byte limits above apply. Each message
+has at most 128 content blocks or denials. At most 8,192 projected
+observations follow the header per import. An actual input read failure
+records `stream.error`. Loss or truncation alone records `stream.lost`.
+A read error at the same boundary can follow a recorded truncation.
+Replay the complete prefix from init, never just a tail. A result with
+subtype `success` and `is_error: false` completes the turn. Other results
+with a nonempty subtype and a boolean `is_error` mark the turn failed.
+
+- Match complete assistant tool uses to user tool results by native ID
+  within their parent namespace. A null parent means the main session.
+  IDs become local aliases. File or directory targets use the reported
+  string up to 4,096 bytes. Omitted search paths mean the current directory.
+  MCP targets identify the reported tool, independent of file aliases.
+  A target does not establish which artifact was actually checked.
+- Recognize Read, Write, Edit, MultiEdit, Grep, Glob, Bash, Agent, Task,
+  Skill and qualified MCP names. Other well-formed uses stay paired under
+  an unsupported operation. Ignore partial deltas, progress, replay
+  messages, reasoning and conversational text. A `system` message with
+  subtype `status` and a `status` of `compacting` or JSON `null` describes
+  the session. So does a `rate_limit_event` with `rate_limit_info.status`
+  of `allowed`, `allowed_warning` or `rejected`. These notices add no
+  calls, denials or gaps. Other compaction or rate limit notices and
+  unrecognized message kinds still add a gap. Hook starts and responses are
+  separate receipts and never supply a second call or a verified effect.
+- A [tool result](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)
+  with `is_error: true` reports an error. False or absent means returned.
+  Only explicit result-message permission denials with an unambiguous
+  tool ID and matching name establish refusal. A tool error cannot tell us
+  whether a downstream MCP transport failed. Reader failure is separate.
+  Never infer an exit, check or cancellation from the result text.
+- `--details` can retain the init model, Bash command, plain string
+  tool output, final result text and reported input and output token
+  counts. The same filtering and budgets apply as for Codex. Skip
+  arbitrary arguments, hook bodies and structured results. No original
+  request is reconstructed from replay messages.
+
+### Tool coverage
+
+Each imported session has coverage by operation within its authorized
+checkout and client. Only a complete turn without gaps, unresolved
+identity or unsupported uses can show measured call counts, including
+zero. An open stream with clean evidence is pending. An unknown response
+becomes missing when the turn ends or an undisputed disconnect follows the
+call start. Incomplete or disputed evidence is otherwise unknown.
+Operations outside the producer’s scope are unsupported. The
+list of observed calls remains available even when totals are unknown.
+This is a report on the supplied stream, never a claim of complete
+client history or learning eligibility.
 
 ## Optional details
 
@@ -98,7 +161,7 @@ inserted observation can carry a value. Replays cannot add or replace text.
 Treat text as untrusted context. It cannot verify an action, supply commands
 to an agent or approve advice.
 
-| Receipt | Display data when supplied |
+| Codex receipt | Display data when supplied |
 |---|---|
 | Turn start | Explicit `prompt` and `model` on `turn.started`. The normal exec stream often omits both. Never reconstruct a missing request. |
 | Command start | The command field of a validated command execution. |

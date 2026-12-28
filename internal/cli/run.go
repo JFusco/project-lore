@@ -10,21 +10,22 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/JFusco/project-lore/internal/codex"
+	"github.com/JFusco/project-lore/internal/event"
 	"github.com/JFusco/project-lore/internal/journal"
 	"github.com/JFusco/project-lore/internal/project"
+	"github.com/JFusco/project-lore/internal/stream"
 )
 
 const usage = `Usage: lore doctor|demo|replay [--json]
        lore project approve|status [--json]
        lore project forget --confirm [--json]
-       lore watch --stdin [--details] [--json]
-       lore session ID [--json]
+       lore watch --stdin [--client codex-cli|claude-code] [--details] [--json]
+       lore session ID [--client codex-cli|claude-code] [--json]
        lore ui [--demo]
        lore health [--watch] [--json]
 UI prints a private local URL. Use --demo for synthetic examples.
 Health reads public provider feeds. No project approval or API key is needed.
-Watch reads one Codex exec JSON stream in an approved checkout.
+Watch reads Codex exec JSON (default) or Claude Code stream-json in an approved checkout.
 Replay reads synthetic v1 observations. Neither command starts a client.`
 
 var errUsage = errors.New(usage)
@@ -51,8 +52,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		fmt.Fprintln(diagnostics, "Interrupted.")
 	case errors.Is(err, errHealthOutput):
 		fmt.Fprintln(diagnostics, errHealthOutput)
-	case errors.Is(err, codex.ErrStream):
-		fmt.Fprintln(diagnostics, "Invalid or oversized Codex stream.")
+	case errors.Is(err, stream.ErrStream):
+		fmt.Fprintln(diagnostics, "Invalid or oversized client stream.")
 		return 2
 	case errors.Is(err, journal.ErrConflict):
 		fmt.Fprintln(diagnostics, "Conflicting observation. Inspect the saved session.")
@@ -101,10 +102,14 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	machine := flags.Bool("json", false, "emit JSON")
 	var confirm, stdin, details, continuous bool
 	var id int64
+	var client string
+	if cmd == "watch" || cmd == "session" {
+		flags.StringVar(&client, "client", event.CodexCLI().Client, "select the client")
+	}
 	switch cmd {
 	case "watch":
 		flags.BoolVar(&details, "details", false, "retain filtered display text for this input")
-		flags.BoolVar(&stdin, "stdin", false, "read a Codex stream")
+		flags.BoolVar(&stdin, "stdin", false, "read a client stream")
 	case "session":
 		if len(rest) == 0 {
 			return errUsage
@@ -138,7 +143,15 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		if cmd == "watch" && !stdin || cmd == "session" && id == 0 {
 			return errUsage
 		}
-		return sessionCommand(ctx, id, in, out, *machine, details)
+		src := event.CodexCLI()
+		switch client {
+		case src.Client:
+		case event.ClaudeCode().Client:
+			src = event.ClaudeCode()
+		default:
+			return errUsage
+		}
+		return sessionCommand(ctx, src, id, in, out, *machine, details)
 	case "project forget", "project status", "project approve":
 		if cmd == "project forget" && !confirm {
 			return errUsage

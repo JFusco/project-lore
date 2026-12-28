@@ -12,6 +12,7 @@ type Call struct {
 	Turn      int64  `json:"turn"`
 	ID        int64  `json:"call"`
 	Operation string `json:"operation"`
+	Agent     int64  `json:"agent,omitempty"`
 	Target    int64  `json:"target,omitempty"`
 	WaitFor   int64  `json:"wait_for,omitempty"`
 	Response  string `json:"tool_response"`
@@ -22,16 +23,20 @@ type Call struct {
 	Check     string `json:"effect_check"`
 	CheckedOn int64  `json:"checked_on_turn,omitempty"`
 	Disputed  bool   `json:"disputed"`
+	// An undisputed disconnect followed this start and the response is unknown.
+	ResponseMissingAfterDisconnect bool `json:"-"`
+	startSeq                       int64
 }
 
 type Snapshot struct {
-	Cursor          int64  `json:"cursor"`
-	Turns           []Turn `json:"turns"`
-	Calls           []Call `json:"calls"`
-	Disconnects     int    `json:"disconnects"`
-	Gaps            int    `json:"gaps"`
-	Conflicts       int    `json:"conflicts"`
-	UnresolvedCalls int    `json:"unresolved_calls"`
+	Coverage        []Coverage `json:"coverage,omitempty"`
+	Cursor          int64      `json:"cursor"`
+	Turns           []Turn     `json:"turns"`
+	Calls           []Call     `json:"calls"`
+	Disconnects     int        `json:"disconnects"`
+	Gaps            int        `json:"gaps"`
+	Conflicts       int        `json:"conflicts"`
+	UnresolvedCalls int        `json:"unresolved_calls"`
 }
 
 type key struct{ turn, id int64 }
@@ -43,6 +48,8 @@ func Build(entries []event.Entry) Snapshot {
 	turns := map[int64]int{}
 	calls := map[key]int{}
 	ambiguous := map[key]bool{}
+	denied := map[int]bool{}
+	var lastDisconnect int64
 	for _, r := range entries {
 		e := r.Event
 		s.Cursor = e.Seq
@@ -77,8 +84,8 @@ func Build(entries []event.Entry) Snapshot {
 			}
 			calls[ref] = len(s.Calls)
 			s.Calls = append(s.Calls, Call{
-				Turn: e.Turn, ID: e.Call, Operation: e.Op, Target: e.Target, WaitFor: e.WaitFor,
-				Response: "unknown", Process: "unknown", Check: "unknown", Disputed: r.Conflicted,
+				Turn: e.Turn, ID: e.Call, Operation: e.Op, Agent: e.Agent, Target: e.Target, WaitFor: e.WaitFor,
+				Response: "unknown", Process: "unknown", Check: "unknown", Disputed: r.Conflicted, startSeq: e.Seq,
 			})
 		}
 	}
@@ -91,18 +98,21 @@ func Build(entries []event.Entry) Snapshot {
 				if ti, ok := turns[e.Turn]; ok {
 					s.Turns[ti].Status = "conflict"
 				}
-			case "call.returned", "process.running", "process.exited", "check.finished":
+			case "call.returned", "permission.denied", "process.running", "process.exited", "check.finished":
 				if ci, ok := calls[key{e.Owner, e.Call}]; ok {
 					s.Calls[ci].Disputed = true
 				}
 			}
 			continue
 		}
+		if e.Kind == "stream.lost" || e.Kind == "stream.error" {
+			lastDisconnect = e.Seq
+			s.Disconnects++
+			s.Gaps++
+			continue
+		}
 		ti, ok := turns[e.Turn]
 		if !ok {
-			if e.Kind == "stream.lost" {
-				s.Disconnects++
-			}
 			s.Gaps++
 			continue
 		}
@@ -116,12 +126,9 @@ func Build(entries []event.Entry) Snapshot {
 				t.Status = "conflict"
 				s.Conflicts++
 			}
-		case "stream.lost":
-			s.Disconnects++
-			s.Gaps++
 		case "gap":
 			s.Gaps++
-		case "call.returned", "process.running", "process.exited", "check.finished":
+		case "call.returned", "permission.denied", "process.running", "process.exited", "check.finished":
 			ci, found := calls[key{e.Owner, e.Call}]
 			_, hasOwner := turns[e.Owner]
 			if !found || !hasOwner {
@@ -134,6 +141,8 @@ func Build(entries []event.Entry) Snapshot {
 			}
 			wasDisputed := c.Disputed
 			switch e.Kind {
+			case "permission.denied":
+				denied[ci] = true
 			case "call.returned":
 				if c.Response != "unknown" && c.Response != e.Result {
 					c.Response = "conflict"
@@ -192,10 +201,25 @@ func Build(entries []event.Entry) Snapshot {
 	}
 	for i := range s.Calls {
 		c := &s.Calls[i]
+		// A separate permission receipt can explain a generic tool error.
+		// Keep contradictory responses disputed, regardless of receipt order.
+		if denied[i] {
+			switch c.Response {
+			case "unknown", "denied", "error":
+				c.Response = "denied"
+			default:
+				if !c.Disputed {
+					s.Conflicts++
+				}
+				c.Disputed = true
+				c.Response = "conflict"
+			}
+		}
 		if c.Response == "denied" && (c.Process != "unknown" || c.Check == "passed") && !c.Disputed {
 			c.Disputed = true
 			s.Conflicts++
 		}
+		c.ResponseMissingAfterDisconnect = !c.Disputed && c.Response == "unknown" && lastDisconnect > c.startSeq
 		// A terminal interrupt on a wait settles only the wait. For a write,
 		// missing effect evidence remains unresolved even after a clean exit.
 		missingEffect := c.Operation == "write" && c.Response != "denied" && (c.Check == "unknown" || c.Check == "wrong_target")

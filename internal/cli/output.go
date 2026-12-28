@@ -50,8 +50,18 @@ func printTrace(w io.Writer, label string, s *trace.Snapshot) {
 	for _, t := range s.Turns {
 		fmt.Fprintf(w, "T%d %s\n", t.ID, t.Status)
 	}
+	for _, c := range s.Coverage {
+		if c.Calls == nil {
+			fmt.Fprintf(w, "  %s coverage=%s\n", c.Operation, c.State)
+		} else {
+			fmt.Fprintf(w, "  %s calls=%d\n", c.Operation, *c.Calls)
+		}
+	}
 	for _, c := range s.Calls {
 		fmt.Fprintf(w, "  T%d/C%d  %s", c.Turn, c.ID, c.Operation)
+		if c.Agent != 0 {
+			fmt.Fprintf(w, "  subagent=%d", c.Agent)
+		}
 		if c.Target != 0 {
 			fmt.Fprintf(w, "  target=%d", c.Target)
 		}

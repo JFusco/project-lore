@@ -43,6 +43,7 @@ type Event struct {
 	Call    int64  `json:"call,omitempty"`
 	WaitFor int64  `json:"wait_for,omitempty"`
 	Op      string `json:"op,omitempty"`
+	Agent   int64  `json:"agent,omitempty"`
 	Target  int64  `json:"target,omitempty"`
 	Result  string `json:"result,omitempty"`
 	Exit    *int   `json:"exit,omitempty"`

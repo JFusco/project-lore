@@ -9,6 +9,9 @@ import type { Section } from "./navigation";
 const help: Record<string, string> = {
   "turn.interrupted":
     "A stopped turn can leave work running. Check for a later result before retrying.",
+  "stream.error":
+    "The input stream failed. The tool outcome is still unknown without a separate result.",
+  "permission.denied": "The client reported a permission denial for this call.",
   "stream.lost": "The connection ended. A process may still finish.",
   "check.finished":
     "The check describes the target. The process can have a different outcome.",
@@ -84,6 +87,18 @@ export function Overview({
               </dd>
             </>
           )}
+          {call?.agent && (
+            <>
+              <dt>Scope</dt>
+              <dd>Subagent {call.agent}</dd>
+            </>
+          )}
+          {s.client === "claude-code" && call?.target && (
+            <>
+              <dt>Target</dt>
+              <dd>Local alias {call.target}</dd>
+            </>
+          )}
           {call?.wait_for && (
             <>
               <dt>Waiting for</dt>
@@ -97,11 +112,19 @@ export function Overview({
         (call.tool_response !== "unknown" ||
           call.exit != null ||
           call.has_wait ||
+          s.client === "claude-code" ||
           call.operation !== "read" ||
           call.effect_check !== "unknown") && (
           <section className="detail-group">
             <h3>Call outcome</h3>
             <dl className="facts">
+              {call.tool_response === "unknown" &&
+                s.client === "claude-code" && (
+                  <>
+                    <dt>Tool response</dt>
+                    <dd>Unknown</dd>
+                  </>
+                )}
               {call.tool_response !== "unknown" && (
                 <>
                   <dt>Tool response</dt>

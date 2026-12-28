@@ -11,4 +11,7 @@ func Fixture() Source { return Source{Client: "fixture", Transport: "replay", Ve
 
 func CodexCLI() Source { return Source{Client: "codex-cli", Transport: "exec-json", Version: 1} }
 
-func (s Source) CanRecord() bool { return s == Fixture() || s == CodexCLI() }
+func ClaudeCode() Source { return Source{Client: "claude-code", Transport: "stream-json", Version: 1} }
+
+func (s Source) IsStream() bool  { return s == CodexCLI() || s == ClaudeCode() }
+func (s Source) CanRecord() bool { return s == Fixture() || s.IsStream() }

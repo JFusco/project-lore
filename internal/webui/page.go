@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"slices"
 
 	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
@@ -29,14 +30,17 @@ type session struct {
 
 func Recent(checkout journal.Checkout) Load {
 	return func(ctx context.Context) (Page, error) {
-		source := event.CodexCLI()
-		rows, more, err := checkout.Recent(ctx, source)
+		rows, more, err := checkout.Recent(ctx)
 		if err != nil {
 			return Page{}, err
 		}
 		p := Page{More: more, Sessions: make([]session, 0, len(rows))}
 		for _, r := range rows {
-			s := summarize(r.ID, source.Client, r.Entries)
+			s := session{ID: r.ID, Client: r.Source.Client, Entries: r.Entries, Snapshot: trace.Imported(r.Source, r.Entries)}
+			if s.Entries == nil {
+				s.Entries = []event.Entry{}
+			}
+			s.Status, s.Tone = label(s.Snapshot)
 			s.Values = r.Values
 			p.Sessions = append(p.Sessions, s)
 		}
@@ -62,7 +66,7 @@ func label(s trace.Snapshot) (string, string) {
 		return "Interrupted", "warn"
 	case len(s.Turns) > 0 && s.Turns[len(s.Turns)-1].Status == "failed":
 		return "Turn failed", "bad"
-	case s.UnresolvedCalls > 0 && s.Disconnects > 0:
+	case slices.ContainsFunc(s.Calls, func(c trace.Call) bool { return c.ResponseMissingAfterDisconnect }):
 		return "Result missing", "warn"
 	case s.UnresolvedCalls > 0:
 		return "Unresolved", "warn"
@@ -80,6 +84,9 @@ func label(s trace.Snapshot) (string, string) {
 		return "Open turn", "info"
 	}
 	for _, c := range s.Calls {
+		if c.Operation == "unsupported" {
+			return "Unsupported tool", "warn"
+		}
 		if c.Check == "failed" || c.Check == "wrong_target" {
 			return "Check failed", "bad"
 		}

@@ -1,6 +1,6 @@
 # Project Lore
 
-A local evidence journal for coding agents. The CLI exercises interruption and recovery with synthetic inputs. An operator can approve a Git checkout explicitly. Always-on capture, advice and external delivery are disabled.
+Project Lore keeps a local record of coding sessions and tool calls. Inspect what returned, what was interrupted and what still needs verification. Import synthetic Codex CLI or Claude Code streams in an explicitly approved Git checkout. Always-on capture, lesson generation and external delivery are disabled.
 
 ## Try it
 
@@ -57,10 +57,25 @@ without repeating receipts. Exit 7 belongs to the simulated command.
 See [input and recovery limits](docs/observations.md#codex-cli-input).
 This is an explicit stdin reader. It never starts an agent or installs a hook.
 
+## Watch a synthetic Claude Code stream
+
+From the same approved disposable checkout, use the explicit Claude client.
+
+```sh
+"$LORE_ROOT/bin/lore" watch --stdin --client claude-code --details < "$LORE_ROOT/internal/cli/testdata/claude.events"
+read -r SESSION
+"$LORE_ROOT/bin/lore" session "$SESSION" --client claude-code --json
+```
+
+Open **Tool calls** and expand **Tool coverage**. The example includes
+parallel reads, a nested read, hook activity, an MCP lookup and a denied
+write. A missing observation stays distinct from a measured zero.
+See the [supported Claude messages](docs/observations.md#claude-code-input).
+
 ## Browse sessions and events
 
 Run `./bin/lore ui --demo` for the synthetic examples, or `lore ui` at
-the approved checkout root for recent Codex CLI observations. Open the
+the approved checkout root for recent Codex CLI and Claude Code observations. Open the
 private loopback link printed in the terminal. Keep the link private.
 Ctrl+C closes the server. No client launches automatically.
 

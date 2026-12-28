@@ -1,5 +1,15 @@
 export type Tone = "muted" | "good" | "info" | "warn" | "bad";
-type Operation = "read" | "write" | "shell" | "wait";
+export type Operation =
+  | "search"
+  | "agent"
+  | "mcp"
+  | "unsupported"
+  | "build"
+  | "test"
+  | "read"
+  | "write"
+  | "shell"
+  | "wait";
 export type Entry = {
   event: {
     kind: string;
@@ -8,6 +18,7 @@ export type Entry = {
     owner?: number;
     call?: number;
     op?: Operation;
+    agent?: number;
     result?: string;
     exit?: number;
     target?: number;
@@ -20,6 +31,7 @@ export type Call = {
   call: number;
   turn: number;
   operation: Operation;
+  agent?: number;
   target?: number;
   wait_for?: number;
   tool_response: string;
@@ -43,7 +55,7 @@ export type DisplayValue = {
 export type Receipt = {
   values?: Record<number, DisplayValue>;
   id: number;
-  client: "codex-cli" | "codex-desktop";
+  client: "codex-cli" | "codex-desktop" | "claude-code";
   status: string;
   tone: Tone;
   title?: string;
@@ -53,6 +65,10 @@ export type Receipt = {
     turns: { turn: number; status: string }[];
     calls: Call[];
     unresolved_calls: number;
+    coverage?: ({ operation: Operation } & (
+      | { state: "measured"; calls: number }
+      | { state: "unknown" | "unsupported" | "pending" | "missing" }
+    ))[];
   };
 };
 export type Page = { demo: boolean; more: boolean; sessions: Receipt[] };

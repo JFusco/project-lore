@@ -2,7 +2,7 @@ import type { Call } from "../connection/contracts";
 import type { Observation } from "../events/describe";
 import { Cell, Received, Status } from "../shared/Cells";
 
-const names = { write: "Write", read: "Read", wait: "Wait", shell: "Command" };
+import { names } from "./operations";
 function response(call: Call) {
   if (call.disputed) return "Disputed";
   return (
@@ -56,7 +56,10 @@ export function ToolCells({ row }: { row: ToolRow }) {
   const { call, entry, type, link, result, exit, effect } = row;
   return (
     <>
-      <Cell name={type} sub={link} />
+      <Cell
+        name={type}
+        sub={call?.agent ? link + " · Subagent " + call.agent : link}
+      />
       <Received time={entry.received_ms} />
       <Status
         name={result}

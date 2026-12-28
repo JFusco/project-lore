@@ -4,6 +4,7 @@ import type { Page } from "../connection/contracts";
 import { sessions, title, client, type Session } from "../session/session";
 import { SessionCells, SessionHeading } from "../session/SessionCells";
 import { Exchange } from "../session/Exchange";
+import { ToolCoverage } from "../session/ToolCoverage";
 import { ToolCells, toolCalls } from "../session/ToolCalls";
 import { EventCells } from "../events/EventCells";
 import { matches } from "./search";
@@ -116,6 +117,9 @@ export function Browser({ data }: { data: Page }) {
           </div>
         )}
         {selected && <Exchange key={selected.id} s={selected} />}
+        {selected && callsOnly && (
+          <ToolCoverage key={"coverage-" + selected.id} s={selected} />
+        )}
         <div className="tools">
           {selected ? (
             <div

@@ -1,53 +1,12 @@
-// Package codex projects a bounded Codex exec JSON stream into local observations.
+// Package codex projects a single Codex exec stream.
 package codex
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/JFusco/project-lore/internal/event"
+	"github.com/JFusco/project-lore/internal/stream"
 )
-
-var ErrStream = errors.New("invalid Codex stream")
-
-type fields map[string]json.RawMessage
-
-// Exact keys only. Reject duplicate fields before selecting values. Raw
-// commands, messages and nested payloads never enter the observation type.
-func object(line []byte) fields {
-	if !utf8.Valid(line) || !json.Valid(line) {
-		return nil
-	}
-	d := json.NewDecoder(bytes.NewReader(line))
-	if t, err := d.Token(); err != nil || t != json.Delim('{') {
-		return nil
-	}
-	f := fields{}
-	for d.More() {
-		k, err := d.Token()
-		key, ok := k.(string)
-		if err != nil || !ok || f[key] != nil || len(f) >= 64 {
-			return nil
-		}
-		var v json.RawMessage
-		if d.Decode(&v) != nil {
-			return nil
-		}
-		f[key] = v
-	}
-	return f
-}
-
-func (f fields) text(key string) string {
-	var s string
-	if len(f[key]) > 1024 || json.Unmarshal(f[key], &s) != nil || len(s) > 128 || strings.ContainsRune(s, utf8.RuneError) {
-		return ""
-	}
-	return s
-}
 
 type projection struct {
 	event.Event
@@ -60,9 +19,9 @@ func mark(kind string) projection { return projection{Event: event.Event{Kind: k
 // turn IDs nor a command-to-wrapper link, so never infer either from timing.
 type turn struct{ started, ended bool }
 
-func (t *turn) project(f fields) []projection {
+func (t *turn) project(f stream.Fields) []projection {
 	gap := []projection{mark("gap")}
-	kind := f.text("type")
+	kind := f.Text("type")
 	if kind == "turn.started" && !t.started {
 		t.started = true
 		return []projection{mark(kind)}
@@ -78,8 +37,8 @@ func (t *turn) project(f fields) []projection {
 		if t.ended && kind != "item.completed" {
 			return gap
 		}
-		item := object(f["item"])
-		switch item.text("type") {
+		item := stream.Object(f["item"])
+		switch item.Text("type") {
 		case "agent_message", "reasoning":
 			return nil
 		case "tool_call":
@@ -91,7 +50,7 @@ func (t *turn) project(f fields) []projection {
 			}
 			return nil
 		case "command_execution":
-			if id := item.text("id"); id != "" {
+			if id := item.Text("id"); id != "" {
 				return command(kind, id, item)
 			}
 		}
@@ -99,8 +58,8 @@ func (t *turn) project(f fields) []projection {
 	return gap
 }
 
-func command(kind, id string, item fields) []projection {
-	status := item.text("status")
+func command(kind, id string, item stream.Fields) []projection {
+	status := item.Text("status")
 	if status == "in_progress" && kind == "item.started" {
 		return []projection{{event.Event{Kind: "call.started", Op: "shell"}, id}}
 	}

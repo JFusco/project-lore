@@ -7,31 +7,29 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
 )
 
 // Only local, scope-specific digests reach SQLite. Alias zero identifies
-// a stream. Positive aliases identify commands within that stream.
-func fingerprint(scope int64, revision []byte, native string) []byte {
+// a stream. Positive aliases identify calls, agents or targets within that stream.
+func fingerprint(source event.Source, scope int64, revision []byte, role, native string) []byte {
 	h := sha256.New()
-	if revision == nil {
-		h.Write([]byte("codex-cli/v1/command"))
-	} else {
-		h.Write([]byte("codex-cli/v1/thread"))
-	}
+	h.Write([]byte(source.Client + "/v1/" + role))
 	h.Write(binary.BigEndian.AppendUint64(nil, uint64(scope)))
 	h.Write(revision)
 	h.Write([]byte(native))
 	return h.Sum(nil)
 }
 
-func (c Checkout) CodexStream(ctx context.Context, thread string) (Session, error) {
+func (c Checkout) OpenStream(ctx context.Context, src event.Source, thread string) (Session, error) {
+	if !src.IsStream() {
+		return Session{}, ErrDenied
+	}
 	if len(thread) == 0 || len(thread) > 128 {
 		return Session{}, event.ErrInvalid
 	}
-	key := fingerprint(c.checkout, c.identity.Revision[:], thread)
-	s := Session{c, event.CodexCLI(), 0}
+	key := fingerprint(src, c.checkout, c.identity.Revision[:], "thread", thread)
+	s := Session{c, src, 0}
 	err := c.access(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, "SELECT session FROM stream_keys WHERE alias=0 AND fingerprint=?", key).Scan(&s.id)
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -50,7 +48,7 @@ func (c Checkout) CodexStream(ctx context.Context, thread string) (Session, erro
 	return c.Resume(ctx, s.source, s.id)
 }
 
-func (s Session) callAlias(ctx context.Context, tx *sql.Tx, key []byte, replay bool) (int64, error) {
+func (s Session) streamAlias(ctx context.Context, tx *sql.Tx, key []byte, replay bool) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx, "SELECT alias FROM stream_keys WHERE session=? AND fingerprint=? AND alias>0", s.id, key).Scan(&id)
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -64,27 +62,4 @@ func (s Session) callAlias(ctx context.Context, tx *sql.Tx, key []byte, replay b
 	}
 	err = tx.QueryRowContext(ctx, "INSERT INTO stream_keys SELECT ?,MAX(alias)+1,? FROM stream_keys WHERE session=? RETURNING alias", s.id, key, s.id).Scan(&id)
 	return id, err
-}
-
-// RecordCodex takes a projected event, never a raw JSON record. The item
-// identifier is used only to resolve a private alias on command events.
-func (s Session) RecordCodex(ctx context.Context, e event.Event, item string, cursor int64, value content.Value) (event.Entry, bool, error) {
-	if s.source != event.CodexCLI() || cursor < 0 || e.Turn != 1 || e.Call != 0 || len(item) > 128 {
-		return event.Entry{}, false, ErrDenied
-	}
-	var key []byte
-	switch e.Kind {
-	case "call.started", "call.returned", "process.exited":
-		if item == "" || (e.Kind == "call.started" && e.Op != "shell") {
-			return event.Entry{}, false, event.ErrInvalid
-		}
-		key = fingerprint(s.id, nil, item)
-	case "turn.started", "turn.completed", "turn.failed", "gap", "stream.lost", "wrapper.started", "wrapper.returned":
-		if item != "" {
-			return event.Entry{}, false, event.ErrInvalid
-		}
-	default:
-		return event.Entry{}, false, event.ErrInvalid
-	}
-	return s.record(ctx, e, key, cursor, value)
 }

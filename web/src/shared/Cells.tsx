@@ -8,7 +8,7 @@ import {
   CircleMinus,
   Folder,
 } from "lucide-react";
-import { client, project, type Session } from "../session/session";
+import { client, icon, project, type Session } from "../session/session";
 const marks = [
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <rect width="32" height="32" fill="#294edb" />
@@ -47,7 +47,7 @@ export function Project({
 export function Agent({ s }: { s: Session }) {
   return (
     <span className="agent">
-      <img src="/codex.png" width="25" height="25" alt="" />
+      <img src={icon(s)} width="25" height="25" alt="" />
       {client(s)}
     </span>
   );
