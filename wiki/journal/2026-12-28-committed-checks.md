@@ -1,6 +1,8 @@
 ---
 topics: [independent-checks]
 plans: [2026-12-28-committed-checks-and-local-drafts-f78fe84911.md]
+issue: 'https://github.com/jfusco/project-lore/issues/31'
+issues: ['https://github.com/jfusco/project-lore/issues/31']
 ---
 
 # Retain evidence behind a draft
