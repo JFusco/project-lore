@@ -11,6 +11,7 @@ import { matches } from "./search";
 import { describe } from "../events/describe";
 import { EventDrawer } from "../events/drawer/EventDrawer";
 import { Controls, initial } from "./Filters";
+import { ToolingHealth } from "../health/ToolingHealth";
 import { Topbar, type Tab } from "./Topbar";
 
 const labels = {
@@ -47,6 +48,25 @@ export function Browser({ data }: { data: Page }) {
         ),
     [list],
   );
+  function show(s?: Session) {
+    inspect(undefined);
+    select(s?.id);
+    setCallsOnly(false);
+    refine(initial);
+    requestAnimationFrame(() => document.querySelector("h1")?.focus());
+  }
+  function switchTab(t: Tab) {
+    setTab(t);
+    change(initial);
+    show();
+  }
+  if (tab === "Health")
+    return (
+      <>
+        <Topbar tab={tab} demo={data.demo} onTab={switchTab} />
+        <ToolingHealth />
+      </>
+    );
   const selected = list.find((s) => s.id === id);
   const event =
     target &&
@@ -78,24 +98,13 @@ export function Browser({ data }: { data: Page }) {
   const pages = Math.ceil(rows.length / size),
     page = Math.max(0, Math.min(f.page, pages - 1)),
     start = page * size;
-  function show(s?: Session) {
-    inspect(undefined);
-    select(s?.id);
-    setCallsOnly(false);
-    refine(initial);
-    requestAnimationFrame(() => document.querySelector("h1")?.focus());
-  }
   return (
     <>
       <title>{(selected ? title(selected) : tab) + " · Lore"}</title>
       <Topbar
         tab={selected ? "Sessions" : tab}
         demo={data.demo}
-        onTab={(t) => {
-          setTab(t);
-          change(initial);
-          show();
-        }}
+        onTab={switchTab}
       />
       <main>
         {selected && (

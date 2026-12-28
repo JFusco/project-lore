@@ -9,6 +9,8 @@ only. Changes to the frontend require a new binary.
 
 ## Boundaries
 
+- `health/` renders public status and cancels refreshes when hidden or unmounted.
+  Use only the authenticated local API. The Go monitor owns remote requests.
 - `connection/` owns the read contract and cancellable refresh. Discard stale
   responses on cleanup and unmount the browser on errors.
 - `shell/` owns top-level navigation, filters and paging. `session/` owns the

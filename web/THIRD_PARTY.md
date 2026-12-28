@@ -1,6 +1,6 @@
 # Client marks
 
-The Codex and Claude Code marks identify their respective clients. The files in `web/public/` come from the [Beacon runtime logo directory](https://github.com/asymptote-labs/agent-beacon/tree/da2c2afcfedc02b678b41b09dc3e9b449155771f/cli/beacon/internal/endpoint/dashboard/static/runtime-logos). Trademarks belong to their owners.
+The Codex, Claude Code and Grok Build marks identify their respective clients. The files in `web/public/` come from the [Beacon runtime logo directory](https://github.com/asymptote-labs/agent-beacon/tree/da2c2afcfedc02b678b41b09dc3e9b449155771f/cli/beacon/internal/endpoint/dashboard/static/runtime-logos). Trademarks belong to their owners.
 
 MIT License
 
