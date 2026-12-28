@@ -79,11 +79,11 @@ working directory. No observation authorizes an action or earns credit.
   come from the journal clock. They include processing delays. They do not
   measure native execution time. `lore session ID [--json]` rereads the
   authorized session, including its receipt history and current snapshot.
-- EOF before a terminal turn or in a partial final line preserves the
-  committed prefix and records a disconnect. Ctrl+C stops just the reader
-  with exit 1 and attempts a bounded disconnect write. A hard kill may
-  leave only the prefix. Invalid framing or total limits yield exit 2.
-  Streaming output and prior commits can survive either error.
+- EOF before a terminal turn, a partial final line or an input read error
+  leaves the committed prefix and records `stream.lost`. Ctrl+C stops just
+  the reader with exit 1 and attempts a bounded disconnect write. A hard
+  kill may leave only the prefix. Invalid framing or total limits yield
+  exit 2. Streaming output and prior commits can survive either error.
 - Refeed the same stream from its header, including the complete final
   line. Old disconnects stay visible but consume no input position.
   Identical projections retain their original receipts. A different
@@ -107,7 +107,10 @@ the reader. The shared line and byte limits above apply. Each message
 has at most 128 content blocks or denials. At most 8,192 projected
 observations follow the header per import. An actual input read failure
 records `stream.error`. Loss or truncation alone records `stream.lost`.
-Replay the complete prefix from init, never just a tail.
+A read error at the same boundary can follow a recorded truncation.
+Replay the complete prefix from init, never just a tail. A result with
+subtype `success` and `is_error: false` completes the turn. Other results
+with a nonempty subtype and a boolean `is_error` mark the turn failed.
 
 - Match complete assistant tool uses to user tool results by native ID
   within their parent namespace. A null parent means the main session.
@@ -137,9 +140,10 @@ Replay the complete prefix from init, never just a tail.
 Each imported session has coverage by operation within its authorized
 checkout and client. Only a complete turn without gaps, unresolved
 identity or unsupported uses can show measured call counts, including
-zero. An open stream is pending. A missing response after a terminal
-or disconnect is missing. Incomplete or disputed evidence is otherwise
-unknown. Operations outside the producer’s scope are unsupported. The
+zero. An open stream with clean evidence is pending. An unknown response
+becomes missing when the turn ends or an undisputed disconnect follows the
+call start. Incomplete or disputed evidence is otherwise unknown.
+Operations outside the producer’s scope are unsupported. The
 list of observed calls remains available even when totals are unknown.
 This is a report on the supplied stream, never a claim of complete
 client history or learning eligibility.

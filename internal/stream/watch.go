@@ -113,7 +113,7 @@ func (w *watcher) consume(ctx context.Context, r *bufio.Reader, limited *io.Limi
 				}
 				return w.disconnect(ctx)
 			}
-			if ctx.Err() == nil {
+			if ctx.Err() == nil && a.Source() == event.ClaudeCode() {
 				return errors.Join(err, w.loss(ctx, "stream.error"))
 			}
 			return errors.Join(err, w.disconnect(ctx))
@@ -164,7 +164,16 @@ func (w *watcher) disconnect(ctx context.Context) error { return w.loss(ctx, "st
 
 func (w *watcher) loss(ctx context.Context, kind string) error {
 	if w.position < w.cursor {
-		return nil
+		if kind != "stream.error" {
+			return nil
+		}
+		// A read error can add evidence at a previously truncated boundary.
+		// Stop if this replay is behind input or already has a read error here.
+		for _, r := range w.previous[w.position:] {
+			if r.Event.Kind != "stream.lost" {
+				return nil
+			}
+		}
 	}
 	// SIGINT stops this reader. It says nothing about the upstream process.
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)

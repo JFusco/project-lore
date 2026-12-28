@@ -32,16 +32,19 @@ func operation(name string, input stream.Fields) (op, target string) {
 
 func (a *Adapter) start(b stream.Fields, parent string) stream.Projection {
 	id, name := b.Text("id"), b.Text("name")
+	if id == "" || name == "" {
+		return stream.Mark("gap")
+	}
+	_, seen := a.uses[id]
+	a.uses[id] = use{agent: parent, name: name, ambiguous: seen}
 	input := stream.Object(b["input"])
-	if id == "" || name == "" || input == nil {
+	if input == nil {
 		return stream.Mark("gap")
 	}
 	op, target := operation(name, input)
 	if (op == "read" || op == "write" || op == "search") && target == "" {
 		return stream.Mark("gap")
 	}
-	_, seen := a.uses[id]
-	a.uses[id] = use{agent: parent, name: name, ambiguous: seen}
 	r := stream.Mark("call.started")
 	r.Op = op
 	r.Ref.Item, r.Ref.Agent, r.Ref.Target = id, parent, target

@@ -42,7 +42,7 @@ func Imported(src event.Source, entries []event.Entry) Snapshot {
 				item.State = "unknown"
 				break
 			}
-			if c.Response == "unknown" && (complete || s.Disconnects > 0) {
+			if c.ResponseMissingAfterDisconnect || (complete && c.Response == "unknown") {
 				item.State = "missing"
 			}
 		}

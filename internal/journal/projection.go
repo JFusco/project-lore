@@ -74,8 +74,10 @@ func permitted(src event.Source, e event.Event, r Reference) bool {
 		return false
 	}
 	switch e.Kind {
-	case "turn.started", "turn.completed", "turn.failed", "gap", "stream.lost", "stream.error":
+	case "turn.started", "turn.completed", "turn.failed", "gap", "stream.lost":
 		return r == (Reference{})
+	case "stream.error":
+		return claude && r == (Reference{})
 	case "wrapper.started", "wrapper.returned":
 		return !claude && r == (Reference{})
 	case "hook.started", "hook.returned":

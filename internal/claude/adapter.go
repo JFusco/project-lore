@@ -121,19 +121,13 @@ func (a *Adapter) message(f stream.Fields) []stream.Projection {
 
 func (a *Adapter) finish(f stream.Fields) []stream.Projection {
 	sub := f.Text("subtype")
-	status := "turn.failed"
-	switch string(f["is_error"]) {
-	case "false":
-		if sub != "success" {
-			return gap()
-		}
-		status = "turn.completed"
-	case "true":
-		if sub == "" {
-			return gap()
-		}
-	default:
+	isError := string(f["is_error"])
+	if sub == "" || (isError != "false" && isError != "true") {
 		return gap()
+	}
+	status := "turn.failed"
+	if sub == "success" && isError == "false" {
+		status = "turn.completed"
 	}
 	var rows []stream.Projection
 	if raw := f["permission_denials"]; raw != nil {

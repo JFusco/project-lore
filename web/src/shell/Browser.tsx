@@ -109,7 +109,7 @@ export function Browser({ data }: { data: Page }) {
         )}
         {selected && <Exchange key={selected.id} s={selected} />}
         {selected && callsOnly && (
-          <ToolCoverage key={selected.id} s={selected} />
+          <ToolCoverage key={"coverage-" + selected.id} s={selected} />
         )}
         <div className="tools">
           {selected ? (

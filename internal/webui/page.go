@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"slices"
 
 	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
@@ -65,7 +66,7 @@ func label(s trace.Snapshot) (string, string) {
 		return "Interrupted", "warn"
 	case len(s.Turns) > 0 && s.Turns[len(s.Turns)-1].Status == "failed":
 		return "Turn failed", "bad"
-	case s.UnresolvedCalls > 0 && s.Disconnects > 0:
+	case slices.ContainsFunc(s.Calls, func(c trace.Call) bool { return c.ResponseMissingAfterDisconnect }):
 		return "Result missing", "warn"
 	case s.UnresolvedCalls > 0:
 		return "Unresolved", "warn"
