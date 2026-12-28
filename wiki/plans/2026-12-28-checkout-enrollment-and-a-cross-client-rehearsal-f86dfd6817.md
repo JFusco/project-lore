@@ -1,7 +1,7 @@
 ---
-status: "partial"
+status: "implemented"
 executed: true
-evidence: ["internal/journal/verification_test.go, internal/cli/rehearsal_test.go"]
+evidence: ["internal/journal/verification_test.go, internal/cli/rehearsal_test.go, wiki/journal/2026-12-28-enrollment.md"]
 source_tool: "codex"
 source: "Milestones 12 and 13"
 topics: ["lifecycle"]
