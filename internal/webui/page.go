@@ -17,6 +17,7 @@ type Page struct {
 }
 
 type session struct {
+	Links    []journal.CheckLink     `json:"checks,omitempty"`
 	ID       int64                   `json:"id"`
 	Client   string                  `json:"client"`
 	Title    string                  `json:"title,omitempty"`
@@ -28,7 +29,7 @@ type session struct {
 	Tone     string                  `json:"tone"`
 }
 
-func Recent(checkout journal.Checkout) Load {
+func recent(checkout journal.Checkout) Load {
 	return func(ctx context.Context) (Page, error) {
 		rows, more, err := checkout.Recent(ctx)
 		if err != nil {
@@ -36,7 +37,7 @@ func Recent(checkout journal.Checkout) Load {
 		}
 		p := Page{More: more, Sessions: make([]session, 0, len(rows))}
 		for _, r := range rows {
-			s := session{ID: r.ID, Client: r.Source.Client, Entries: r.Entries, Snapshot: trace.Imported(r.Source, r.Entries)}
+			s := session{Links: r.Links, ID: r.ID, Client: r.Source.Client, Entries: r.Entries, Snapshot: trace.Imported(r.Source, r.Entries)}
 			if s.Entries == nil {
 				s.Entries = []event.Entry{}
 			}

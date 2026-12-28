@@ -9,6 +9,7 @@ import (
 )
 
 type History struct {
+	Links   []CheckLink
 	Source  event.Source
 	ID      int64
 	Entries []event.Entry
@@ -67,10 +68,14 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
 			if err != nil {
 				return err
 			}
-			result = append(result, History{Source: s.source, ID: s.id, Entries: entries, Values: values})
+			links, err := s.checkLinks(ctx, tx)
+			if err != nil {
+				return err
+			}
+			result = append(result, History{Links: links, Source: s.source, ID: s.id, Entries: entries, Values: values})
 			total += len(entries)
 		}
-		return nil
+		return c.revalidate(ctx)
 	})
 	if err != nil {
 		return nil, false, err

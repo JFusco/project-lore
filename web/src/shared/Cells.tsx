@@ -44,7 +44,7 @@ export function Project({
     </span>
   );
 }
-export function Agent({ s }: { s: Session }) {
+export function Agent({ s }: { s: Pick<Session, "client"> }) {
   return (
     <span className="agent">
       <img src={icon(s)} width="25" height="25" alt="" />

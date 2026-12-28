@@ -2,18 +2,7 @@ import type { Call } from "../connection/contracts";
 import type { Observation } from "../events/describe";
 import { Cell, Received, Status } from "../shared/Cells";
 
-import { names } from "./operations";
-function response(call: Call) {
-  if (call.disputed) return "Disputed";
-  return (
-    {
-      ok: "Returned",
-      error: "Tool error",
-      denied: "Denied",
-      interrupted: "Interrupted",
-    }[call.tool_response] ?? "Unknown"
-  );
-}
+import { callOutcome, names } from "./operations";
 
 // Only canonical starts produce rows. Results can arrive on a later turn.
 export function toolCalls(events: Observation[]) {
@@ -23,30 +12,15 @@ export function toolCalls(events: Observation[]) {
     if (!c || row.e.kind !== "call.started" || seen.has(c)) return [];
     seen.add(c);
     const name = names[c.operation];
-    const exit =
-      c.exit != null
-        ? "Exit " + c.exit
-        : (c.operation === "shell" ||
-              c.has_wait ||
-              c.process === "last_seen_running") &&
-            c.tool_response !== "denied"
-          ? "Unknown"
-          : "—";
-    const effect =
-      { passed: "Passed", failed: "Failed", wrong_target: "Wrong target" }[
-        c.effect_check
-      ] ??
-      (c.operation === "write" && c.tool_response !== "denied"
-        ? "Unknown"
-        : "—");
+    const { result, exit, effect } = callOutcome(c);
     return [
       {
         ...row,
         type: name,
         action: name,
-        result: response(c),
-        exit: c.disputed ? "Disputed" : exit,
-        effect: c.disputed ? "Disputed" : effect,
+        result,
+        exit: exit ?? "—",
+        effect: effect ?? "—",
       },
     ];
   });

@@ -1,3 +1,5 @@
+import type { CheckLink } from "../../connection/contracts";
+import { CallEvidence } from "./CallEvidence";
 import { CallValues } from "./CallValues";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -38,13 +40,19 @@ export function Overview({
   related,
   open,
   onSession,
+  onReview,
 }: {
   row: Observation;
-  related: number;
+  related: Observation[];
+  onReview: (link: CheckLink) => void;
   open: (to: Section) => void;
   onSession?: () => void;
 }) {
   const { s, entry, e, action, result, tone, call } = row;
+  const check =
+    call?.operation === "write" && s.client === "claude-code"
+      ? s.checks?.find((item) => item.call === call.call)
+      : undefined;
   const note =
     entry.conflicted || call?.disputed
       ? "Conflicting observations require review."
@@ -107,76 +115,34 @@ export function Overview({
           )}
         </dl>
       </section>
-      {call &&
-        !call.disputed &&
-        (call.tool_response !== "unknown" ||
-          call.exit != null ||
-          call.has_wait ||
-          s.client === "claude-code" ||
-          call.operation !== "read" ||
-          call.effect_check !== "unknown") && (
-          <section className="detail-group">
-            <h3>Call outcome</h3>
-            <dl className="facts">
-              {call.tool_response === "unknown" &&
-                s.client === "claude-code" && (
-                  <>
-                    <dt>Tool response</dt>
-                    <dd>Unknown</dd>
-                  </>
-                )}
-              {call.tool_response !== "unknown" && (
-                <>
-                  <dt>Tool response</dt>
-                  <dd>
-                    {call.tool_response === "ok"
-                      ? "Returned"
-                      : call.tool_response}
-                  </dd>
-                </>
-              )}
-              {call.exit != null ? (
-                <>
-                  <dt>Process exit</dt>
-                  <dd className={call.exit === 0 ? "muted" : "bad"}>
-                    Exit {call.exit} · Turn {call.exited_on_turn}
-                  </dd>
-                </>
-              ) : (
-                (call.has_wait ||
-                  call.process === "last_seen_running" ||
-                  call.operation === "shell") &&
-                call.tool_response !== "denied" && (
-                  <>
-                    <dt>Process exit</dt>
-                    <dd className="warn">Unknown</dd>
-                  </>
-                )
-              )}
-              {(call.effect_check !== "unknown" ||
-                (call.operation === "write" &&
-                  call.tool_response !== "denied")) && (
-                <>
-                  <dt>Effect check</dt>
-                  <dd>
-                    {call.effect_check === "passed" ? (
-                      <Status name="Passed" tone="good" />
-                    ) : (
-                      call.effect_check.replaceAll("_", " ")
-                    )}
-                  </dd>
-                </>
-              )}
-            </dl>
-          </section>
-        )}
+      {call && !call.disputed && !entry.conflicted && (
+        <CallEvidence
+          call={call}
+          linkStatus={
+            check
+              ? "linked"
+              : s.client === "claude-code" && call.operation === "write"
+                ? "missing"
+                : "unsupported"
+          }
+          related={related}
+          inspect={(seq) => open({ kind: "record", seq })}
+        />
+      )}
       <CallValues row={row} />
       <h3>Related activity</h3>
       <div className="links">
-        {related > 1 && (
+        {check && (
+          <LinkRow
+            label="Review evidence"
+            detail="File check"
+            open={() => onReview(check)}
+          />
+        )}
+        {related.length > 1 && (
           <LinkRow
             label="Call history"
-            detail={related + " events"}
+            detail={related.length + " events"}
             open={() => open({ kind: "history" })}
           />
         )}

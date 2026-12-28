@@ -11,17 +11,17 @@ import (
 
 // Demo uses only bounded synthetic observations. Never open the registry or
 // mix fictional project names with captured sessions.
-func Demo(desktop []byte) (Load, error) {
+func Demo(desktop []byte) (App, error) {
 	var stop []event.Event
 	for line := range bytes.Lines(desktop) {
 		e, err := event.Decode(bytes.TrimSpace(line))
 		if err != nil {
-			return nil, err
+			return App{}, err
 		}
 		stop = append(stop, e)
 	}
 	if len(stop) < 16 {
-		return nil, event.ErrInvalid
+		return App{}, event.ErrInvalid
 	}
 	now := time.Now().Truncate(time.Second)
 	page := Page{Demo: true}
@@ -69,7 +69,7 @@ func Demo(desktop []byte) (Load, error) {
 	add(113, cli, "Verify package exports", 1, 2*time.Hour, command("ok"))
 	add(112, desk, "Wait for a background write", 0, 25*time.Hour, stop[:10])
 	add(111, cli, "Run the import check", 2, 27*time.Hour, command("failed"))
-	return func(context.Context) (Page, error) { return page, nil }, nil
+	return App{recent: func(context.Context) (Page, error) { return page, nil }, examples: demoDrafts()}, nil
 }
 
 // The demo text describes the fixture and is never supplied to the live adapter.

@@ -92,7 +92,7 @@
     height: 21px;
   }
 }
-@media (max-width: 565px) {
+@media (max-width: 700px) {
   .bar,
   main {
     width: 92%;
@@ -121,6 +121,7 @@
     margin-top: 6px;
   }
   nav button {
+    padding-inline: 4px;
     flex: 1;
   }
   h1 {

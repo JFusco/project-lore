@@ -1,4 +1,4 @@
-// Package webui serves the local read-only Sessions and Events browser.
+// Package webui serves the local Sessions, Events and Review app.
 package webui
 
 import (
@@ -22,7 +22,7 @@ var assets embed.FS
 
 type Load func(context.Context) (Page, error)
 
-func Serve(ctx context.Context, out io.Writer, load Load) error {
+func Serve(ctx context.Context, out io.Writer, app App) error {
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return err
@@ -31,8 +31,8 @@ func Serve(ctx context.Context, out io.Writer, load Load) error {
 	host := ln.Addr().String()
 	key := rand.Text()
 	srv := http.Server{
-		Handler:           handler(host, key, load),
-		ReadHeaderTimeout: 4 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second,
+		Handler:     handler(host, key, app),
+		ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 4 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second,
 		MaxHeaderBytes: 8192,
 		BaseContext:    func(net.Listener) context.Context { return ctx },
 	}
@@ -59,7 +59,7 @@ func Serve(ctx context.Context, out io.Writer, load Load) error {
 	return err
 }
 
-func handler(host, key string, load Load) http.Handler {
+func handler(host, key string, app App) http.Handler {
 	monitor := health.New()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -73,14 +73,18 @@ func handler(host, key string, load Load) http.Handler {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		if r.Method != http.MethodGet || r.URL.RawQuery != "" {
+		if r.URL.RawQuery != "" || r.URL.ForceQuery || (r.Method != http.MethodGet && !(r.Method == http.MethodPost && r.URL.Path == "/api/review")) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		switch r.URL.Path {
-		case "/api/recent", "/api/health":
+		case "/api/recent", "/api/health", "/api/review":
 			if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+key)) != 1 {
 				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			if r.URL.Path == "/api/review" {
+				app.review(w, r, host)
 				return
 			}
 			if r.URL.Path == "/api/health" {
@@ -93,7 +97,7 @@ func handler(host, key string, load Load) http.Handler {
 				json.NewEncoder(w).Encode(report)
 				return
 			}
-			data, err := load(r.Context())
+			data, err := app.recent(r.Context())
 			if err != nil {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return

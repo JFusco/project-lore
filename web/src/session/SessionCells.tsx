@@ -9,7 +9,14 @@ export function SessionCells({ s }: { s: Session }) {
         sub={
           (s.title ? s.display + " · " : "") +
           n +
-          (n === 1 ? " event" : " events")
+          (n === 1 ? " event" : " events") +
+          (s.snapshot.unresolved_calls > 0 &&
+          s.snapshot.turns.at(-1)?.status === "open"
+            ? " · Open turn"
+            : "") +
+          (s.snapshot.unresolved_calls > 0 && s.status !== "Unresolved"
+            ? " · " + s.snapshot.unresolved_calls + " unresolved"
+            : "")
         }
       />
       <Agent s={s} />

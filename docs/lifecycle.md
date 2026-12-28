@@ -71,10 +71,21 @@ cannot address the new source. Never delete or rewind just one database.
 ## Sessions and Events
 
 The UI binds an ephemeral IPv4 loopback port. It accepts only its own host,
-checks the browser origin and requires a per-launch bearer key for reads.
+checks the browser origin and requires a per-launch bearer key for all API requests.
 The initial private URL carries the key in its fragment. The browser clears
 the fragment and retains the key for this tab. Avoid sharing the URL or
-terminal output. No browser data cache, external assets or mutation routes.
+terminal output. No browser data cache or external assets.
+
+Only the approved checkout app accepts decisions. The Review tab reads
+a compact queue and the selected group through the journal. Evidence
+links use the exact session and write. A group may include cases from
+earlier revisions, but only visible recent sessions link back to a trace.
+The sole write route accepts a same-origin JSON POST to `/api/review`
+with a draft ID header, exact evidence token and operator decision.
+The CLI and UI share the same transactional eligibility and version checks.
+No new storage or migration is needed. Reverting the UI leaves decisions
+in the existing journal. Use the normal lesson or checkout deletion flow
+to erase them.
 
 The operator view refreshes every four seconds. Each fetch runs normal
 journal access, including expiry and rechecking the physical checkout,
