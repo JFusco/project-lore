@@ -20,13 +20,15 @@ func TestPrivateLinkRequiredForSessionReads(t *testing.T) {
 		{"GET", host, "", "Bearer example", "?checkout=1"},
 		{"POST", host, "", "Bearer example", ""},
 	} {
-		req := httptest.NewRequest(test.method, "http://"+test.host+"/api/recent"+test.query, nil)
-		req.Header.Set("Authorization", test.auth)
-		req.Header.Set("Origin", test.origin)
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, req)
-		if w.Code/100 != 4 || w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "no-store" {
-			t.Fatal("expected an empty, uncacheable rejection")
+		for _, route := range []string{"/api/recent", "/api/health"} {
+			req := httptest.NewRequest(test.method, "http://"+test.host+route+test.query, nil)
+			req.Header.Set("Authorization", test.auth)
+			req.Header.Set("Origin", test.origin)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			if w.Code/100 != 4 || w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("expected an empty, uncacheable rejection")
+			}
 		}
 	}
 }

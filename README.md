@@ -111,6 +111,11 @@ These explicit reads contact only the public status endpoints above.
 They never send project or session data or execute prompts. The cache
 lives in memory for this command only. Built-in checks use offline fixtures.
 
+Open **Health** in the browser to check the same public feeds. It only
+polls while the tab is visible. Expand a provider to see its components
+and a link to the source. Health always uses public feeds, even when
+the session examples are synthetic. Sessions and Events work offline.
+
 ## Navigation
 
 - [Repository delivery and hooks](docs/delivery.md)

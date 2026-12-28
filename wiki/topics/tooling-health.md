@@ -11,3 +11,5 @@ An xAI incident can concern a different service. A status page cannot
 prove why any individual call failed.
 
 [Implementation record](../journal/2026-12-28-tooling-health.md) · [Project overview](overview.md)
+
+The Health tab refreshes the same public feeds while visible. Expanding a row shows service status, check times and the official source. Older results stay labeled stale on a failed refresh.
