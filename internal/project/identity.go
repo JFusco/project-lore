@@ -41,6 +41,16 @@ func key(path string) (string, error) {
 	return fmt.Sprintf("%d/%d/%s", st.Dev, st.Ino, path), nil
 }
 
+func gitCommand(ctx context.Context, root string, args ...string) *exec.Cmd {
+	args = append([]string{"--no-replace-objects", "--literal-pathspecs", "-C", root}, args...)
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Env = []string{
+		"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0",
+	}
+	return cmd
+}
+
 // Inspect accepts only the exact root. Ignore inherited Git redirects,
 // replacement objects, user configuration and lazy network fetches.
 func Inspect(ctx context.Context, root string) (Identity, error) {
@@ -49,13 +59,9 @@ func Inspect(ctx context.Context, root string) (Identity, error) {
 	if err != nil {
 		return id, err
 	}
-	cmd := exec.CommandContext(ctx, "git", "--no-replace-objects", "-C", root,
+	cmd := gitCommand(ctx, root,
 		"rev-parse", "--path-format=absolute", "--show-toplevel", "--absolute-git-dir",
 		"--git-common-dir", "--verify", "HEAD^{commit}")
-	cmd.Env = []string{
-		"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
-		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0",
-	}
 	raw, err := cmd.Output()
 	if ctx.Err() != nil {
 		return id, ctx.Err()

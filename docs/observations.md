@@ -175,3 +175,68 @@ value before UTF-8 truncation at 4,096 bytes. Pattern matching cannot
 recognize every secret. Never supply sensitive input. Omit additional values
 once the 64 KiB per-session display budget would be exceeded. Display text
 is outside the evidence and recovery contracts.
+
+## Independent checks and drafts
+
+Use `lore demo --checks` for a self-contained example. For a durable
+check use an explicitly imported synthetic Claude Code stream containing
+one successful file write to the target in a completed turn. The denied
+write in the coverage example does not qualify. Supply the local session
+and call numbers from the import. Start at the approved **base commit**,
+before committing the edit. The file must already exist and fail the
+expected condition.
+
+```sh
+check_input() {
+  printf '%s\n' '{"v":1,"path":"state.txt","expected":"ready","goal":"Verify the release marker.","prerequisite":"profile.txt"}'
+}
+check_input | lore check start --session "$SESSION" --call "$CALL" --stdin
+# Save the returned case number as CASE. Commit the edit separately.
+lore project approve
+check_input | lore check finish --id "$CASE" --stdin
+lore draft list --all
+lore draft show --id "$GROUP"
+```
+
+Use the returned group number for `GROUP`. If a response is lost, list
+with `--all` and inspect the group to recover the case number. The same
+request can be retried on the same revision. Exact UTF-8 bytes matter,
+including trailing newlines. The optional prerequisite must exist and
+retain the same bytes. Only regular committed files up to 1 MiB qualify.
+Dirty working files, symlinks, merges and skipped revisions cannot pass.
+The check verifies an observed change in committed content. It cannot
+prove who caused that change or whether the rest of a task succeeded.
+
+Each input is one JSON object up to 64 KiB. Supply only safe synthetic
+text. A goal, summary, reason or objection is a single line up to 480
+bytes. Lore rejects recognized sensitive values, but the filter cannot
+recognize every secret. The registry retains these statements and scoped
+digests for comparison. It does not save the target path, expected text
+or Git blob as part of a check. Keep those details out of free text.
+
+Two independent recoveries for the same checkout, client, target, goal,
+condition and prerequisites yield one pending draft. Each needs a
+different native task and a different base-to-child revision pair.
+A recovered full-prefix replay can close a transport gap. An incomplete
+turn, conflicting result or ambiguous write cannot earn credit. A later
+conflict blocks the group. The first recorded objection also blocks it.
+`draft list` shows pending and blocked groups. `--all` includes groups
+still collecting evidence. In `draft show --json`, `support` identifies
+the cases that count. `persistent_failures` separately lists independent
+tasks by case where a changed file still failed the same check.
+
+Both Codex CLI and Claude Code imports accept explicit operator
+statements. Each starts pending with session provenance and no inferred
+support. Use `decision` or `correction` as appropriate.
+
+```sh
+printf '%s\n' '{"v":1,"summary":"Store prices in cents.","reason":"Avoid rounding."}' |
+  lore draft correction --session "$SESSION" --stdin
+printf '%s\n' '{"v":1,"reason":"The currency has a different minor unit."}' |
+  lore draft dispute --id "$GROUP" --stdin
+```
+
+All check and draft commands accept `--json`. Version 1 supports up to
+256 groups per checkout and 256 cases per group. Each case follows the
+[source session lifecycle](lifecycle.md#independent-checks-and-local-proposals).
+No check, statement or count authorizes advice or starts an agent.

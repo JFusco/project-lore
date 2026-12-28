@@ -9,10 +9,11 @@
 | internal/stream | Bound input, record loss and reconcile redelivery |
 | internal/codex | Project Codex CLI exec JSON |
 | internal/claude | Project Claude Code messages, nested tool uses and denials |
-| internal/project | Inspect the physical Git checkout and committed revision |
+| internal/project | Inspect the physical Git checkout and read pinned Git artifacts |
+| internal/evidence | Compare independent artifact checks and count distinct support for review |
 | internal/event | Validate observations and identify permitted sources |
 | internal/content | Bound and filter untrusted display values for optional local viewing |
-| internal/journal | Enforce approvals, bind sessions, persist observations, expire and restore |
+| internal/journal | Enforce approvals, bind sessions, persist observations and proposals, expire and restore |
 | internal/trace | Derive turns, calls and effects from validated entries without Git or SQLite |
 | internal/webui | Serve embedded assets and present authorized journal snapshots over loopback |
 | web/src | Render normalized data and own local navigation, display preferences and transient filters |
@@ -32,7 +33,7 @@ Use a single executable with internal packages. Keep transport choices out of th
 
 Store managed state in the user configuration directory under Project Lore, outside a Git checkout. On macOS this is under Library/Application Support. Require owner-only state directories and regular, single-link, owner-only database files.
 
-Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations and optional display values across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
+Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations, optional display values and proposal text (summaries, reasons and objections) across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
 
 Forgetting deletes observations and their index entries, queued export references, managed snapshots and session metadata in one transaction. Checkout forgetting also removes its approval. Keep only a random deleted session ID to deny restoration. No export transport or recall index exists yet.
 
@@ -92,3 +93,22 @@ values. They count toward the retention limit and are deleted with the
 session. They stay out of the recovery file and CLI output. Forget the
 checkout before downgrading if the content must be erased. Older versions
 ignore the extra table and cannot enforce its byte budget.
+
+## Independent checks and local proposals
+
+The registry adds checkout-scoped proposals, session evidence and a scoped
+Claude task fingerprint. The v1 stream and observation formats stay intact.
+The new tables are additive. Existing sessions have no invented task or
+effect. Replaying a Claude header can establish its task fingerprint.
+Older binaries cannot display proposals. Their session deletion also
+fires the new cleanup triggers. Forget the checkout in this version before
+downgrading to erase its checks and text. A recovery image contains no
+proposals and cannot reinstate a deleted session.
+
+Each check begins against a session on its approved base. Finishing after
+a separate approval can compare only a direct, single-parent child of that
+base in the same checkout. The comparison reads immutable Git blobs, never
+uncommitted files. An approved checkout can inspect its retained proposals
+and case aliases across revisions. The original session data stays pinned
+to its own revision. A case expires with its session. Removing the last
+case removes the proposal. Review and recall are separate later steps.
