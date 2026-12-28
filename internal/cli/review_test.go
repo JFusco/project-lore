@@ -126,6 +126,7 @@ func TestRecallNeverCrossesCheckoutAndReturnsAtMostThree(t *testing.T) {
 	}
 	for _, bad := range []string{
 		`{"v":1,"query":"*"}`,
+		`{"v":1,"query":"\u0301"}`,
 		`{"v":1,"query":"price","checkout":"other"}`,
 		`{"v":1,"query":"` + strings.Repeat("price ", 16) + `price"}`,
 	} {
@@ -171,13 +172,20 @@ func TestRecallMatchesDecomposedAccents(t *testing.T) {
 	checkout(t)
 	invoke(t, 0, nil, "project", "approve")
 	session, _ := watch(t, codexTask)
-	const word = "résumé"
-	d := propose(t, session, word)
-	l := lessons(t, reviewBody(d, "Keep the notes."), "draft", "approve", "--id", number(d.ID))[0]
-	for _, query := range []string{word, "résumé"} {
-		body, _ := json.Marshal(map[string]any{"v": 1, "query": query})
-		if got := lessons(t, string(body), "lesson", "search"); len(got) != 1 || got[0] != l || got[0].Topic != word {
-			t.Fatal(got)
+	for _, tc := range []struct{ topic, query string }{
+		{"re\u0301sumé", "résumé"},
+		{"ẹ\u0301kọ\u0301", "ẹ́kọ́"},
+		{"ε\u0301να", "ένα"},
+		{"\u1100\u1161", "가"},
+		{"हिन्दी", "हिन्दी"},
+	} {
+		d := propose(t, session, tc.topic)
+		l := lessons(t, reviewBody(d, "Keep the notes."), "draft", "approve", "--id", number(d.ID))[0]
+		for _, query := range []string{tc.topic, tc.query} {
+			body, _ := json.Marshal(map[string]any{"v": 1, "query": query})
+			if got := lessons(t, string(body), "lesson", "search"); len(got) != 1 || got[0] != l || got[0].Topic != tc.topic {
+				t.Fatal(query, got)
+			}
 		}
 	}
 }

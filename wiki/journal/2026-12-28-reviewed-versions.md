@@ -8,7 +8,9 @@ plans: [2026-12-28-review-and-recall-local-lesson-versions-31a261d1d3.md]
 [Independent checks](../topics/independent-checks.md) supply evidence
 for review. The reviewer supplies the actual advice. An exact version
 binds the decision to the checkout, revision and displayed cases.
-A fresh search indexes only current advice in that checkout.
+A fresh search indexes only current advice in that checkout. It uses
+the same Unicode word boundaries for the query and the temporary index,
+preserving the exact spelling of the returned lesson.
 Multiple writes to the same target remain ambiguous even when their
 paths differ by case or canonical Unicode spelling. A missing binding
 leaves competing writes inconclusive.

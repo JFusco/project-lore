@@ -39,7 +39,9 @@ lore lesson status --id "$VERSION"
 
 Search matches all words against the topic and advice and returns up to
 three current versions with their source group and client. It accepts
-one to sixteen words. Punctuation separates words. Operators such as
+one to sixteen words. Punctuation separates words. Search normalizes
+Unicode on both sides and keeps combining marks with their words. Results
+retain the approved spelling. Operators such as
 `OR` are literal words. Supply short, single-line, non-sensitive input
 up to 480 bytes per text field. All commands support `--json`.
 
