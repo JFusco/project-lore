@@ -1,5 +1,5 @@
-import { LockKeyhole } from "lucide-react";
-const tabs = ["Sessions", "Events"] as const;
+import { LockKeyhole, Radio } from "lucide-react";
+const tabs = ["Sessions", "Events", "Health"] as const;
 export type Tab = (typeof tabs)[number];
 export function Topbar({
   tab,
@@ -35,8 +35,16 @@ export function Topbar({
           ))}
         </nav>
         <span id="mode">
-          <LockKeyhole size={15} aria-hidden />
-          {demo ? "Demo data" : "Local · Read only"}
+          {tab === "Health" ? (
+            <Radio size={15} aria-hidden />
+          ) : (
+            <LockKeyhole size={15} aria-hidden />
+          )}
+          {tab === "Health"
+            ? "Public status feeds"
+            : demo
+              ? "Demo data"
+              : "Local · Read only"}
         </span>
       </div>
     </header>

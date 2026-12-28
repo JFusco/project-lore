@@ -10,6 +10,7 @@ import { matches } from "./search";
 import { describe } from "../events/describe";
 import { EventDrawer } from "../events/drawer/EventDrawer";
 import { Controls, initial } from "./Filters";
+import { ToolingHealth } from "../health/ToolingHealth";
 import { Topbar, type Tab } from "./Topbar";
 
 const labels = {
@@ -46,6 +47,13 @@ export function Browser({ data }: { data: Page }) {
         ),
     [list],
   );
+  if (tab === "Health")
+    return (
+      <>
+        <Topbar tab={tab} demo={data.demo} onTab={setTab} />
+        <ToolingHealth />
+      </>
+    );
   const selected = list.find((s) => s.id === id);
   const event =
     target &&

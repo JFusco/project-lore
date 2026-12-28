@@ -13,6 +13,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/JFusco/project-lore/internal/health"
 )
 
 //go:embed dist/*
@@ -58,6 +60,7 @@ func Serve(ctx context.Context, out io.Writer, load Load) error {
 }
 
 func handler(host, key string, load Load) http.Handler {
+	monitor := health.New()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
@@ -75,9 +78,19 @@ func handler(host, key string, load Load) http.Handler {
 			return
 		}
 		switch r.URL.Path {
-		case "/api/recent":
+		case "/api/recent", "/api/health":
 			if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+key)) != 1 {
 				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			if r.URL.Path == "/api/health" {
+				report, err := monitor.Read(r.Context())
+				if err != nil {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				h.Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(report)
 				return
 			}
 			data, err := load(r.Context())
@@ -87,7 +100,7 @@ func handler(host, key string, load Load) http.Handler {
 			}
 			h.Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(data)
-		case "/", "/lore.js", "/lore.css", "/codex.png":
+		case "/", "/lore.js", "/lore.css", "/codex.png", "/claude-code.png", "/grok-build.png":
 			name := r.URL.Path
 			if name == "/" {
 				name = "/index.html"
@@ -97,7 +110,7 @@ func handler(host, key string, load Load) http.Handler {
 				http.NotFound(w, r)
 				return
 			}
-			h.Set("Content-Type", map[string]string{"/index.html": "text/html; charset=utf-8", "/lore.css": "text/css", "/lore.js": "text/javascript", "/codex.png": "image/png"}[name])
+			h.Set("Content-Type", map[string]string{"/index.html": "text/html; charset=utf-8", "/lore.css": "text/css", "/lore.js": "text/javascript", "/codex.png": "image/png", "/claude-code.png": "image/png", "/grok-build.png": "image/png"}[name])
 			w.Write(body)
 		default:
 			http.NotFound(w, r)

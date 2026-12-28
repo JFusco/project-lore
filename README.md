@@ -87,6 +87,35 @@ standalone Go build and after frontend changes. Verification does this
 automatically. The first build needs npm and Go dependency access.
 See [frontend development](web/README.md).
 
+## Check tooling health
+
+Run `lore health` for a single report. `lore health --watch` checks again
+one minute after each refresh until you press Ctrl+C. Add `--json` for
+a versioned report or one JSON object per refresh in watch mode.
+No project approval or model credentials are needed.
+
+The command reads coding-related components from the [OpenAI summary](https://status.openai.com/api/v2/summary.json)
+and [Claude summary](https://status.claude.com/api/v2/summary.json). The
+[xAI incident feed](https://status.x.ai/feed.xml) covers the entire provider.
+“No active incident reported” cannot confirm the availability of a
+particular model, account or region. Status pages may lag an incident.
+
+Each provider reports its check time in UTC and a freshness state.
+A current report can still contain an unknown component. After a failed
+refresh, stale data carries the previous observation time. If no result
+was available, the source remains unavailable. An outage in a valid
+report and an unsuccessful status check are separate outcomes. Both
+are data in a successful CLI report.
+
+These explicit reads contact only the public status endpoints above.
+They never send project or session data or execute prompts. The cache
+lives in memory for this command only. Built-in checks use offline fixtures.
+
+Open **Health** in the browser to check the same public feeds. It only
+polls while the tab is visible. Expand a provider to see its components
+and a link to the source. Health always uses public feeds, even when
+the session examples are synthetic. Sessions and Events work offline.
+
 ## Navigation
 
 - [Repository delivery and hooks](docs/delivery.md)
