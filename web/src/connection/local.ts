@@ -12,16 +12,36 @@ function launchKey() {
 }
 const key = launchKey();
 export async function readLocal(
-  path: "/api/recent" | "/api/health",
+  path: "/api/recent" | "/api/health" | "/api/review",
   signal: AbortSignal,
+  group?: number,
 ) {
   if (!key) throw Error();
   const response = await fetch(path, {
-    headers: { Authorization: "Bearer " + key },
+    headers: {
+      Authorization: "Bearer " + key,
+      ...(group !== undefined ? { "X-Lore-Draft": String(group) } : {}),
+    },
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
   });
   if (!response.ok) throw Error();
   return response;
+}
+
+export function postDecision(group: number, body: string, signal: AbortSignal) {
+  if (!key) throw Error();
+  return fetch("/api/review", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + key,
+      "X-Lore-Draft": String(group),
+      "Content-Type": "application/json",
+    },
+    cache: "no-store",
+    redirect: "error",
+    body,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+  });
 }

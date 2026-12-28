@@ -14,13 +14,13 @@ export function sessions(receipts: Receipt[]): Session[] {
   });
 }
 export const title = (s: Session) => s.title || "Session " + s.display;
-export const client = (s: Session) =>
+export const client = (s: Pick<Session, "client">) =>
   ({
     "codex-cli": "Codex CLI",
     "codex-desktop": "Codex Desktop",
     "claude-code": "Claude Code",
   })[s.client];
-export const icon = (s: Session) =>
+export const icon = (s: Pick<Session, "client">) =>
   s.client === "claude-code" ? "/claude-code.png" : "/codex.png";
 export const projects = [
   ["Northline", "Storefront"],

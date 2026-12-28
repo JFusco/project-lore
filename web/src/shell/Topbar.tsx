@@ -1,5 +1,5 @@
 import { LockKeyhole, Radio } from "lucide-react";
-const tabs = ["Sessions", "Events", "Health"] as const;
+const tabs = ["Sessions", "Events", "Review", "Health"] as const;
 export type Tab = (typeof tabs)[number];
 export function Topbar({
   tab,
@@ -44,7 +44,9 @@ export function Topbar({
             ? "Public status feeds"
             : demo
               ? "Demo data"
-              : "Local · Read only"}
+              : tab === "Review"
+                ? "Local review"
+                : "Local · Read only"}
         </span>
       </div>
     </header>

@@ -16,7 +16,7 @@ import (
 	"github.com/JFusco/project-lore/internal/webui"
 )
 
-func startUI(t *testing.T, args ...string) func(int) webui.Page {
+func startUIClient(t *testing.T, args ...string) func(path, draft, decision string, want int) []byte {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	r, w := io.Pipe()
@@ -44,14 +44,25 @@ func startUI(t *testing.T, args ...string) func(int) webui.Page {
 	}
 	key := u.Fragment
 	u.Fragment = ""
-	u.Path = "/api/recent"
-	return func(want int) webui.Page {
+	origin := "http://" + u.Host
+	return func(path, draft, decision string, want int) []byte {
 		t.Helper()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+		method := http.MethodGet
+		if decision != "" {
+			method = http.MethodPost
+		}
+		req, err := http.NewRequestWithContext(ctx, method, origin+path, strings.NewReader(decision))
 		if err != nil {
 			t.Fatal(err)
 		}
 		req.Header.Set("Authorization", "Bearer "+key)
+		if draft != "" {
+			req.Header.Set("X-Lore-Draft", draft)
+		}
+		if decision != "" {
+			req.Header.Set("Origin", origin)
+			req.Header.Set("Content-Type", "application/json")
+		}
 		res, err := client.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -61,13 +72,24 @@ func startUI(t *testing.T, args ...string) func(int) webui.Page {
 		if err != nil || res.StatusCode != want || strings.Contains(string(b), "DEMO_SECRET") {
 			t.Fatalf("unsafe or unexpected response (HTTP %d)", res.StatusCode)
 		}
+		if want != 200 && len(b) > 0 {
+			t.Fatal("denial returned content")
+		}
+		return b
+	}
+}
+
+func startUI(t *testing.T, args ...string) func(int) webui.Page {
+	t.Helper()
+	client := startUIClient(t, args...)
+	return func(want int) webui.Page {
+		t.Helper()
+		b := client("/api/recent", "", "", want)
 		var p webui.Page
 		if want == 200 {
 			if err := json.Unmarshal(b, &p); err != nil {
 				t.Fatal(err)
 			}
-		} else if len(b) > 0 {
-			t.Fatal("denial returned content")
 		}
 		return p
 	}

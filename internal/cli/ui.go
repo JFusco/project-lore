@@ -25,5 +25,5 @@ func uiCommand(ctx context.Context, out io.Writer, examples bool) (err error) {
 	if err != nil {
 		return err
 	}
-	return webui.Serve(ctx, out, webui.Recent(checkout))
+	return webui.Serve(ctx, out, webui.Local(checkout))
 }

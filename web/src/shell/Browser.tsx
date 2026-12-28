@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import type { Page } from "../connection/contracts";
+import { ReviewPage } from "../review/ReviewPage";
+import type { CheckLink, Page } from "../connection/contracts";
 import { sessions, title, client, type Session } from "../session/session";
 import { SessionCells, SessionHeading } from "../session/SessionCells";
 import { Exchange } from "../session/Exchange";
@@ -30,6 +31,10 @@ const labels = {
 const size = 8;
 export function Browser({ data }: { data: Page }) {
   const [tab, setTab] = useState<Tab>("Sessions");
+  const [review, openReview] = useState<
+    Pick<CheckLink, "group"> & { case?: number }
+  >();
+  const [returnTo, rememberDraft] = useState<number>();
   const [id, select] = useState<number>();
   const [target, inspect] = useState<{ id: number; seq: number }>();
   const [filters, change] = useState(initial);
@@ -48,7 +53,8 @@ export function Browser({ data }: { data: Page }) {
         ),
     [list],
   );
-  function show(s?: Session) {
+  function show(s?: Session, group?: number) {
+    rememberDraft(group);
     inspect(undefined);
     select(s?.id);
     setCallsOnly(false);
@@ -57,14 +63,27 @@ export function Browser({ data }: { data: Page }) {
   }
   function switchTab(t: Tab) {
     setTab(t);
+    openReview(undefined);
     change(initial);
     show();
   }
-  if (tab === "Health")
+  if (tab === "Health" || tab === "Review")
     return (
       <>
         <Topbar tab={tab} demo={data.demo} onTab={switchTab} />
-        <ToolingHealth />
+        {tab === "Health" ? (
+          <ToolingHealth />
+        ) : (
+          <ReviewPage
+            demo={data.demo}
+            link={review}
+            sessions={list}
+            onSession={(session, group) => {
+              switchTab("Sessions");
+              show(session, group);
+            }}
+          />
+        )}
       </>
     );
   const selected = list.find((s) => s.id === id);
@@ -109,9 +128,18 @@ export function Browser({ data }: { data: Page }) {
       <main>
         {selected && (
           <div id="context">
-            <button className="back" id="back" onClick={() => show()}>
+            <button
+              className="back"
+              id="back"
+              onClick={() => {
+                if (returnTo) {
+                  switchTab("Review");
+                  openReview({ group: returnTo });
+                } else show();
+              }}
+            >
               <ArrowLeft size={16} />
-              Back to {tab.toLowerCase()}
+              Back to {returnTo ? "review" : tab.toLowerCase()}
             </button>
             <SessionHeading s={selected} />
           </div>
@@ -246,6 +274,10 @@ export function Browser({ data }: { data: Page }) {
       {event && (
         <EventDrawer
           row={event}
+          onReview={(link) => {
+            switchTab("Review");
+            openReview(link);
+          }}
           onClose={() => inspect(undefined)}
           onSession={selected ? undefined : () => show(event.s)}
         />

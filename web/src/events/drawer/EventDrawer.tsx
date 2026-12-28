@@ -6,8 +6,14 @@ import { LinkRow, Overview } from "./Overview";
 import { Record } from "./Record";
 import { names, timings, type Frame, type Section } from "./navigation";
 
-type Props = { row: Observation; onClose: () => void; onSession?: () => void };
-export function EventDrawer({ row, onClose, onSession }: Props) {
+import type { CheckLink } from "../../connection/contracts";
+type Props = {
+  onReview: (link: CheckLink) => void;
+  row: Observation;
+  onClose: () => void;
+  onSession?: () => void;
+};
+export function EventDrawer({ row, onClose, onSession, onReview }: Props) {
   const reduced = !!useReducedMotion();
   const speed = useMemo(() => timings(reduced), [reduced]);
   const ref = useRef<HTMLDialogElement>(null);
@@ -117,7 +123,8 @@ export function EventDrawer({ row, onClose, onSession }: Props) {
                   {section.kind === "overview" ? (
                     <Overview
                       row={row}
-                      related={related.length}
+                      related={related}
+                      onReview={onReview}
                       open={open}
                       onSession={onSession}
                     />

@@ -52,7 +52,9 @@ export type DisplayValue = {
   redacted?: boolean;
   truncated?: boolean;
 };
+export type CheckLink = { group: number; case: number; call: number };
 export type Receipt = {
+  checks?: CheckLink[];
   values?: Record<number, DisplayValue>;
   id: number;
   client: "codex-cli" | "codex-desktop" | "claude-code";

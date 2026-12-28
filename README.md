@@ -114,7 +114,14 @@ the topmost detail view. The demo includes synthetic Desktop examples.
 In Session Details, **Events** shows every receipt. **Tool calls** lists
 each original call once, with its response, process exit and effect check.
 Open a row to follow the related events across turns. Use **View input**
-or **View output** to expand available tool text.
+or **View output** to expand available tool text. In the event drawer,
+follow a recorded response, exit or check to its exact observation.
+For a checked Claude Code write, **Review evidence** opens its case.
+
+**Review** lists pending drafts first. Inspect the cases and any objections.
+Only this tab accepts a [lesson decision](docs/review.md#review-in-the-local-app).
+Anyone with the private launch link can read data and submit decisions
+for that checkout. The demo has no decision controls.
 
 Text capture is off by default. In an approved checkout, use
 `lore watch --stdin --details` only for input you are willing to keep
@@ -155,7 +162,7 @@ lives in memory for this command only. Built-in checks use offline fixtures.
 Open **Health** in the browser to check the same public feeds. It only
 polls while the tab is visible. Expand a provider to see its components
 and a link to the source. Health always uses public feeds, even when
-the session examples are synthetic. Sessions and Events work offline.
+the session examples are synthetic. Sessions, Events and Review work offline.
 
 ## Navigation
 

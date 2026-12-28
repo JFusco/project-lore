@@ -4,6 +4,22 @@ Work in an approved disposable Git checkout with synthetic data. Start
 with a [pending draft](observations.md#independent-checks-and-drafts).
 Lore never executes text from a draft or lesson.
 
+## Review in the local app
+
+Open the private link from `lore ui` and select **Review**. Pick a draft
+or follow **Review evidence** from a file write. Compare the client, reason,
+case outcomes and any objection. The case list distinguishes independent
+recoveries, overlapping evidence and cases added since the latest version.
+Select a linked session to inspect its trace, then **Back to review**.
+Cases outside the recent session window retain their local references.
+
+Reading a draft records no usage or decision. Leave it pending by navigating
+away. To approve or replace a lesson, write the advice for this checkout.
+To reject a pending draft, give a reason. Enter one non-sensitive line of
+up to 480 UTF-8 bytes and confirm. A changed review requires a fresh look.
+If the connection drops, check the current version before trying again.
+Use the CLI for disputes, suspension and forgetting. The demo is read-only.
+
 ## Make a decision
 
 Run `lore draft list`, then `lore draft show --id "$GROUP"`. Read the
