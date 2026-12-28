@@ -111,10 +111,13 @@ func (r *Registry) initialize(ctx context.Context, backup string) error {
 			return ErrPrivate
 		}
 	}
-	if _, err := db.ExecContext(ctx, "PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF;"+registryDDL+evidenceDDL); err != nil {
+	if _, err := db.ExecContext(ctx, "PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF;"+registryDDL+evidenceDDL+lessonDDL); err != nil {
 		return err
 	}
 	return r.update(ctx, func(tx *sql.Tx) error {
+		if err := addFoldedWriteTargets(ctx, tx); err != nil {
+			return err
+		}
 		// An old recovery file cannot supply its own grants or deletion history.
 		_, err := tx.ExecContext(ctx, `DELETE FROM recovery.snapshot WHERE session IN (SELECT id FROM forgotten)
     OR session NOT IN (SELECT id FROM sessions WHERE digest IS NOT NULL)`)

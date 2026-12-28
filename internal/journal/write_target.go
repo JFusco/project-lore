@@ -4,20 +4,27 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
+	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/JFusco/project-lore/internal/project"
 	"github.com/JFusco/project-lore/internal/trace"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Keep the original target alias for stream replay. Bind write calls to
 // normalized checkout-relative names separately, before dropping raw input.
 // Never resolve ".." through a possible symlink in the working tree.
-func (s Session) writeTarget(path string) []byte {
+func (s Session) writeTarget(path string) (exact, folded []byte) {
+	if last := path[strings.LastIndexByte(path, '/')+1:]; last == "" || last == "." {
+		return nil, nil
+	}
 	for part := range strings.SplitSeq(path, "/") {
 		if part == ".." {
-			return nil
+			return nil, nil
 		}
 	}
 	path = filepath.Clean(path)
@@ -27,72 +34,92 @@ func (s Session) writeTarget(path string) []byte {
 			var err error
 			root, err = filepath.EvalSymlinks(root)
 			if err != nil {
-				return nil
+				return nil, nil
 			}
 		}
 		var ok bool
 		path, ok = strings.CutPrefix(path, root+"/")
 		if !ok {
-			return nil
+			return nil, nil
 		}
 	}
 	if !project.ArtifactPath(path) {
-		return nil
+		return nil, nil
 	}
-	return fingerprint(s.source, s.id, nil, "write-file-v1", path)
+	prefix := s.parent.root
+	for part := range strings.SplitSeq(path, "/") {
+		prefix = filepath.Join(prefix, part)
+		info, err := os.Lstat(prefix)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil || info.Mode()&os.ModeSymlink != 0 {
+			return nil, nil
+		}
+	}
+	// Git path identity stays byte-exact. Compare competing spellings
+	// after canonical decomposition so accents cannot hide an alias.
+	foldedPath := strings.Map(func(r rune) rune {
+		first := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			first = min(first, next)
+		}
+		return first
+	}, norm.NFD.String(path))
+	return fingerprint(s.source, s.id, nil, "write-file-v1", path),
+		fingerprint(s.source, s.id, nil, "write-file-folded-v1", foldedPath)
 }
 
-// Older streams retain literal target fingerprints. A single write can
-// still be verified against those exact names. Multiple writes require
-// a binding for every write to rule out an alternate spelling.
+// A lone legacy write may have no normalized digest. Multiple writes need
+// complete bindings that distinguish every other write from the selected one.
+func writeBinding(ctx context.Context, tx *sql.Tx, session, call int64) ([]byte, error) {
+	var digest []byte
+	err := tx.QueryRowContext(ctx, `WITH writes AS (
+		SELECT json_extract(CAST(body AS TEXT),'$.call') AS call FROM observations
+		WHERE session=?1 AND json_extract(CAST(body AS TEXT),'$.op')='write'
+	)
+	SELECT selected.digest FROM writes
+	LEFT JOIN write_targets selected ON selected.session=?1 AND selected.call=writes.call
+	WHERE writes.call=?2 AND ((SELECT count(*) FROM writes)=1 OR (
+		selected.folded IS NOT NULL AND NOT EXISTS(
+			SELECT 1 FROM writes other
+			LEFT JOIN write_targets bound ON bound.session=?1 AND bound.call=other.call
+			WHERE other.call<>writes.call AND
+				(bound.folded IS NULL OR bound.folded=selected.folded OR bound.digest=selected.digest)
+		)
+	))`, session, call).Scan(&digest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrCheck
+	}
+	return digest, err
+}
+
 func (s Session) uniqueWrite(ctx context.Context, tx *sql.Tx, calls []trace.Call, call int64, path string) error {
-	rows, err := tx.QueryContext(ctx, "SELECT call,digest FROM write_targets WHERE session=?", s.id)
+	var selected int64
+	for _, item := range calls {
+		if item.ID != call || item.Operation != "write" {
+			continue
+		}
+		if selected != 0 || item.Response != "ok" || item.Disputed {
+			return ErrCheck
+		}
+		selected = item.Target
+	}
+	expected, _ := s.writeTarget(path)
+	if selected == 0 || expected == nil {
+		return ErrCheck
+	}
+	digest, err := writeBinding(ctx, tx, s.id, call)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	targets := map[int64][]byte{}
-	for rows.Next() {
-		var id int64
-		var digest []byte
-		if err := rows.Scan(&id, &digest); err != nil {
-			return err
+	if digest != nil {
+		if !bytes.Equal(digest, expected) {
+			return ErrCheck
 		}
-		targets[id] = digest
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	expected := s.writeTarget(path)
-	var selected int64
-	writes := 0
-	for _, item := range calls {
-		if item.Operation != "write" {
-			continue
-		}
-		writes++
-		if item.ID == call {
-			if selected != 0 || item.Response != "ok" || item.Disputed {
-				return ErrCheck
-			}
-			selected = item.Target
-		}
-		if len(targets) > 0 {
-			target, ok := targets[item.ID]
-			if !ok || (item.ID == call) != bytes.Equal(target, expected) {
-				return ErrCheck
-			}
-		}
-	}
-	if selected == 0 || len(expected) != 32 {
-		return ErrCheck
-	}
-	if len(targets) > 0 {
 		return nil
 	}
-	if writes != 1 {
-		return ErrCheck
-	}
+	// Fall back to literal aliases for a single write imported by an older reader.
 	root, err := filepath.EvalSymlinks(s.parent.root)
 	if err != nil {
 		return project.ErrCheckout

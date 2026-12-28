@@ -1,5 +1,10 @@
 package journal
 
+import (
+	"context"
+	"database/sql"
+)
+
 // Keep proposed text in the registry only. Older session deletion paths
 // still run these triggers. An identical prefix replay changes no rows.
 const evidenceDDL = `
@@ -8,6 +13,7 @@ CREATE TABLE IF NOT EXISTS stream_tasks(
 ) STRICT;
 CREATE TABLE IF NOT EXISTS write_targets(
  session INTEGER NOT NULL, call INTEGER NOT NULL, digest BLOB NOT NULL CHECK(length(digest)=32),
+ folded BLOB CHECK(length(folded)=32),
  PRIMARY KEY(session,call)
 ) STRICT, WITHOUT ROWID;
 CREATE TRIGGER IF NOT EXISTS retire_write_targets AFTER DELETE ON sessions BEGIN
@@ -44,3 +50,17 @@ END;
 CREATE TRIGGER IF NOT EXISTS extend_evidence AFTER INSERT ON observations BEGIN
  UPDATE cases SET outcome='disputed' WHERE session=NEW.session AND call>0 AND cursor<NEW.seq;
 END;`
+
+// Retained exact digests cannot establish case-folded identity.
+func addFoldedWriteTargets(ctx context.Context, tx *sql.Tx) error {
+	var present bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM pragma_table_info('write_targets') WHERE name='folded')`).Scan(&present); err != nil {
+		return err
+	}
+	if present {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, "ALTER TABLE write_targets ADD COLUMN folded BLOB CHECK(length(folded)=32)")
+	return err
+}

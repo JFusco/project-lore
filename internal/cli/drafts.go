@@ -41,6 +41,18 @@ func printDrafts(w io.Writer, drafts []journal.Draft, machine bool) error {
 			continue
 		}
 		fmt.Fprintf(&buf, "  %s\n", d.Reason)
+		if d.Latest != nil {
+			fmt.Fprintf(&buf, "  Latest · lesson %d · revision %d · %s\n", d.Latest.ID, d.Latest.Revision, d.Latest.State)
+			if d.Latest.Advice != "" {
+				fmt.Fprintf(&buf, "  %s\n", d.Latest.Advice)
+			}
+			if d.Latest.Reason != "" {
+				fmt.Fprintf(&buf, "  Reason · %s\n", d.Latest.Reason)
+			}
+		}
+		if d.Review != "" {
+			fmt.Fprintf(&buf, "  Review · %s\n", d.Review)
+		}
 		if d.Kind == "recovery" {
 			fmt.Fprintf(&buf, "  Independent cases %d\n", len(d.Support))
 			if len(d.Failures) > 0 {

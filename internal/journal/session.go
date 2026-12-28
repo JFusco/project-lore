@@ -157,7 +157,7 @@ func (s Session) record(ctx context.Context, e event.Event, keys streamKeys, cur
 		if inserted {
 			delta = len(body)
 			if keys.writeTarget != nil {
-				if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO write_targets(session,call,digest) VALUES(?,?,?)", s.id, e.Call, keys.writeTarget); err != nil {
+				if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO write_targets(session,call,digest,folded) VALUES(?,?,?,?)", s.id, e.Call, keys.writeTarget, keys.foldedWrite); err != nil {
 					return err
 				}
 			}

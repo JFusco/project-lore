@@ -81,6 +81,12 @@ func TestCheckMatchesWritesAcrossPathSpellings(t *testing.T) {
 	}
 	t.Setenv("PWD", logical)
 	revision(t, "pending", "local")
+	if err := os.Symlink(".", "current"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("state.txt", "alias.txt"); err != nil {
+		t.Fatal(err)
+	}
 	invoke(t, 0, nil, "project", "approve")
 
 	toolCall := func(tool, id, path string) string {
@@ -101,6 +107,14 @@ func TestCheckMatchesWritesAcrossPathSpellings(t *testing.T) {
 		{"mixed writes", relative + physical, []int{1, 1}},
 		{"dotted alias", relative + toolCall("Write", "file", "./state.txt"), []int{1, 1}},
 		{"dotted absolute", relative + toolCall("Write", "file", logical+"/./state.txt"), []int{1, 1}},
+		{"case alias", relative + toolCall("Write", "file", "STATE.txt"), []int{1, 1}},
+		{"wrong case", toolCall("Write", "file", "STATE.txt"), []int{1}},
+		{"symlinked directory", relative + toolCall("Write", "file", "current/state.txt"), []int{1, 1}},
+		{"symlinked file", relative + toolCall("Write", "file", "alias.txt"), []int{1, 1}},
+		{"trailing slash", toolCall("Write", "file", "state.txt/"), []int{1}},
+		{"trailing dot", toolCall("Write", "file", "state.txt/."), []int{1}},
+		{"leading dot", toolCall("Write", "file", "./state.txt"), []int{0}},
+		{"intermediate dot", toolCall("Write", "file", logical+"/./state.txt"), []int{0}},
 		{"different targets", relative + toolCall("Write", "file", "other.txt"), []int{0, 1}},
 		{"same spelling writes", relative + toolCall("Write", "file", "state.txt"), []int{1, 1}},
 	} {
@@ -119,6 +133,48 @@ func TestCheckMatchesWritesAcrossPathSpellings(t *testing.T) {
 					}
 				} else {
 					invoke(t, 1, strings.NewReader(condition), "check", "start", "--session", session, "--call", id, "--stdin")
+				}
+			}
+		})
+	}
+}
+
+func TestCanonicalSpellingsCannotHideASecondWrite(t *testing.T) {
+	checkout(t)
+	const exact = "caf\u00e9.txt"
+	const alternate = "cafe\u0301.txt"
+	if err := os.WriteFile(exact, []byte("pending"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	gitStep(t, "-c", "core.precomposeunicode=true", "add", "--", exact)
+	revision(t, "pending", "local")
+	invoke(t, 0, nil, "project", "approve")
+	q := strings.Replace(condition, "state.txt", exact, 1)
+	write := func(id, path string) string {
+		return strings.NewReplacer("\"file\"", strconv.Quote(id), "state.txt", path).Replace(strings.TrimPrefix(writeMessages, claudeHeader))
+	}
+	for _, tc := range []struct {
+		name, other string
+		eligible    bool
+	}{
+		{"exact", "", true},
+		{"canonical alias", alternate, false},
+		{"distinct", "th\u00e9.txt", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			messages := claudeHeader + write("primary", exact)
+			if tc.other != "" {
+				messages += write("other", tc.other)
+			}
+			session, _ := importClaude(t, strings.ReplaceAll(messages+writeFinished, "sample", tc.name), false)
+			start := []string{"start", "--session", session, "--call", "1"}
+			if tc.eligible {
+				if r := checkReceipt(t, q, start...); r.Outcome != "baseline_failed" {
+					t.Fatal(r)
+				}
+			} else {
+				for _, call := range []string{"1", "2"} {
+					invoke(t, 1, strings.NewReader(q), "check", "start", "--session", session, "--call", call, "--stdin")
 				}
 			}
 		})

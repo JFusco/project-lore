@@ -30,3 +30,11 @@ client. A dispute blocks review. No advice is approved automatically.
 [Review eligibility](../journal/2026-12-28-review-eligibility.md)
 explains how overlapping tasks count and why older writes can lose
 support when their exact targets cannot be distinguished.
+
+## Reviewed advice
+
+[Reviewed lesson versions](../journal/2026-12-28-reviewed-versions.md)
+explain the boundary between a proposal, a human decision and measured
+outcomes. A read carries no credit. A contradicted, expired or suspended
+version cannot be recalled. Forgetting the group removes dependent cases
+and receipts while preserving independently managed sessions.

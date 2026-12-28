@@ -76,17 +76,11 @@ func (c Checkout) Submit(ctx context.Context, session int64, kind, summary, reas
 	}
 	var draft Draft
 	err := c.access(ctx, func(tx *sql.Tx) error {
-		var src event.Source
-		err := tx.QueryRowContext(ctx, `SELECT client,source,version FROM sessions
-			WHERE checkout=? AND revision=? AND id=? AND size>0 AND id NOT IN (SELECT id FROM forgotten)`,
-			c.checkout, c.identity.Revision[:], session).Scan(&src.Client, &src.Transport, &src.Version)
+		s, err := c.streamSession(ctx, tx, session)
 		if err != nil {
-			return available(err)
+			return err
 		}
-		if !src.IsStream() {
-			return ErrDenied
-		}
-		id, err := c.propose(ctx, tx, src.Client, kind, summary, reason, c.rule(kind, summary, reason))
+		id, err := c.propose(ctx, tx, s.source.Client, kind, summary, reason, c.rule(kind, summary, reason))
 		if err != nil {
 			return err
 		}

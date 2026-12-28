@@ -21,7 +21,19 @@ func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	defer tx.Rollback()
-	cutoff := r.now().Add(-maxAge).UnixMilli()
+	now := r.now()
+	cutoff := now.Add(-maxAge).UnixMilli()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM expired_lessons WHERE expired<=?", cutoff); err != nil {
+		return err
+	}
+	// Only age expiry leaves a short-lived explanation. Never tombstone
+	// an operator's explicit forget with a new reference to their content.
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO expired_lessons(id,checkout,expired)
+		SELECT l.id,p.checkout,? FROM sessions s JOIN cases c ON c.session=s.id
+		JOIN lesson_sources src ON src.evidence=c.id JOIN lessons l ON l.id=src.lesson
+		JOIN proposals p ON p.id=l.proposal WHERE s.created<=? AND l.state='approved'`, now.UnixMilli(), cutoff); err != nil {
+		return err
+	}
 	if err := retire(ctx, tx, "created<=?", cutoff); err != nil {
 		return err
 	}
@@ -90,6 +102,7 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
 		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(sum(size),0)
        +(SELECT COALESCE(sum(length(body)),0) FROM display_values)
        +(SELECT COALESCE(sum(length(CAST(summary||reason||objection AS BLOB))),0) FROM proposals)
+       +(SELECT COALESCE(sum(length(CAST(value AS BLOB))),0) FROM lessons)
        -? FROM sessions`, limit).Scan(&excess); err != nil {
 			return err
 		}

@@ -27,6 +27,8 @@ type Draft struct {
 	Failures  []int64 `json:"persistent_failures"`
 	Support   []int64 `json:"support"`
 	Cases     []Case  `json:"cases,omitempty"`
+	Review    string  `json:"review,omitempty"`
+	Latest    *Lesson `json:"latest,omitempty"`
 }
 
 func available(err error) error {
@@ -50,11 +52,7 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 		(d.Objection != "" && !ValidProposalText(d.Objection)) {
 		return Draft{}, ErrSchema
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT c.id,c.session,c.call,
-		CASE WHEN c.call>0 AND c.outcome<>'disputed'
-		 AND NOT EXISTS(SELECT 1 FROM write_targets w WHERE w.session=c.session AND w.call=c.call)
-		 AND (SELECT count(*) FROM observations o WHERE o.session=c.session AND json_extract(CAST(o.body AS TEXT),'$.op')='write')<>1
-		 THEN 'inconclusive' ELSE c.outcome END,s.source,s.version,t.task,s.revision,c.destination
+	rows, err := tx.QueryContext(ctx, `SELECT c.id,c.session,c.call,c.outcome,s.source,s.version,t.task,s.revision,c.destination
 		FROM cases c JOIN sessions s ON s.id=c.session
 		LEFT JOIN stream_tasks t ON t.session=s.id
 		WHERE c.proposal=? AND s.checkout=? AND s.client=? AND s.id NOT IN (SELECT id FROM forgotten)
@@ -74,6 +72,14 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 		}
 		if !src.IsStream() || len(base) != 32 {
 			return Draft{}, ErrSchema
+		}
+		if item.Call > 0 && item.Outcome != "disputed" {
+			_, err := writeBinding(ctx, tx, item.Session, item.Call)
+			if errors.Is(err, ErrCheck) {
+				item.Outcome = "inconclusive"
+			} else if err != nil {
+				return Draft{}, err
+			}
 		}
 		d.Cases = append(d.Cases, item)
 		if d.Kind != "recovery" {
@@ -108,7 +114,7 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 	if disputed {
 		d.State = "blocked"
 	}
-	return d, nil
+	return c.reviewable(ctx, tx, d)
 }
 
 // Drafts returns compact rows for the queue, or a single scoped detail
@@ -141,10 +147,12 @@ func (c Checkout) Drafts(ctx context.Context, id int64, includeCollecting bool) 
 				return err
 			}
 			if id == 0 {
-				if d.State == "collecting" && !includeCollecting {
+				if d.State != "pending" && d.State != "blocked" && !includeCollecting {
 					continue
 				}
 				d.Cases = nil
+				d.Review = ""
+				d.Latest = nil
 			}
 			result = append(result, d)
 		}
