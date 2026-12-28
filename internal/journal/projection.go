@@ -12,7 +12,7 @@ import (
 // Reference exists only while writing. Agent is the parent tool-use ID.
 // Its local alias identifies a separate namespace, never an inferred call.
 type Reference struct{ Item, Agent, Target string }
-type streamKeys struct{ call, agent, target []byte }
+type streamKeys struct{ call, agent, target, writeTarget []byte }
 
 func (s Session) resolveKeys(ctx context.Context, tx *sql.Tx, e *event.Event, keys streamKeys, replay bool) error {
 	for _, field := range []struct {
@@ -57,6 +57,9 @@ func (s Session) RecordStream(ctx context.Context, e event.Event, ref Reference,
 	}
 	if ref.Target != "" {
 		role := "target"
+		if e.Op == "write" {
+			keys.writeTarget = s.writeTarget(ref.Target)
+		}
 		if e.Op == "mcp" {
 			role = "mcp"
 		}

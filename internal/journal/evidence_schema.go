@@ -6,6 +6,13 @@ const evidenceDDL = `
 CREATE TABLE IF NOT EXISTS stream_tasks(
  session INTEGER PRIMARY KEY, task BLOB NOT NULL
 ) STRICT;
+CREATE TABLE IF NOT EXISTS write_targets(
+ session INTEGER NOT NULL, call INTEGER NOT NULL, digest BLOB NOT NULL CHECK(length(digest)=32),
+ PRIMARY KEY(session,call)
+) STRICT, WITHOUT ROWID;
+CREATE TRIGGER IF NOT EXISTS retire_write_targets AFTER DELETE ON sessions BEGIN
+ DELETE FROM write_targets WHERE session=OLD.id;
+END;
 CREATE TABLE IF NOT EXISTS proposals(
  id INTEGER PRIMARY KEY, checkout INTEGER NOT NULL, client TEXT NOT NULL,
  version INTEGER NOT NULL CHECK(version=1),

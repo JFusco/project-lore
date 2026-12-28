@@ -99,6 +99,9 @@ func TestCheckMatchesWritesAcrossPathSpellings(t *testing.T) {
 		{"logical", toolCall("Write", "file", filepath.Join(logical, "state.txt")), []int{0}},
 		{"read then write", read + physical, []int{1, 0}},
 		{"mixed writes", relative + physical, []int{1, 1}},
+		{"dotted alias", relative + toolCall("Write", "file", "./state.txt"), []int{1, 1}},
+		{"dotted absolute", relative + toolCall("Write", "file", logical+"/./state.txt"), []int{1, 1}},
+		{"different targets", relative + toolCall("Write", "file", "other.txt"), []int{0, 1}},
 		{"same spelling writes", relative + toolCall("Write", "file", "state.txt"), []int{1, 1}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

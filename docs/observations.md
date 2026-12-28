@@ -217,6 +217,11 @@ or Git blob as part of a check. Keep those details out of free text.
 Two independent recoveries for the same checkout, client, target, goal,
 condition and prerequisites yield one pending draft. Each needs a
 different native task and a different base-to-child revision pair.
+When tasks and changes overlap, Lore counts the largest set of independent
+cases. Each task and revision pair can appear at most once. Equivalent
+relative and absolute spellings of a write target, including a leading
+`./`, cannot establish separate writes to different files. An older
+multi-write case without enough target evidence becomes inconclusive.
 A recovered full-prefix replay can close a transport gap. An incomplete
 turn, conflicting result or ambiguous write cannot earn credit. A later
 conflict blocks the group. The first recorded objection also blocks it.

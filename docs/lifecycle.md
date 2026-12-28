@@ -112,3 +112,14 @@ uncommitted files. An approved checkout can inspect its retained proposals
 and case aliases across revisions. The original session data stays pinned
 to its own revision. A case expires with its session. Removing the last
 case removes the proposal. Review and recall are separate later steps.
+
+### Write aliases and review eligibility
+
+New imports retain a session-scoped digest of the normalized Git path per
+write alongside the original replay alias. The registry adds this table
+on open. No paths are stored. Session deletion also removes the bindings.
+Old readers ignore the new table. Use this version to inspect eligibility,
+since older readers cannot detect additional spellings. Stream replay and
+the recovery image format stay unchanged. With only literal fingerprints,
+a previous single write can still be checked. A legacy case with several
+writes lacks enough evidence to exclude aliases and stays inconclusive.

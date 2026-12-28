@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
-	"path/filepath"
 
 	"github.com/JFusco/project-lore/internal/event"
 	"github.com/JFusco/project-lore/internal/project"
@@ -80,42 +79,15 @@ func (s Session) matchWrite(ctx context.Context, tx *sql.Tx, call int64, path st
 	if len(report.Turns) != 1 || report.Turns[0].Status != "completed" || report.Conflicts != 0 || report.Gaps != report.Disconnects {
 		return 0, ErrCheck
 	}
-	physicalRoot, err := filepath.EvalSymlinks(s.parent.root)
-	if err != nil {
-		return 0, project.ErrCheckout
-	}
-	relative := fingerprint(s.source, s.id, nil, "target", path)
-	absolute := fingerprint(s.source, s.id, nil, "target", filepath.Join(s.parent.root, path))
-	physical := fingerprint(s.source, s.id, nil, "target", filepath.Join(physicalRoot, path))
-	rows, err := tx.QueryContext(ctx, `SELECT k.alias FROM stream_keys k JOIN stream_tasks t ON k.session=t.session
-		WHERE k.session=? AND k.alias>0 AND k.fingerprint IN (?,?,?)`, s.id, relative, absolute, physical)
-	if err != nil {
+	var identified bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM stream_tasks WHERE session=?)", s.id).Scan(&identified); err != nil {
 		return 0, err
 	}
-	defer rows.Close()
-	targets := make(map[int64]bool)
-	for rows.Next() {
-		var target int64
-		if err := rows.Scan(&target); err != nil {
-			return 0, err
-		}
-		targets[target] = true
-	}
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
-	found := false
-	for _, item := range report.Calls {
-		if item.Operation != "write" || !targets[item.Target] {
-			continue
-		}
-		if item.ID != call || item.Response != "ok" || item.Disputed || found {
-			return 0, ErrCheck
-		}
-		found = true
-	}
-	if !found {
+	if !identified {
 		return 0, ErrCheck
+	}
+	if err := s.uniqueWrite(ctx, tx, report.Calls, call, path); err != nil {
+		return 0, err
 	}
 	return report.Cursor, nil
 }

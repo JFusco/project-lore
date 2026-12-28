@@ -50,7 +50,11 @@ func (c Checkout) draft(ctx context.Context, tx *sql.Tx, id int64) (Draft, error
 		(d.Objection != "" && !ValidProposalText(d.Objection)) {
 		return Draft{}, ErrSchema
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT c.id,c.session,c.call,c.outcome,s.source,s.version,t.task,s.revision,c.destination
+	rows, err := tx.QueryContext(ctx, `SELECT c.id,c.session,c.call,
+		CASE WHEN c.call>0 AND c.outcome<>'disputed'
+		 AND NOT EXISTS(SELECT 1 FROM write_targets w WHERE w.session=c.session AND w.call=c.call)
+		 AND (SELECT count(*) FROM observations o WHERE o.session=c.session AND json_extract(CAST(o.body AS TEXT),'$.op')='write')<>1
+		 THEN 'inconclusive' ELSE c.outcome END,s.source,s.version,t.task,s.revision,c.destination
 		FROM cases c JOIN sessions s ON s.id=c.session
 		LEFT JOIN stream_tasks t ON t.session=s.id
 		WHERE c.proposal=? AND s.checkout=? AND s.client=? AND s.id NOT IN (SELECT id FROM forgotten)

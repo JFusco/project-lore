@@ -60,6 +60,20 @@ func TestIndependentSupport(t *testing.T) {
 			}
 		}
 	})
+	t.Run("reassign overlaps to recover all independent cases", func(t *testing.T) {
+		// Task 1 can support either of two transitions. Task 2 can only
+		// support the first. Task 3 has its own independent change.
+		flexible := fix(rule, 1, 3)
+		constrained := fix(rule, 2, 1)
+		third := fix(rule, 3, 5)
+		for _, trials := range [][]evidence.Trial{{first, flexible, constrained, third}, {third, first, constrained, flexible}, {flexible, first, third, constrained}} {
+			s := evidence.Assess(rule, trials)
+			slices.Sort(s.Tasks)
+			if !slices.Equal(s.Tasks, []int64{1, 2, 3}) {
+				t.Fatal(s)
+			}
+		}
+	})
 	dispute := copyOfFirst
 	dispute.Change.Effect = evidence.Disputed
 	for _, inputs := range [][]evidence.Trial{{first, second, dispute}, {dispute, first, second}} {

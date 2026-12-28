@@ -26,3 +26,7 @@ Operators can also submit a decision or correction against either supported
 client. A dispute blocks review. No advice is approved automatically.
 
 [Synthetic comparison](../journal/2026-12-28-independent-checks.md) · [Durable proposals](../journal/2026-12-28-committed-checks.md)
+
+[Review eligibility](../journal/2026-12-28-review-eligibility.md)
+explains how overlapping tasks count and why older writes can lose
+support when their exact targets cannot be distinguished.
