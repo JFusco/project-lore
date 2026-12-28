@@ -7,6 +7,7 @@
 | cmd/lore | Signals, interruptible process input, exit status |
 | internal/cli | Parse each command, translate errors, write human or JSON output |
 | internal/mcp | Negotiate [stdio tools](mcp.md), bound requests and call the same eligible-only journal reads as the CLI |
+| internal/capture | Validate disposable CLI callbacks and fresh review receipts, then select bounded display fields |
 | internal/stream | Bound input, record loss and reconcile redelivery |
 | internal/codex | Project Codex CLI exec JSON |
 | internal/claude | Project Claude Code messages, nested tool uses and denials |
@@ -33,7 +34,7 @@ other operations still require fresh approval.
 - Hash the resolved path and filesystem identity of the common Git directory for the repository. Separately bind the physical root and per-worktree Git directory. Verify a linked worktree's reverse pointer as described in [Git worktree details](https://git-scm.com/docs/git-worktree#_details). A copied directory, nested path, unapproved worktree, invalid pointer or missing commit fails closed. Separate Git directories outside this layout are unsupported.
 - Grant related worktrees the same private project alias only after individual approval. Assign random checkout and session aliases. Store digests for local identity and revision. Identifiers alone confer no access. Local permissions and control of the operating system account are trusted.
 - Every managed operation inspects Git and matches the grant and session inside the database transaction. A revision change blocks access until approved. Existing sessions remain pinned to their original revision. Forget can still revoke the checkout at a different HEAD.
-- Managed sessions support fixture replay v1, Codex CLI exec JSON v1 and Claude Code stream-json v1. The internal [task journal](observations.md#task-journal) also binds live v1 sessions to an enabled capture generation. Stream writes have producer-specific capabilities. Other clients, transports and versions are denied. No agent is connected. The standalone synthetic CLI uses a separate ephemeral journal that cannot address the registry.
+- Managed sessions support fixture replay v1, Codex CLI exec JSON v1 and Claude Code stream-json v1. The internal [task journal](observations.md#task-journal) also binds live v1 sessions to an enabled capture generation. Stream writes have producer-specific capabilities. Other clients, transports and versions are denied. The [disposable CLI pilot](enrollment.md#disposable-cli-pilot) installs no agent or profile. The standalone synthetic CLI uses a separate ephemeral journal that cannot address the registry.
 
 ## Expiration and forgetting
 

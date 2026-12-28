@@ -10,13 +10,14 @@ import (
 
 // Attempt is an operator projection, never execution or evidence authority.
 type Attempt struct {
-	Task      int64      `json:"task"`
-	ID        int64      `json:"id"`
-	Parent    int64      `json:"parent,omitempty"`
-	Disputed  bool       `json:"disputed,omitempty"`
-	Gap       bool       `json:"gap,omitempty"`
-	Declined  bool       `json:"declined,omitempty"`
-	Exchanges []Exchange `json:"exchanges,omitempty"`
+	Task         int64      `json:"task"`
+	ID           int64      `json:"id"`
+	Parent       int64      `json:"parent,omitempty"`
+	Disputed     bool       `json:"disputed,omitempty"`
+	Gap          bool       `json:"gap,omitempty"`
+	Declined     bool       `json:"declined,omitempty"`
+	OmittedTurns int64      `json:"omitted_turns,omitempty"`
+	Exchanges    []Exchange `json:"exchanges,omitempty"`
 }
 
 func (s Session) attempt(ctx context.Context, tx *sql.Tx, entries []event.Entry) (*Attempt, error) {
@@ -34,6 +35,15 @@ func (s Session) attempt(ctx context.Context, tx *sql.Tx, entries []event.Entry)
 		return nil, available(err)
 	}
 	a.Gap = high > int64(len(entries))
+	if last > maxExchanges {
+		var callbacks bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM callback_positions WHERE session=?)", s.id).Scan(&callbacks); err != nil {
+			return nil, err
+		}
+		if callbacks {
+			a.OmittedTurns = last - maxExchanges
+		}
+	}
 	var turn int64
 	conflicts := make(map[int64]bool)
 	for _, r := range entries {

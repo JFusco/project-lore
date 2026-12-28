@@ -28,3 +28,7 @@ The [task journal](../journal/2026-12-28-task-journal.md) keeps the original
 failure across attempts. Read the contiguous history before deciding what
 remains uncertain. An ended turn can leave an unresolved child, and a
 review response cannot settle the underlying action.
+
+[Scoped CLI exchanges](../journal/2026-12-28-cli-capture.md) preserve the
+original turn when a tool responds late. A review attempt can inform human
+inspection without counting as another repair.

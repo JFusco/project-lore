@@ -249,7 +249,7 @@ Only [explicit review](review.md) can authorize advice. No agent is started.
 ## Task journal
 
 The internal live v1 contract distinguishes Codex CLI, Claude Code and
-Codex Desktop from imports and fixtures. No adapter is connected here.
+Codex Desktop from imports and fixtures. Desktop has no capture adapter.
 All examples and tests use disposable data. The [enrollment](enrollment.md)
 must authorize capture at the current checkout, revision and generation.
 
@@ -292,9 +292,48 @@ Filtering can miss sensitive prose. Conversation text defaults off and
 requires its own opt-in. The journal checks the whole selected value before
 shortening to 4,096 bytes. It accepts up to 128 exchanges per session and
 omits text over 1 MiB or beyond the 64 KiB session display budget.
+For callback turns beyond 128, Sessions shows a limit notice. The optional
+`omitted_turns` count describes those turns. Tool and turn observations
+continue even with text retention off.
 
 Missing, withheld, redacted, omitted, truncated and unsupported values
 remain explicit. A conflicting retained side or context disputes the pair
 and hides both sides. Identical filtered deliveries are idempotent. A
 reviewer's response never advances a tool cursor, supplies a check, becomes
 an independent case or enters automatic lesson context.
+
+### CLI receipts
+
+The [disposable pilot](enrollment.md#disposable-cli-pilot) accepts callbacks
+only from the enrolled physical root at the approved revision. A startup
+creates an attempt. A resume must find the existing session. Turn and item
+identifiers become local numbers. The journal allocates a callback position
+and writes its observation and optional exchange in one transaction. A
+delivery repeated at that position cannot add a second operation. Reusing
+a tool label under different item or agent identities keeps separate calls.
+Child activity stays on the task. Parentage beyond supplied identities is
+unknown. Only callbacks feed this producer. Imported streams stay separate
+and cannot add live support for the same operation.
+
+Prompt submission can carry automated text and always has unknown origin.
+Stop supplies only the final visible answer. A refusal can remain visible
+as text. An explicit denial differs from a missing callback. A pre-tool
+notification records an attempt, even when a different hook blocks it.
+An MCP error flag contradicts an apparently successful callback. A tool
+return proves neither process exit nor file effect. Session loss, a missing
+Stop or an interrupted wait leaves any unobserved outcome unresolved.
+
+For one fresh review, the helper run groups delegated attempts. Each call
+has its own client, stage, role and attempt. Inline input supplies selected
+instructions and requirements from the wire. A reference supplies only
+the short dispatch excerpt. The reader never opens the referenced packet.
+After a successful process exit it checks the run, stage, revision and
+target on the final structured CLI result. A single recognized model in
+Claude usage can identify the observed model. A requested name alone
+cannot. Sessions shows filtered summary and finding excerpts. The reader
+skips tool streams and intermediate model output. Unsupported or absent
+sides remain explicit. A missing dispatch never supplies instructions from
+the packet. The observer waits for delayed final output while the run is
+active. At closure, an unknown exit or unreadable result leaves an open
+turn with an evidence gap. There is no backfill if the observer stops early.
+Reviewers never create independent task support or authorize an action.
