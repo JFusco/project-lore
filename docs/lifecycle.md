@@ -24,6 +24,11 @@ Use a single executable with internal packages. Keep transport choices out of th
 
 ## Trust and scope
 
+For a disposable checkout, [operator enrollment](enrollment.md) adds
+generation checks to these manual grants. The only automatic exception at
+a new revision is the preselected verification of a witnessed repair. All
+other operations still require fresh approval.
+
 - The operator approves the exact Git root and current committed HEAD. Dirty changes are outside this identity. An approval cannot verify an artifact's content.
 - Hash the resolved path and filesystem identity of the common Git directory for the repository. Separately bind the physical root and per-worktree Git directory. Verify a linked worktree's reverse pointer as described in [Git worktree details](https://git-scm.com/docs/git-worktree#_details). A copied directory, nested path, unapproved worktree, invalid pointer or missing commit fails closed. Separate Git directories outside this layout are unsupported.
 - Grant related worktrees the same private project alias only after individual approval. Assign random checkout and session aliases. Store digests for local identity and revision. Identifiers alone confer no access. Local permissions and control of the operating system account are trusted.

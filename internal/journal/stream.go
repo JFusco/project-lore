@@ -28,7 +28,14 @@ func (c Checkout) OpenStream(ctx context.Context, src event.Source, thread strin
 	if len(thread) == 0 || len(thread) > 128 {
 		return Session{}, event.ErrInvalid
 	}
-	key := fingerprint(src, c.checkout, c.identity.Revision[:], "thread", thread)
+	revision := c.identity.Revision[:]
+	if c.generation != 0 {
+		if !c.options.Capture {
+			return Session{}, ErrDenied
+		}
+		revision = binary.BigEndian.AppendUint64(revision, uint64(c.generation))
+	}
+	key := fingerprint(src, c.checkout, revision, "thread", thread)
 	s := Session{c, src, 0}
 	err := c.access(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, "SELECT session FROM stream_keys WHERE alias=0 AND fingerprint=?", key).Scan(&s.id)

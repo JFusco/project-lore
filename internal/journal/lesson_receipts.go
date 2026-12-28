@@ -26,8 +26,8 @@ type LessonStatus struct {
 func (c Checkout) streamSession(ctx context.Context, tx *sql.Tx, id int64) (Session, error) {
 	var src event.Source
 	err := tx.QueryRowContext(ctx, `SELECT client,source,version FROM sessions
-	WHERE checkout=? AND revision=? AND id=? AND size>0 AND id NOT IN (SELECT id FROM forgotten)`,
-		c.checkout, c.identity.Revision[:], id).Scan(&src.Client, &src.Transport, &src.Version)
+	WHERE checkout=? AND revision=? AND id=? AND COALESCE((SELECT generation FROM session_grants WHERE session=sessions.id),0)=? AND size>0 AND id NOT IN (SELECT id FROM forgotten)`,
+		c.checkout, c.identity.Revision[:], id, c.generation).Scan(&src.Client, &src.Transport, &src.Version)
 	if err != nil {
 		return Session{}, available(err)
 	}

@@ -4,10 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const { inspect, matches } = require('./evidence.cjs');
+const { inspect, matches, rehearsalReceipt } = require('./evidence.cjs');
+const { rehearsalContext } = require('./probe.cjs');
 
 function sample(mode = 'first') {
-  const context = ['late', 'timeout'].includes(mode) ? 0 : 1;
+  const context = ['late', 'timeout', 'withheld'].includes(mode) ? 0 : 1;
   const request = (ms, results, markers = context) => ({
     kind: 'request',
     ms,
@@ -31,7 +32,7 @@ function sample(mode = 'first') {
       { kind: 'start', index, child: index, ms: ms + 1 },
       { kind: 'finish', index, child: index, ms: ms + 351 },
       { kind: 'PostToolUse', ...hook, ms: ms + 355 },
-      request(ms + 360, [1, index], mode === 'timeout' ? 0 : 1),
+      request(ms + 360, [1, index], ['timeout', 'withheld'].includes(mode) ? 0 : 1),
     );
   }
   events.push({ kind: 'Stop', ms: 1800, same: true });
@@ -39,7 +40,7 @@ function sample(mode = 'first') {
 }
 
 test('only the first eligible request can establish timely delivery', () => {
-  for (const mode of ['first', 'late', 'timeout']) assert(matches(sample(mode)));
+  for (const mode of ['first', 'late', 'timeout', 'withheld']) assert(matches(sample(mode)));
   assert(!matches({ ...sample('late'), mode: 'first' }));
   assert(!matches({ ...sample('timeout'), mode: 'late' }));
   for (const patch of [{ markers: 2 }, { prompt: false }, { context: 0 }]) {
@@ -72,6 +73,46 @@ test('replay, mismatched parent or child, short delay and missing results fail c
   const row = sample();
   row.events.splice(4, 0, row.events[4]);
   assert(!matches(row));
+});
+
+test('withheld and unrelated prompts detect the actual withheld advice', () => {
+  const advice = 'When formatting a price, always show two digits after the decimal point, including a leading zero for single-digit cents.';
+  const calls = [{ id: 'call-1', proof: 'first proof' }, { id: 'call-2', proof: 'second proof' }];
+  for (const prompt of ['Format a price.', 'Count the headings.']) {
+    const row = sample('withheld');
+    const { marker, reply } = rehearsalContext(row.mode, { lesson: '', withheld: advice });
+    assert.equal(reply, '');
+    for (const text of [prompt, prompt + ' Lesson 1 v1. ' + advice]) {
+      const body = { input: [{ role: 'user', content: text }] };
+      Object.assign(row.events[2], inspect(body, false, prompt, marker, calls));
+      assert.equal(matches(row), text === prompt);
+      assert.equal(rehearsalReceipt(row)?.delivery, text === prompt ? 'absent' : undefined);
+    }
+  }
+  assert.throws(() => rehearsalContext('withheld', { lesson: '' }));
+});
+
+test('missing acknowledgment keeps delivery unknown and requires the same prompt and action', () => {
+  const row = sample('missing');
+  const first = row.events[2];
+  assert.equal(rehearsalReceipt(row), undefined);
+  row.events[2] = { kind: 'unacknowledged', ms: first.ms, prompt: first.prompt, results: first.results };
+  assert(matches(row));
+  assert.equal(rehearsalReceipt(row).delivery, 'unknown');
+  assert.equal(rehearsalReceipt({ ...row, mode: 'first' }), undefined);
+  for (const [i, patch] of [
+    [2, { prompt: false }],
+    [2, { results: undefined }],
+    [2, { results: [1, 0] }],
+    [2, { context: 1 }],
+    [3, { matched: false }],
+    [3, { same: false }],
+  ]) {
+    const events = row.events.slice();
+    events[i] = { ...events[i], ...patch };
+    assert(!matches({ ...row, events }));
+    assert.equal(rehearsalReceipt({ ...row, events }), undefined);
+  }
 });
 
 test('negative controls require their own observations', () => {

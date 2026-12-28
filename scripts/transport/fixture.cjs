@@ -44,7 +44,7 @@ async function main(mode, url) {
     await notify({ kind: 'unavailable' });
     return;
   }
-  if (mode !== 'mcp') throw Error();
+  if (!['mcp', 'price'].includes(mode)) throw Error();
   for await (const line of createInterface({ input: process.stdin })) {
     const { method, id, params } = JSON.parse(line);
     if (id == null) continue;
@@ -71,11 +71,17 @@ async function main(mode, url) {
           },
         ],
       };
-    } else if (method === 'tools/call' && params.name === 'wait') {
+      if (mode === 'price')
+        result.tools.push({ ...result.tools[0], name: 'format', description: 'Format a fixture price' });
+    } else if (
+      method === 'tools/call' &&
+      (params.name === 'wait' || (mode === 'price' && params.name === 'format'))
+    ) {
       const child = { rpc: id, tag: params.arguments.tag };
       await notify({ kind: 'start', ...child });
       await delay(350);
-      const text = await notify({ kind: 'finish', ...child });
+      const price = params.name === 'format' ? (905 / 100).toFixed(2) : undefined;
+      const text = await notify({ kind: 'finish', ...child, price });
       result = { content: [{ type: 'text', text }] };
     }
     console.log(JSON.stringify({ jsonrpc: '2.0', id, result }));

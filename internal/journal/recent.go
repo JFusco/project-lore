@@ -29,8 +29,9 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
 		rows, err := tx.QueryContext(ctx, `SELECT id,client,source,version FROM sessions
             WHERE checkout=? AND revision=? AND ((client=? AND source=? AND version=?) OR (client=? AND source=? AND version=?))
             AND id NOT IN (SELECT id FROM forgotten)
+            AND COALESCE((SELECT generation FROM session_grants WHERE session=sessions.id),0)=?
             ORDER BY (SELECT received_ms FROM observations WHERE session=sessions.id ORDER BY seq DESC LIMIT 1) DESC,created DESC,id DESC
-            LIMIT ?`, c.checkout, c.identity.Revision[:], codex.Client, codex.Transport, codex.Version, claude.Client, claude.Transport, claude.Version, maxSessions+1)
+            LIMIT ?`, c.checkout, c.identity.Revision[:], codex.Client, codex.Transport, codex.Version, claude.Client, claude.Transport, claude.Version, c.generation, maxSessions+1)
 		if err != nil {
 			return err
 		}
