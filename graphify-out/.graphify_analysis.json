@@ -1,6 +1,80 @@
 {
   "communities": {
     "0": [
+      "claude_adapter_source",
+      "codex_adapter_source",
+      "event_scope_valid",
+      "event_source_canrecord",
+      "event_source_isstream",
+      "go_type_context_context",
+      "go_type_database_sql_rows",
+      "go_type_database_sql_tx",
+      "internal_cli_session_sessioncommand",
+      "internal_event_event_decode",
+      "internal_event_event_go_event_entry",
+      "internal_event_event_go_event_event",
+      "internal_event_event_go_event_scope",
+      "internal_event_source_claudecode",
+      "internal_event_source_codexcli",
+      "internal_event_source_fixture",
+      "internal_event_source_go_event_source",
+      "internal_journal_backup_digest",
+      "internal_journal_drafts_available",
+      "internal_journal_drafts_go_journal_draft",
+      "internal_journal_journal_appendobservation",
+      "internal_journal_journal_args",
+      "internal_journal_journal_readentries",
+      "internal_journal_projection_permitted",
+      "internal_journal_proposal_addcase",
+      "internal_journal_proposal_validproposaltext",
+      "internal_journal_registry_alias",
+      "internal_journal_registry_authorized",
+      "internal_journal_retention_retire",
+      "internal_journal_retention_trim",
+      "internal_journal_session_go_journal_session",
+      "internal_journal_stream_fingerprint",
+      "internal_trace_coverage_imported",
+      "journal_case",
+      "journal_checkout_access",
+      "journal_checkout_dispute",
+      "journal_checkout_draft",
+      "journal_checkout_drafts",
+      "journal_checkout_openstream",
+      "journal_checkout_propose",
+      "journal_checkout_receipt",
+      "journal_checkout_recent",
+      "journal_checkout_resume",
+      "journal_checkout_rule",
+      "journal_checkout_start",
+      "journal_checkout_submit",
+      "journal_history",
+      "journal_journal_append",
+      "journal_journal_read",
+      "journal_querier",
+      "journal_querier_querycontext",
+      "journal_registry_forget",
+      "journal_registry_update",
+      "journal_session_access",
+      "journal_session_append",
+      "journal_session_backup",
+      "journal_session_checkobservationsize",
+      "journal_session_create",
+      "journal_session_forget",
+      "journal_session_matchwrite",
+      "journal_session_queueexport",
+      "journal_session_read",
+      "journal_session_record",
+      "journal_session_recordstream",
+      "journal_session_resolvekeys",
+      "journal_session_restore",
+      "journal_session_scope",
+      "journal_session_storevalue",
+      "journal_session_streamalias",
+      "journal_session_values",
+      "journal_streamkeys",
+      "stream_adapter_source"
+    ],
+    "1": [
       "cmd_lore_main",
       "go_pkg_bufio",
       "go_pkg_bytes",
@@ -15,6 +89,7 @@
       "go_pkg_fmt",
       "go_pkg_github_com_santhosh_tekuri_jsonschema_v6",
       "go_pkg_io",
+      "go_pkg_io_fs",
       "go_pkg_modernc_org_sqlite",
       "go_pkg_net_url",
       "go_pkg_os",
@@ -26,135 +101,45 @@
       "go_pkg_strconv",
       "go_pkg_strings",
       "go_pkg_time",
+      "go_pkg_unicode",
       "go_pkg_unicode_utf8",
-      "internal_claude_adapter",
       "internal_claude_content",
       "internal_claude_tools",
+      "internal_cli_drafts",
+      "internal_cli_evidence",
       "internal_cli_health",
-      "internal_cli_output",
       "internal_cli_project",
       "internal_cli_replay",
       "internal_cli_run",
       "internal_cli_session",
       "internal_cli_ui",
       "internal_codex_content",
-      "internal_codex_project",
       "internal_codex_watch",
       "internal_content_value",
       "internal_event_event",
       "internal_event_source",
       "internal_journal_backup",
+      "internal_journal_check",
       "internal_journal_content",
+      "internal_journal_drafts",
+      "internal_journal_evidence_schema",
+      "internal_journal_finish",
       "internal_journal_journal",
       "internal_journal_projection",
+      "internal_journal_proposal",
       "internal_journal_recent",
       "internal_journal_registry",
       "internal_journal_retention",
       "internal_journal_session",
       "internal_journal_stream",
+      "internal_project_artifact",
       "internal_stream_fields",
       "internal_stream_watch",
       "internal_trace_coverage",
-      "internal_trace_trace",
       "internal_webui_demo",
-      "internal_webui_page",
-      "trace_key"
-    ],
-    "1": [
-      "event_scope_valid",
-      "go_type_context_context",
-      "go_type_database_sql_rows",
-      "go_type_database_sql_tx",
-      "internal_cli_replay_ingest",
-      "internal_event_event_decode",
-      "internal_event_event_go_event_entry",
-      "internal_event_event_go_event_event",
-      "internal_event_event_go_event_scope",
-      "internal_journal_backup_digest",
-      "internal_journal_journal_appendobservation",
-      "internal_journal_journal_args",
-      "internal_journal_journal_readentries",
-      "internal_journal_registry_alias",
-      "internal_journal_registry_authorized",
-      "internal_journal_retention_retire",
-      "internal_journal_retention_trim",
-      "internal_journal_session_go_journal_session",
-      "internal_journal_stream_fingerprint",
-      "journal_checkout_access",
-      "journal_checkout_openstream",
-      "journal_checkout_resume",
-      "journal_checkout_start",
-      "journal_journal_append",
-      "journal_journal_read",
-      "journal_querier",
-      "journal_querier_querycontext",
-      "journal_registry_forget",
-      "journal_registry_update",
-      "journal_session_access",
-      "journal_session_append",
-      "journal_session_backup",
-      "journal_session_checkobservationsize",
-      "journal_session_create",
-      "journal_session_forget",
-      "journal_session_queueexport",
-      "journal_session_read",
-      "journal_session_record",
-      "journal_session_recordstream",
-      "journal_session_resolvekeys",
-      "journal_session_restore",
-      "journal_session_scope",
-      "journal_session_storevalue",
-      "journal_session_streamalias",
-      "journal_session_values",
-      "journal_streamkeys"
+      "internal_webui_page"
     ],
     "2": [
-      "claude_adapter_source",
-      "cli_report",
-      "cli_sessionoutput",
-      "cmd_lore_main_main",
-      "codex_adapter_source",
-      "event_source_canrecord",
-      "event_source_isstream",
-      "go_type_io_reader",
-      "go_type_io_writer",
-      "internal_cli_health_healthcommand",
-      "internal_cli_health_printhealth",
-      "internal_cli_output_display",
-      "internal_cli_output_printtrace",
-      "internal_cli_project_openregistry",
-      "internal_cli_project_projectcommand",
-      "internal_cli_replay_exercise",
-      "internal_cli_run_help",
-      "internal_cli_run_run",
-      "internal_cli_run_run_df6ad1",
-      "internal_cli_session_printreceipt",
-      "internal_cli_session_sessioncommand",
-      "internal_cli_ui_uicommand",
-      "internal_event_source_claudecode",
-      "internal_event_source_codexcli",
-      "internal_event_source_fixture",
-      "internal_event_source_go_event_source",
-      "internal_journal_projection_go_journal_reference",
-      "internal_journal_projection_permitted",
-      "internal_trace_coverage_imported",
-      "internal_trace_trace_build",
-      "internal_trace_trace_go_trace_snapshot",
-      "internal_webui_demo_command",
-      "internal_webui_demo_demo",
-      "internal_webui_page_label",
-      "internal_webui_page_recent",
-      "internal_webui_page_summarize",
-      "journal_checkout_recent",
-      "journal_history",
-      "stream_adapter_source",
-      "trace_call",
-      "trace_coverage",
-      "trace_turn",
-      "webui_page",
-      "webui_session"
-    ],
-    "3": [
       "claude_adapter",
       "claude_adapter_ended",
       "claude_adapter_finish",
@@ -175,16 +160,19 @@
       "codex_turn",
       "codex_turn_project",
       "go_type_encoding_json_rawmessage",
+      "internal_claude_adapter",
       "internal_claude_adapter_blocks",
       "internal_claude_adapter_gap",
       "internal_claude_content_model",
       "internal_claude_content_reply",
       "internal_claude_tools_operation",
+      "internal_codex_project",
       "internal_codex_project_command",
       "internal_codex_project_mark",
       "internal_content_value_filter",
       "internal_content_value_go_content_value",
       "internal_content_value_haslongvalue",
+      "internal_journal_projection_go_journal_reference",
       "internal_stream_fields_go_stream_fields",
       "internal_stream_fields_object",
       "internal_stream_watch_go_stream_projection",
@@ -196,6 +184,46 @@
       "stream_fields_count",
       "stream_fields_display",
       "stream_fields_text"
+    ],
+    "3": [
+      "cli_evidenceargs",
+      "cli_evidenceargs_execute",
+      "cli_report",
+      "cli_sessionoutput",
+      "cmd_lore_main_main",
+      "go_type_io_reader",
+      "go_type_io_writer",
+      "internal_cli_drafts_printcheck",
+      "internal_cli_drafts_printdrafts",
+      "internal_cli_evidence_evidencecommand",
+      "internal_cli_evidence_identifier",
+      "internal_cli_evidence_readpayload",
+      "internal_cli_output",
+      "internal_cli_output_display",
+      "internal_cli_output_printtrace",
+      "internal_cli_project_openregistry",
+      "internal_cli_project_projectcommand",
+      "internal_cli_replay_exercise",
+      "internal_cli_replay_ingest",
+      "internal_cli_run_help",
+      "internal_cli_run_run",
+      "internal_cli_run_run_df6ad1",
+      "internal_cli_session_printreceipt",
+      "internal_cli_ui_uicommand",
+      "internal_trace_trace",
+      "internal_trace_trace_build",
+      "internal_trace_trace_go_trace_snapshot",
+      "internal_webui_demo_command",
+      "internal_webui_demo_demo",
+      "internal_webui_page_label",
+      "internal_webui_page_recent",
+      "internal_webui_page_summarize",
+      "trace_call",
+      "trace_coverage",
+      "trace_key",
+      "trace_turn",
+      "webui_page",
+      "webui_session"
     ],
     "4": [
       "go_pkg_crypto_rand",
@@ -214,6 +242,8 @@
       "health_provider",
       "health_service",
       "health_source",
+      "internal_cli_health_healthcommand",
+      "internal_cli_health_printhealth",
       "internal_health_feeds",
       "internal_health_feeds_incidents",
       "internal_health_feeds_summary",
@@ -229,6 +259,55 @@
       "go_pkg_encoding_hex",
       "go_pkg_os_exec",
       "go_pkg_syscall",
+      "go_type_os_exec_cmd",
+      "internal_journal_check_go_journal_condition",
+      "internal_journal_check_go_journal_receipt",
+      "internal_project_artifact_artifactpath",
+      "internal_project_artifact_go_project_commit",
+      "internal_project_artifact_head",
+      "internal_project_artifact_objectid",
+      "internal_project_identity",
+      "internal_project_identity_gitcommand",
+      "internal_project_identity_go_project_identity",
+      "internal_project_identity_inspect",
+      "internal_project_identity_key",
+      "internal_project_identity_physical",
+      "journal_checkout_finishcheck",
+      "journal_checkout_revalidate",
+      "journal_checkout_startcheck",
+      "journal_condition_key",
+      "journal_condition_request",
+      "journal_condition_valid",
+      "project_commit_file",
+      "project_commit_parent",
+      "project_commit_read"
+    ],
+    "6": [
+      "cli_checkexample",
+      "cli_checkreport",
+      "evidence_change",
+      "evidence_check",
+      "evidence_effect",
+      "evidence_record",
+      "evidence_rule",
+      "evidence_rule_inspect",
+      "evidence_trial",
+      "evidence_trial_outcome",
+      "internal_cli_check_demo",
+      "internal_cli_check_demo_checkexamples",
+      "internal_cli_check_demo_displaychecks",
+      "internal_evidence_check",
+      "internal_evidence_check_compare",
+      "internal_evidence_check_compare_b64ca2",
+      "internal_evidence_check_go_evidence_outcome",
+      "internal_evidence_support",
+      "internal_evidence_support_contributors",
+      "internal_evidence_support_eligible",
+      "internal_evidence_support_go_evidence_support",
+      "internal_evidence_trial",
+      "internal_evidence_trial_assess"
+    ],
+    "7": [
       "go_type_database_sql_db",
       "internal_journal_journal_go_journal_journal",
       "internal_journal_journal_open",
@@ -238,11 +317,6 @@
       "internal_journal_registry_go_journal_checkout",
       "internal_journal_registry_go_journal_registry",
       "internal_journal_registry_openregistry",
-      "internal_project_identity",
-      "internal_project_identity_go_project_identity",
-      "internal_project_identity_inspect",
-      "internal_project_identity_key",
-      "internal_project_identity_physical",
       "journal_journal_close",
       "journal_journal_init",
       "journal_journal_probefts",
@@ -252,7 +326,7 @@
       "journal_registry_initialize",
       "journal_registry_resolve"
     ],
-    "6": [
+    "8": [
       "go_type_bufio_reader",
       "go_type_io_limitedreader",
       "internal_stream_watch_readline",
@@ -266,33 +340,35 @@
       "stream_watcher_loss",
       "stream_watcher_record"
     ],
-    "7": [
+    "9": [
       "cli_inputerror",
       "cli_inputerror_error",
       "cli_inputerror_unwrap"
     ],
-    "8": [
+    "10": [
       "cmd_lore_stdin",
       "lore_stdin",
       "lore_stdin_read"
     ]
   },
   "cohesion": {
-    "0": 0.1482153660012099,
-    "1": 0.12657004830917876,
-    "2": 0.09090909090909091,
-    "3": 0.13170731707317074,
-    "4": 0.13230769230769232,
-    "5": 0.13,
-    "6": 0.3333333333333333,
-    "7": 0.6666666666666666,
-    "8": 0.6666666666666666
+    "0": 0.08294209702660407,
+    "1": 0.16897081413210446,
+    "2": 0.12367864693446089,
+    "3": 0.0953058321479374,
+    "4": 0.12169312169312169,
+    "5": 0.14333333333333334,
+    "6": 0.18972332015810275,
+    "7": 0.19852941176470587,
+    "8": 0.3333333333333333,
+    "9": 0.6666666666666666,
+    "10": 0.6666666666666666
   },
   "gods": [
     {
       "id": "internal_stream_fields_go_stream_fields",
       "label": "Fields",
-      "degree": 23
+      "degree": 24
     },
     {
       "id": "internal_event_source_go_event_source",
@@ -310,6 +386,11 @@
       "degree": 16
     },
     {
+      "id": "internal_cli_run_run_df6ad1",
+      "label": "run()",
+      "degree": 16
+    },
+    {
       "id": "internal_journal_session_go_journal_session",
       "label": "Session",
       "degree": 15
@@ -320,24 +401,19 @@
       "degree": 14
     },
     {
-      "id": "internal_cli_run_run_df6ad1",
-      "label": "run()",
+      "id": "internal_journal_journal_readentries",
+      "label": "readEntries()",
       "degree": 14
     },
     {
-      "id": "internal_journal_journal_readentries",
-      "label": "readEntries()",
+      "id": "internal_event_source_claudecode",
+      "label": "ClaudeCode()",
       "degree": 13
     },
     {
-      "id": "internal_cli_session_sessioncommand",
-      "label": "sessionCommand()",
+      "id": "internal_journal_registry_go_journal_checkout",
+      "label": "Checkout",
       "degree": 12
-    },
-    {
-      "id": "internal_journal_journal_go_journal_journal",
-      "label": "Journal",
-      "degree": 11
     }
   ],
   "surprises": [
@@ -353,85 +429,85 @@
       "why": "connects across different repos/directories; peripheral node `main()` unexpectedly reaches hub `Run()`"
     },
     {
-      "source": "sessionOutput",
-      "target": "Entry",
+      "source": "run()",
+      "target": "sessionCommand()",
+      "source_files": [
+        "internal/cli/run.go",
+        "internal/cli/session.go"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
+    },
+    {
+      "source": "sessionCommand()",
+      "target": "printTrace()",
       "source_files": [
         "internal/cli/session.go",
-        "internal/event/event.go"
+        "internal/cli/output.go"
       ],
-      "confidence": "EXTRACTED",
-      "relation": "references",
-      "why": "bridges separate communities"
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
     },
     {
-      "source": "projection",
-      "target": "Event",
+      "source": "sessionCommand()",
+      "target": "openRegistry()",
       "source_files": [
-        "internal/codex/project.go",
-        "internal/event/event.go"
+        "internal/cli/session.go",
+        "internal/cli/project.go"
       ],
-      "confidence": "EXTRACTED",
-      "relation": "embeds",
-      "why": "bridges separate communities"
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
     },
     {
-      "source": "History",
-      "target": "Value",
+      "source": "Imported()",
+      "target": "Build()",
       "source_files": [
-        "internal/journal/recent.go",
-        "internal/content/value.go"
+        "internal/trace/coverage.go",
+        "internal/trace/trace.go"
       ],
-      "confidence": "EXTRACTED",
-      "relation": "references",
-      "why": "bridges separate communities"
-    },
-    {
-      "source": "session",
-      "target": "Value",
-      "source_files": [
-        "internal/webui/page.go",
-        "internal/content/value.go"
-      ],
-      "confidence": "EXTRACTED",
-      "relation": "references",
-      "why": "bridges separate communities"
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
     }
   ],
   "questions": [
     {
       "type": "bridge_node",
-      "question": "Why does `Projection` connect `Community 3` to `Community 0`, `Community 1`, `Community 2`, `Community 6`?",
-      "why": "High betweenness centrality (0.047) - this node is a cross-community bridge."
+      "question": "Why does `Projection` connect `Community 2` to `Community 0`, `Community 1`, `Community 8`?",
+      "why": "High betweenness centrality (0.036) - this node is a cross-community bridge."
     },
     {
       "type": "low_cohesion",
       "question": "Should `Community 0` be split into smaller, more focused modules?",
-      "why": "Cohesion score 0.1482153660012099 - nodes in this community are weakly interconnected."
+      "why": "Cohesion score 0.08294209702660407 - nodes in this community are weakly interconnected."
     },
     {
       "type": "bridge_node",
-      "question": "Why does `Value` connect `Community 3` to `Community 0`, `Community 1`, `Community 2`?",
-      "why": "High betweenness centrality (0.039) - this node is a cross-community bridge."
-    },
-    {
-      "type": "low_cohesion",
-      "question": "Should `Community 1` be split into smaller, more focused modules?",
-      "why": "Cohesion score 0.12657004830917876 - nodes in this community are weakly interconnected."
-    },
-    {
-      "type": "bridge_node",
-      "question": "Why does `Fields` connect `Community 3` to `Community 0`?",
-      "why": "High betweenness centrality (0.034) - this node is a cross-community bridge."
+      "question": "Why does `Fields` connect `Community 2` to `Community 1`, `Community 3`?",
+      "why": "High betweenness centrality (0.031) - this node is a cross-community bridge."
     },
     {
       "type": "low_cohesion",
       "question": "Should `Community 2` be split into smaller, more focused modules?",
-      "why": "Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected."
+      "why": "Cohesion score 0.12367864693446089 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `Value` connect `Community 2` to `Community 0`, `Community 1`, `Community 3`?",
+      "why": "High betweenness centrality (0.026) - this node is a cross-community bridge."
     },
     {
       "type": "low_cohesion",
       "question": "Should `Community 3` be split into smaller, more focused modules?",
-      "why": "Cohesion score 0.13170731707317074 - nodes in this community are weakly interconnected."
+      "why": "Cohesion score 0.0953058321479374 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `Community 4` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.12169312169312169 - nodes in this community are weakly interconnected."
     }
   ]
 }
