@@ -8,6 +8,7 @@ export function SessionCells({ s }: { s: Session }) {
         name={title(s)}
         sub={
           (s.title ? s.display + " · " : "") +
+          (s.attempt ? "Task " + s.attempt.task.toString(36) + " · " : "") +
           n +
           (n === 1 ? " event" : " events") +
           (s.snapshot.unresolved_calls > 0 &&
@@ -22,7 +23,7 @@ export function SessionCells({ s }: { s: Session }) {
       <Agent s={s} />
       <Project s={s} />
       <Status name={s.status} tone={s.tone} />
-      <Received time={s.entries.at(-1)?.received_ms} />
+      <Received time={s.received_ms ?? s.entries.at(-1)?.received_ms} />
     </>
   );
 }

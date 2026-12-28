@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, User } from "lucide-react";
 import { client, icon, type Session } from "./session";
+import { ModelExchanges } from "./ModelExchanges";
 import { FullValue } from "../shared/FullValue";
 import type { DisplayValue } from "../connection/contracts";
 
 export function Exchange({ s }: { s: Session }) {
   const [turn, choose] = useState<number>();
   const turns = s.snapshot.turns;
+  if (s.attempt) return <ModelExchanges attempt={s.attempt} />;
   if (!turns.length) return null;
   const selected =
     turns.find((t) => t.turn === turn) ?? turns[turns.length - 1];

@@ -14,10 +14,11 @@ import (
 // The manual grant is never an automation permission. An enrollment
 // additionally requires an operator-controlled registry outside the worker.
 type Options struct {
-	Capture   bool `json:"capture"`
-	Handoff   bool `json:"handoff"`
-	Injection bool `json:"injection"`
-	Text      bool `json:"text"`
+	Capture       bool `json:"capture"`
+	Handoff       bool `json:"handoff"`
+	Injection     bool `json:"injection"`
+	Text          bool `json:"text"`
+	Conversations bool `json:"conversations,omitempty"`
 }
 
 type Enrollment struct {
@@ -50,8 +51,9 @@ END;`
 
 func loadPermission(ctx context.Context, tx *sql.Tx, checkout int64) (permission, error) {
 	var p permission
-	err := tx.QueryRowContext(ctx, `SELECT generation,marker,branch,history,expires,state,capture,handoff,injection,retain_text
- FROM enrollments WHERE checkout=?`, checkout).Scan(&p.generation, &p.marker, &p.branch, &p.history, &p.expires, &p.State, &p.Capture, &p.Handoff, &p.Injection, &p.Text)
+	err := tx.QueryRowContext(ctx, `SELECT generation,marker,branch,history,expires,state,capture,handoff,injection,retain_text,
+ EXISTS(SELECT 1 FROM conversation_grants cg WHERE cg.checkout=e.checkout AND cg.generation=e.generation)
+ FROM enrollments e WHERE checkout=?`, checkout).Scan(&p.generation, &p.marker, &p.branch, &p.history, &p.expires, &p.State, &p.Capture, &p.Handoff, &p.Injection, &p.Text, &p.Conversations)
 	if errors.Is(err, sql.ErrNoRows) {
 		return permission{}, nil
 	}
@@ -72,7 +74,7 @@ func (c Checkout) checkGrant(ctx context.Context, tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
-	if p.generation != c.generation {
+	if p.generation != c.generation || p.generation != 0 && p.Options != c.options {
 		return ErrDenied
 	}
 	if p.generation == 0 {
@@ -145,7 +147,7 @@ func (r *Registry) Enroll(ctx context.Context, root string, options Options) (Ch
 			conflict = true
 			return suspendEnrollment(ctx, tx, c.checkout, p.generation)
 		}
-		if _, err = tx.ExecContext(ctx, "PRAGMA user_version=2"); err != nil {
+		if _, err = tx.ExecContext(ctx, "PRAGMA user_version=3"); err != nil {
 			return err
 		}
 		if err = c.grant(ctx, tx); err != nil {
@@ -154,6 +156,15 @@ func (r *Registry) Enroll(ctx context.Context, root string, options Options) (Ch
 		_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO enrollments
    (checkout,generation,marker,branch,history,expires,state,capture,handoff,injection,retain_text)
    VALUES(?,?,?,?,?,?,'enabled',?,?,?,?)`, c.checkout, c.generation, p.marker, a.Branch[:], a.History[:], r.now().Add(24*time.Hour).UnixMilli(), options.Capture, options.Handoff, options.Injection, options.Text)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "DELETE FROM conversation_grants WHERE checkout=?", c.checkout); err != nil {
+			return err
+		}
+		if options.Conversations {
+			_, err = tx.ExecContext(ctx, "INSERT INTO conversation_grants VALUES (?,?)", c.checkout, c.generation)
+		}
 		return err
 	})
 	if err != nil {
@@ -198,7 +209,7 @@ func (r *Registry) Enrollment(ctx context.Context, root string) (Enrollment, err
 			result.State = "revision-changed"
 			return nil
 		}
-		c := Checkout{registry: r, root: root, checkout: checkout, generation: p.generation}
+		c := Checkout{registry: r, root: root, checkout: checkout, generation: p.generation, options: p.Options}
 		if err = c.checkGrant(ctx, tx); err == ErrDenied {
 			result.State = "suspended"
 			return nil

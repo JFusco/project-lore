@@ -105,7 +105,7 @@ func (j *Journal) init(ctx context.Context, managed bool) error {
 			return err
 		}
 	case 1:
-	case 2:
+	case 2, 3:
 		// An older binary must never interpret a paused enrollment as a manual grant.
 		if !managed {
 			return ErrSchema
@@ -113,6 +113,11 @@ func (j *Journal) init(ctx context.Context, managed bool) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('enrollments','session_grants')").Scan(&n); err != nil || n != 2 {
 			return ErrSchema
+		}
+		if version == 3 {
+			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('conversation_grants','tasks','attempts','exchanges')").Scan(&n); err != nil || n != 4 {
+				return ErrSchema
+			}
 		}
 	default:
 		return ErrSchema

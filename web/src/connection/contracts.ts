@@ -53,10 +53,37 @@ export type DisplayValue = {
   truncated?: boolean;
 };
 export type CheckLink = { group: number; case: number; call: number };
+export type ModelMessage = {
+  kind: string;
+  model?: string;
+  state: "available" | "missing" | "unsupported" | "withheld" | "omitted" | "redacted" | "truncated" | "disputed";
+  value?: DisplayValue;
+};
+export type ModelExchange = {
+  id: number;
+  turn: number;
+  client: string;
+  origin: string;
+  role: string;
+  stage: string;
+  workflow: string;
+  request: ModelMessage;
+  reply: ModelMessage;
+};
 export type Receipt = {
+  attempt?: {
+    task: number;
+    id: number;
+    parent?: number;
+    declined?: boolean;
+    disputed?: boolean;
+    gap?: boolean;
+    exchanges?: ModelExchange[];
+  };
   checks?: CheckLink[];
   values?: Record<number, DisplayValue>;
   id: number;
+  received_ms?: number;
   client: "codex-cli" | "codex-desktop" | "claude-code";
   status: string;
   tone: Tone;

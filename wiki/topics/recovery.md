@@ -21,3 +21,10 @@ can pass while that command is still unresolved. See the
 [Desktop recovery exercise](../journal/2026-12-27-desktop-recovery.md).
 
 [Checkout lifecycle](lifecycle.md) · [Foundation journal](../journal/2026-12-27.md) · [Index](../INDEX.md)
+
+## Multiple turns and model replies
+
+The [task journal](../journal/2026-12-28-task-journal.md) keeps the original
+failure across attempts. Read the contiguous history before deciding what
+remains uncertain. An ended turn can leave an unresolved child, and a
+review response cannot settle the underlying action.

@@ -19,13 +19,14 @@ lore enrollment remove --confirm
 Preview checks the checkout and lists requested permissions without creating
 files. Enable checks ownership and installs one inert, owner-only marker
 in this worktree's Git administration directory. It leaves hooks and client
-settings alone. Each enable replaces all four choices and issues a fresh
+settings alone. Each enable replaces all choices and issues a fresh
 generation for up to 24 hours. All choices default off.
 
 | Option | What it allows |
 |---|---|
-| `--capture` | Operator-supplied session imports, metadata only by default |
+| `--capture` | Operator-supplied imports and staging through the internal journal, metadata only by default |
 | `--text` | Optional filtered display values when capture and `watch --details` are also selected |
+| `--conversations` | With capture, retain selected filtered prompt and response text for [task attempts](observations.md#task-journal). Independent of import display values. |
 | `--handoff` | Records permission for future offers. No sender is connected. |
 | `--injection` | Eligible version lookup for the opt-in fixture receiver |
 
@@ -33,7 +34,8 @@ Explicit `lore lesson search` and `lore lesson show` commands and a manually
 started `lore mcp serve` can still read eligible approved lessons while the
 enrollment is active, even with `--injection` off.
 
-The commands accept `--json` and report version 1, state, four booleans and
+The commands accept `--json` and report version 1, state, the four original option flags,
+an optional `conversations` flag (absent means false) and
 `live: false`. A missing enrollment is `absent`. A changed commit reports
 `revision-changed` and blocks ordinary reads and writes. Only an enabled
 enrollment reports active options. Pause revokes immediately. Remove also
@@ -64,9 +66,10 @@ cannot revive old session handles or prior review tokens. A fresh operator
 can still review retained cases and lessons across generations. Manual-only
 checkouts keep their existing command flow.
 
-The first successful enrollment upgrades the registry to schema 2. It adds
-enrollment and session bindings. Observation and recovery formats stay the
-same. Older binaries refuse this registry. For rollback, stop clients, remove
+Enrollment or staging upgrades the private registry to schema 3. Opening
+an older store adds empty tables. Existing schema 2 enrollments keep their
+session bindings with conversation retention off. No earlier text is
+imported. Observation and recovery formats stay the same. Older binaries refuse this registry. For rollback, stop clients, remove
 enrollments with the current version and keep the protected registry offline.
 Use a fresh empty store for older code. Never lower the schema number or
 restore an earlier grant database over a newer deletion ledger.

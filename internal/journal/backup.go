@@ -15,6 +15,9 @@ var ErrSnapshot = errors.New("no current recovery image")
 
 // A queued export is only a reference. No outside delivery is enabled.
 func (s Session) QueueExport(ctx context.Context) error {
+	if s.source.IsLive() {
+		return ErrDenied
+	}
 	return s.access(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO export_queue VALUES (?)", s.id)
 		return err
@@ -35,6 +38,9 @@ func digest(rows []event.Entry) ([]byte, error) {
 // Backup saves a private per-session image. The digest stays with the grant,
 // outside the image, so replacing the recovery file cannot supply authority.
 func (s Session) Backup(ctx context.Context) error {
+	if s.source.IsLive() {
+		return ErrDenied
+	}
 	return s.access(ctx, func(tx *sql.Tx) error {
 		if err := s.checkObservationSize(ctx, tx); err != nil {
 			return err
@@ -64,6 +70,9 @@ func (s Session) Backup(ctx context.Context) error {
 // Restore replaces only matching, authorized observations. Read back through
 // the normal schema and cursor checks before committing the replacement.
 func (s Session) Restore(ctx context.Context) error {
+	if s.source.IsLive() {
+		return ErrDenied
+	}
 	return s.access(ctx, func(tx *sql.Tx) error {
 		var want []byte
 		if err := tx.QueryRowContext(ctx, "SELECT digest FROM sessions WHERE id=?", s.id).Scan(&want); err != nil {

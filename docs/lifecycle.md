@@ -33,19 +33,28 @@ other operations still require fresh approval.
 - Hash the resolved path and filesystem identity of the common Git directory for the repository. Separately bind the physical root and per-worktree Git directory. Verify a linked worktree's reverse pointer as described in [Git worktree details](https://git-scm.com/docs/git-worktree#_details). A copied directory, nested path, unapproved worktree, invalid pointer or missing commit fails closed. Separate Git directories outside this layout are unsupported.
 - Grant related worktrees the same private project alias only after individual approval. Assign random checkout and session aliases. Store digests for local identity and revision. Identifiers alone confer no access. Local permissions and control of the operating system account are trusted.
 - Every managed operation inspects Git and matches the grant and session inside the database transaction. A revision change blocks access until approved. Existing sessions remain pinned to their original revision. Forget can still revoke the checkout at a different HEAD.
-- Only fixture replay v1, Codex CLI exec JSON v1 and Claude Code stream-json v1 can record managed sessions. Stream writes have producer-specific capabilities. Other clients, transports and versions are denied. No agent is connected. The standalone synthetic CLI uses a separate ephemeral journal that cannot address the registry.
+- Managed sessions support fixture replay v1, Codex CLI exec JSON v1 and Claude Code stream-json v1. The internal [task journal](observations.md#task-journal) also binds live v1 sessions to an enabled capture generation. Stream writes have producer-specific capabilities. Other clients, transports and versions are denied. No agent is connected. The standalone synthetic CLI uses a separate ephemeral journal that cannot address the registry.
 
 ## Expiration and forgetting
 
 Store managed state in the user configuration directory under Project Lore, outside a Git checkout. On macOS this is under Library/Application Support. Require owner-only state directories and regular, single-link, owner-only database files.
 
-Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations, optional display values and proposal text (summaries, reasons and objections) across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
+Age is measured from session creation. Sweep at registry open and during managed access. There is no background worker. Expire a whole session at 30 days. On insertion, evict the oldest nonempty sessions until canonical observations, optional display values, model exchange bodies, lesson values and proposal text (summaries, reasons and objections) across the registry total at most 256 MiB. The bound excludes SQLite overhead, recovery copies and metadata. Whole-session eviction keeps retained streams contiguous. An evicted session cannot be resumed.
 
 Forgetting deletes observations and their index entries, queued export references, managed snapshots and session metadata in one transaction. Checkout forgetting also removes its approval. Keep only a random deleted session ID to deny restoration. Search uses a temporary index. No export transport is enabled.
 
 ## Managed recovery
 
 The private registry holds the approval, deletion ledger and expected digest. A separate recovery database holds a session image. A new observation or dispute invalidates the image. Restore requires a live grant, a matching session and a current digest. Revalidate event shape and sequence, then compare the restored content to the expected digest before commit. Opening a stale recovery file removes forgotten images. A recovery file alone cannot rebuild the registry.
+
+The [schema 3 upgrade](enrollment.md) preserves imported sessions and
+their eligible recovery images. Live attempts depend on parent, dispatch,
+turn and conflict state that observation images cannot represent. They
+reject backup, restore and export. Reopen the committed journal and read
+existing effects before considering another action. Removing a session
+deletes its exchanges and attempt. A surviving sibling keeps the task and
+its original failure digests until the last associated session is removed.
+A parent alias alone cannot restore a forgotten session.
 
 Both files use SQLite rollback journals on disk for [atomic attached transactions](https://www.sqlite.org/lang_attach.html). Keep all related operations on the [same Go transaction](https://go.dev/doc/database/execute-transactions). This supports recovery of managed observation rows with intact authority. Restoring both files to an earlier system snapshot can also rewind deletion history. External copies, filesystem snapshots, secure media erasure and loss of the registry are outside this guarantee.
 
@@ -98,9 +107,12 @@ grant, revision, producer and deletion ledger. A failed refresh clears the
 visible data and open drawer. Already rendered data may remain until a
 refresh completes. The view requests up to 25 recent whole CLI sessions
 within a 16,384-observation budget. Filtering applies to that window.
-Session detail uses receipt sequence. The cross-session list orders local
-receipt timestamps with deterministic tie breakers. The demo bypasses
-the registry entirely. No client installation.
+Session detail uses receipt sequence. For ordering and Last received,
+Sessions uses the latest observation's receipt time, or creation time
+if there are no observations. A later newly retained model exchange side
+updates that time without advancing the observation cursor or extending
+retention. Identical replays leave it unchanged. Creation time and session
+ID break ties. The demo bypasses the registry entirely. No client installation.
 
 The optional [display values](observations.md#optional-details) live in a
 separate local SQLite table created on registry open. No observation rewrite

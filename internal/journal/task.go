@@ -1,0 +1,120 @@
+package journal
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+	"unicode/utf8"
+
+	"github.com/JFusco/project-lore/internal/event"
+)
+
+// Stage records a controller dispatch before any action. A new attempt
+// owns a fresh client session. Resume that session across turns or a restart.
+// Dispatch is a stable delivery key, never a prompt or a display label.
+func (c Checkout) Stage(ctx context.Context, src event.Source, dispatch string, failure *Condition) (Session, error) {
+	return c.reserveAttempt(ctx, src, dispatch, failure, Session{})
+}
+
+// Receive reserves the next attempt even when no receiver event ever arrives.
+func (s Session) Receive(ctx context.Context, src event.Source, dispatch string) (Session, error) {
+	if !s.source.IsLive() || !s.parent.options.Handoff {
+		return Session{}, ErrDenied
+	}
+	return s.parent.reserveAttempt(ctx, src, dispatch, nil, s)
+}
+
+func validKey(v string) bool { return len(v) > 0 && len(v) <= 256 && utf8.ValidString(v) }
+
+func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch string, failure *Condition, parent Session) (Session, error) {
+	if !src.IsLive() || c.generation == 0 || !c.options.Capture {
+		return Session{}, ErrDenied
+	}
+	if !validKey(dispatch) || failure != nil && (!failure.Valid() || !utf8.ValidString(failure.Expected)) {
+		return Session{}, event.ErrInvalid
+	}
+	key := c.rule("live-dispatch-v1", strconv.FormatInt(c.generation, 10), src.Client, dispatch)
+	s := Session{parent: c, source: src}
+	access := c.access
+	if parent.id != 0 {
+		access = parent.access
+	}
+	err := access(ctx, func(tx *sql.Tx) error {
+		var task, previous int64
+		if parent.id != 0 {
+			err := tx.QueryRowContext(ctx, "SELECT task,attempt FROM attempts WHERE session=? AND declined=0 AND disputed=0", parent.id).Scan(&task, &previous)
+			if err != nil {
+				return available(err)
+			}
+		}
+		var original, prev int64
+		var lineage []byte
+		var disputed bool
+		err := tx.QueryRowContext(ctx, `SELECT a.session,a.task,a.parent,t.lineage,a.disputed FROM attempts a JOIN tasks t ON t.id=a.task WHERE a.dispatch=?`, key).Scan(&s.id, &original, &prev, &lineage, &disputed)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if disputed {
+			return ErrConflict
+		}
+		var base baseline
+		if parent.id == 0 {
+			base, err = c.baseline(ctx, key, failure)
+			if err != nil {
+				return err
+			}
+		}
+		if s.id != 0 {
+			if prev != previous || (task != 0 && original != task) || (task == 0 && !bytes.Equal(lineage, base.lineage)) {
+				if _, err = tx.ExecContext(ctx, "UPDATE attempts SET disputed=1 WHERE session=?", s.id); err != nil {
+					return err
+				}
+				return ErrConflict
+			}
+			return c.revalidate(ctx)
+		}
+		if task == 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO tasks(id,checkout,lineage,base,rule,before) VALUES (?,?,?,?,?,?) ON CONFLICT(lineage) DO NOTHING`,
+				alias(), c.checkout, base.lineage, c.identity.Revision[:], base.rule, base.before); err != nil {
+				return err
+			}
+			if err := tx.QueryRowContext(ctx, "SELECT id FROM tasks WHERE checkout=? AND lineage=?", c.checkout, base.lineage).Scan(&task); err != nil {
+				return err
+			}
+		}
+		// Version 2 enrollments can stage after an upgrade. Older writers must
+		// refuse this registry before any new producer can be observed.
+		if _, err = tx.ExecContext(ctx, "PRAGMA user_version=3"); err != nil {
+			return err
+		}
+		s.id = alias()
+		if err = s.create(ctx, tx); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO stream_keys VALUES (?,0,?)", s.id, key); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO attempts(session,task,attempt,parent,dispatch) VALUES(?,?,?,?,?)`, s.id, task, alias(), previous, key); err != nil {
+			return err
+		}
+		return c.revalidate(ctx)
+	})
+	if err != nil {
+		return Session{}, err
+	}
+	return s, nil
+}
+
+func (s Session) Decline(ctx context.Context) error {
+	if !s.source.IsLive() {
+		return ErrDenied
+	}
+	return s.access(ctx, func(tx *sql.Tx) error {
+		var id int64
+		err := tx.QueryRowContext(ctx, `UPDATE attempts SET declined=1 WHERE session=? AND parent<>0 AND disputed=0
+   AND NOT EXISTS (SELECT 1 FROM observations WHERE session=?) RETURNING session`, s.id, s.id).Scan(&id)
+		return available(err)
+	})
+}

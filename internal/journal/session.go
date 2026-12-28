@@ -68,7 +68,7 @@ func (c Checkout) Resume(ctx context.Context, src event.Source, id int64) (Sessi
 }
 
 func (s Session) access(ctx context.Context, fn func(*sql.Tx) error) error {
-	if !s.source.CanRecord() {
+	if !s.source.CanRecord() || s.source.IsLive() && (s.parent.generation == 0 || !s.parent.options.Capture) {
 		return ErrDenied
 	}
 	c := s.parent
@@ -134,16 +134,28 @@ func (s Session) record(ctx context.Context, e event.Event, keys streamKeys, cur
 		if err := s.checkObservationSize(ctx, tx); err != nil {
 			return err
 		}
+		missingPrefix := false
 		if cursor >= 0 {
 			var last int64
 			if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM observations WHERE "+predicate, args(s.scope())...).Scan(&last); err != nil {
 				return err
 			}
+			if s.source.IsLive() {
+				cursor = last
+				missingPrefix = e.Seq > last+1
+				if !missingPrefix {
+					if err := s.advanceTurn(ctx, tx, e, last); err != nil {
+						return err
+					}
+				}
+			}
 			if cursor != last {
 				return ErrGap
 			}
 		}
-		if err := s.resolveKeys(ctx, tx, &e, keys, e.Seq <= cursor); err != nil {
+		// Validate a live gap candidate with temporary aliases before recording its position.
+		readOnlyKeys := e.Seq <= cursor || missingPrefix
+		if err := s.resolveKeys(ctx, tx, &e, keys, readOnlyKeys); err != nil {
 			return err
 		}
 		body, err := json.Marshal(e)
@@ -154,6 +166,9 @@ func (s Session) record(ctx context.Context, e event.Event, keys streamKeys, cur
 			if _, err = event.Decode(body); err != nil {
 				return err
 			}
+		}
+		if missingPrefix {
+			return s.advanceTurn(ctx, tx, e, cursor)
 		}
 		r := s.parent.registry
 		entry = event.Entry{Event: e, ReceivedMS: r.now().UnixMilli()}

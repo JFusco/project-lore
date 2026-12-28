@@ -51,3 +51,14 @@ func Filter(text string) Value {
 	}
 	return Value{Text: text[:n], Truncated: true}
 }
+
+var nonDisplay = regexp.MustCompile("(?im)\x60\x60\x60|~~~|[{}]|</?(thinking|reasoning|analysis|think)\\b|^diff --git ")
+
+// Conversation is a second line of defense for a selected display field.
+// The caller must exclude code, packets, provider data and reasoning first.
+func Conversation(text string) Value {
+	if nonDisplay.MatchString(text) || strings.HasPrefix(strings.TrimSpace(text), "[") {
+		return Value{Redacted: true}
+	}
+	return Filter(text)
+}
