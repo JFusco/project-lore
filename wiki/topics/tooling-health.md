@@ -5,7 +5,8 @@ public status pages. Use `--watch` for one-minute refreshes and
 `--json` for machine-readable results. No approval or journal is needed.
 
 The CLI keeps recent responses in process memory. A failed refresh
-can leave a stale response. A first failure leaves the state unknown.
+can leave a stale response. A failed check with no prior observation
+leaves the provider unavailable.
 An xAI incident can concern a different service. A status page cannot
 prove why any individual call failed.
 

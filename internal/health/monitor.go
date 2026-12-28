@@ -31,26 +31,38 @@ type Report struct {
 // The cache belongs to one process. Each refresh replaces the complete
 // report, so readers can safely encode a previous result concurrently.
 type Monitor struct {
-	client *http.Client
-	now    func() time.Time
-	mu     sync.Mutex
-	report Report
+	client  *http.Client
+	now     func() time.Time
+	refresh chan struct{}
+	expires time.Time
+	report  Report
 }
 
 func New() *Monitor {
-	return &Monitor{client: &http.Client{
-		Timeout:       6 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}, now: time.Now}
+	return &Monitor{
+		client: &http.Client{
+			Timeout:       6 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		now:     time.Now,
+		refresh: make(chan struct{}, 1),
+	}
 }
 
 func (m *Monitor) Read(ctx context.Context) (Report, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	select {
+	case m.refresh <- struct{}{}:
+	case <-ctx.Done():
+		return Report{}, ctx.Err()
+	}
+	defer func() { <-m.refresh }()
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}
-	if m.now().Before(m.report.Next) {
+	now := m.now()
+	// The monotonic deadline covers clock rollback. The wall deadline covers
+	// sleep on systems where the monotonic clock pauses.
+	if now.Before(m.expires) && now.Before(m.report.Next) {
 		return m.report, nil
 	}
 	next := Report{Version: 1, Providers: make([]Provider, len(sources))}
@@ -77,7 +89,9 @@ func (m *Monitor) Read(ctx context.Context) (Report, error) {
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}
-	next.Next = m.now().UTC().Add(Interval)
+	now = m.now()
+	m.expires = now.Add(Interval)
+	next.Next = now.UTC().Add(Interval)
 	m.report = next
 	return next, nil
 }

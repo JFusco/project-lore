@@ -1,6 +1,9 @@
 package health
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -109,11 +112,172 @@ func TestUnavailableFeedsNeverReportSuccessOrFollowRedirects(t *testing.T) {
 }
 
 func TestIncidentFeedDoesNotPromiseUptime(t *testing.T) {
-	data := strings.Replace(rss, "</channel>", "<item><category>outage</category><category>investigating</category></item></channel>", 1)
-	if services, err := incidents([]byte(data)); err != nil || services[0].Status != "incident" {
-		t.Fatal(services, err)
+	const (
+		active    = "<item><category>outage</category><category>investigating</category></item>"
+		ambiguous = "<item><category>new-state</category></item>"
+		resolved  = "<item><category>resolved</category></item>"
+	)
+	head, _, _ := strings.Cut(rss, "<item>")
+	for _, tc := range []struct {
+		name, items, want string
+	}{
+		{"resolved and active", resolved + active, "incident"},
+		{"ambiguous before active", ambiguous + active, "incident"},
+		{"ambiguous after active", active + ambiguous, "incident"},
+		{"only ambiguous", ambiguous, ""},
+		{"resolved and ambiguous", resolved + ambiguous, ""},
+		{"one item with conflicting categories", "<item><category>active</category><category>resolved</category></item>", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			services, err := incidents([]byte(head + tc.items + "</channel></rss>"))
+			if tc.want == "" {
+				if err == nil {
+					t.Fatalf("uncertain feed reported %v", services)
+				}
+			} else if err != nil || len(services) != 1 || services[0].Status != tc.want {
+				t.Fatalf("want %s, got %v, %v", tc.want, services, err)
+			}
+		})
 	}
-	if _, err := incidents([]byte(strings.Replace(rss, "resolved", "new-state", 1))); err == nil {
-		t.Fatal("unexpected category reported a clear feed")
+}
+
+func TestIncidentFeedTrailingContent(t *testing.T) {
+	for _, tc := range []struct {
+		name, suffix string
+		valid        bool
+	}{
+		{"bare document", "", true},
+		{"whitespace", " \t\n\r", true},
+		{"comment and instruction", "\n<!-- end --><?status done?>", true},
+		{"second element", "<extra/>", false},
+		{"text", "extra", false},
+		{"malformed markup", "<broken", false},
+		{"XML declaration", `<?xml version="1.0"?>`, false},
+		{"whitespace in CDATA", "<![CDATA[ ]]>", false},
+		{"malformed instruction", "<?status!?>", false},
+		{"invalid comment character", "<!-- \x00 -->", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			services, err := incidents([]byte(rss + tc.suffix))
+			if !tc.valid {
+				if err == nil {
+					t.Fatalf("invalid document reported %v", services)
+				}
+			} else if err != nil || len(services) != 1 || services[0].Status != "no_incidents" {
+				t.Fatalf("want no_incidents, got %v, %v", services, err)
+			}
+		})
+	}
+}
+
+func TestRefreshExpiresAtEitherDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		expire       func(*Monitor, time.Time)
+		wantRequests int32
+	}{
+		{"neither deadline", func(*Monitor, time.Time) {}, 3},
+		{"monotonic deadline", func(m *Monitor, now time.Time) { m.expires = now }, 6},
+		{"wall deadline", func(m *Monitor, now time.Time) { m.report.Next = now.UTC() }, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := New()
+			start := time.Now()
+			now := start
+			m.now = func() time.Time { return now }
+			var requests atomic.Int32
+			m.client.Transport = feedTransport(func(*http.Request) *http.Response {
+				requests.Add(1)
+				return response(http.StatusServiceUnavailable, "")
+			})
+			report, err := m.Read(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.expires != start.Add(Interval) {
+				t.Fatalf("private deadline lost the clock reading: got %v", m.expires)
+			}
+			data, err := json.Marshal(report)
+			want := `"next_check":"` + start.UTC().Add(Interval).Format(time.RFC3339Nano) + `"`
+			if err != nil || !strings.Contains(string(data), want) {
+				t.Fatalf("want %s in report, got %s, %v", want, data, err)
+			}
+
+			now = start.Add(Interval - time.Second)
+			// Move each deadline independently to model a split between the clocks.
+			tc.expire(m, now)
+			if _, err := m.Read(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if got := requests.Load(); got != tc.wantRequests {
+				t.Fatalf("made %d requests, want %d", got, tc.wantRequests)
+			}
+		})
+	}
+}
+
+type observedCancelContext struct {
+	context.Context
+	waiting chan struct{}
+}
+
+func (ctx observedCancelContext) Done() <-chan struct{} {
+	select {
+	case ctx.waiting <- struct{}{}:
+	default:
+	}
+	return ctx.Context.Done()
+}
+
+func TestCanceledWaiterDoesNotBlockOnRefresh(t *testing.T) {
+	m := New()
+	var requests atomic.Int32
+	started, release := make(chan struct{}), make(chan struct{})
+	m.client.Transport = feedTransport(func(*http.Request) *http.Response {
+		if requests.Add(1) == 1 {
+			close(started)
+			<-release
+		}
+		return response(http.StatusServiceUnavailable, "")
+	})
+	first := make(chan error, 1)
+	go func() {
+		_, err := m.Read(t.Context())
+		first <- err
+	}()
+	<-started
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	waiting := make(chan struct{}, 1)
+	waiter := make(chan error, 1)
+	go func() {
+		_, err := m.Read(observedCancelContext{ctx, waiting})
+		waiter <- err
+	}()
+	timeout := time.NewTimer(2 * time.Second)
+	defer timeout.Stop()
+	select {
+	case <-waiting:
+		cancel()
+		select {
+		case err := <-waiter:
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("waiting Read returned %v, want context.Canceled", err)
+			}
+		case <-timeout.C:
+			t.Error("canceled Read is still waiting on the refresh")
+		}
+	case <-timeout.C:
+		cancel()
+		t.Error("waiting Read did not listen for cancellation")
+	}
+
+	close(release)
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+	if got := requests.Load(); got != 3 {
+		t.Fatalf("made %d requests, want 3", got)
 	}
 }

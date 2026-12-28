@@ -49,6 +49,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		return 2
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
 		fmt.Fprintln(diagnostics, "Interrupted.")
+	case errors.Is(err, errHealthOutput):
+		fmt.Fprintln(diagnostics, errHealthOutput)
 	case errors.Is(err, codex.ErrStream):
 		fmt.Fprintln(diagnostics, "Invalid or oversized Codex stream.")
 		return 2
