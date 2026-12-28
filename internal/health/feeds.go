@@ -2,10 +2,13 @@
 package health
 
 import (
+	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"io"
 	"strings"
+	"unicode/utf8"
 )
 
 type source struct {
@@ -77,8 +80,46 @@ func incidents(body []byte) ([]Service, error) {
 			} `xml:"item"`
 		} `xml:"channel"`
 	}
-	if xml.Unmarshal(body, &rss) != nil || len(rss.Channel.Items) == 0 {
+	decoder := xml.NewDecoder(bytes.NewReader(body))
+	if decoder.Decode(&rss) != nil || len(rss.Channel.Items) == 0 {
 		return nil, invalid
+	}
+	const xmlSpace = " \t\r\n"
+	for {
+		start := decoder.InputOffset()
+		token, err := decoder.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, invalid
+		}
+		raw := body[start:decoder.InputOffset()]
+		switch token := token.(type) {
+		case xml.CharData:
+			// Only literal XML whitespace is legal outside the root.
+			if len(bytes.Trim(raw, xmlSpace)) != 0 {
+				return nil, invalid
+			}
+			continue
+		case xml.Comment:
+		case xml.ProcInst:
+			if strings.EqualFold(token.Target, "xml") {
+				return nil, invalid
+			}
+			// The decoder can accept instruction data adjacent to its target.
+			if len(token.Inst) != 0 && !strings.ContainsRune(xmlSpace, rune(raw[2+len(token.Target)])) {
+				return nil, invalid
+			}
+		default:
+			return nil, invalid
+		}
+		// The decoder does not validate characters in comments or instructions.
+		if !utf8.Valid(raw) || bytes.ContainsFunc(raw, func(r rune) bool {
+			return r == '\ufffe' || r == '\uffff' || r < ' ' && !strings.ContainsRune(xmlSpace, r)
+		}) {
+			return nil, invalid
+		}
 	}
 	// RSS and Atom self links share a local name. A namespaced self
 	// link can occur last and has no text.
@@ -93,6 +134,7 @@ func incidents(body []byte) ([]Service, error) {
 		return nil, invalid
 	}
 	state := "no_incidents"
+	ambiguous := false
 	for _, item := range rss.Channel.Items {
 		resolved, active := false, false
 		for _, cat := range item.Categories {
@@ -104,11 +146,15 @@ func incidents(body []byte) ([]Service, error) {
 			}
 		}
 		if active == resolved {
-			return nil, invalid
+			ambiguous = true
+			continue
 		}
 		if active {
 			state = "incident"
 		}
+	}
+	if ambiguous && state == "no_incidents" {
+		return nil, invalid
 	}
 	return []Service{{"Grok · provider feed", state}}, nil
 }

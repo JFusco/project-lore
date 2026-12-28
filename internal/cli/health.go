@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	"github.com/JFusco/project-lore/internal/health"
 )
 
+var errHealthOutput = errors.New("could not write health report")
+
 func healthCommand(ctx context.Context, out io.Writer, machine, watch bool) error {
 	monitor := health.New()
 	for {
@@ -18,8 +21,11 @@ func healthCommand(ctx context.Context, out io.Writer, machine, watch bool) erro
 		if err != nil {
 			return err
 		}
-		if err = printHealth(out, report, machine); err != nil || !watch {
-			return err
+		if err := printHealth(out, report, machine); err != nil {
+			return errHealthOutput
+		}
+		if !watch {
+			return nil
 		}
 		select {
 		case <-ctx.Done():
@@ -38,16 +44,18 @@ func printHealth(out io.Writer, report health.Report, machine bool) error {
 		fmt.Fprintf(&buf, "%s  %s  %s\n", p.Name, p.Checked.Format(time.RFC3339), p.URL)
 		if p.Error != "" {
 			if p.Observed == nil {
-				fmt.Fprintf(&buf, "  Unknown (%s)\n", p.Error)
-			} else {
-				fmt.Fprintf(&buf, "  Stale (%s), last successful check %s\n", p.Error, p.Observed.Format(time.RFC3339))
+				fmt.Fprintf(&buf, "  Unavailable (%s)\n", p.Error)
+				continue
 			}
-			continue
+			fmt.Fprintf(&buf, "  Stale (%s), last successful check %s\n", p.Error, p.Observed.Format(time.RFC3339))
 		}
 		for _, s := range p.Services {
 			state := strings.ReplaceAll(s.Status, "_", " ")
 			if s.Status == "no_incidents" {
 				state = "no active incident reported"
+			}
+			if p.Error != "" {
+				state += " (stale)"
 			}
 			fmt.Fprintf(&buf, "  %s  %s\n", s.Name, state)
 		}

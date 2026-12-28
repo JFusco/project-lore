@@ -22,8 +22,8 @@ const usage = `Usage: lore doctor|demo|replay [--json]
        lore session ID [--json]
        lore ui [--demo]
        lore health [--watch] [--json]
-Health reads public provider feeds. No project approval or API key is needed.
 UI prints a private local URL. Use --demo for synthetic examples.
+Health reads public provider feeds. No project approval or API key is needed.
 Watch reads one Codex exec JSON stream in an approved checkout.
 Replay reads synthetic v1 observations. Neither command starts a client.`
 
@@ -49,6 +49,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		return 2
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
 		fmt.Fprintln(diagnostics, "Interrupted.")
+	case errors.Is(err, errHealthOutput):
+		fmt.Fprintln(diagnostics, errHealthOutput)
 	case errors.Is(err, codex.ErrStream):
 		fmt.Fprintln(diagnostics, "Invalid or oversized Codex stream.")
 		return 2
