@@ -39,10 +39,10 @@ func SearchTerms(query string) string {
 // Index at most 256 approved versions. Normalize only the transient search
 // text, so a direct read and a search return the exact same approved bytes.
 func (c Checkout) indexLessons(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, `CREATE VIRTUAL TABLE temp.recall USING fts5(topic,advice)`); err != nil {
+	if _, err := tx.ExecContext(ctx, `CREATE VIRTUAL TABLE temp.recall USING fts5(topic,advice,tokenize="unicode61 categories 'L* N* Co M*'")`); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT l.id,p.summary,l.value
+	rows, err := tx.QueryContext(ctx, `SELECT l.id,l.proposal,p.summary,l.value
 		FROM lessons l JOIN proposals p ON p.id=l.proposal
 		WHERE p.checkout=? AND p.objection='' AND l.state='approved'`, c.checkout)
 	if err != nil {
@@ -55,10 +55,17 @@ func (c Checkout) indexLessons(ctx context.Context, tx *sql.Tx) error {
 	}
 	defer insert.Close()
 	for rows.Next() {
-		var id int64
+		var id, group int64
 		var topic, advice string
-		if err := rows.Scan(&id, &topic, &advice); err != nil {
+		if err := rows.Scan(&id, &group, &topic, &advice); err != nil {
 			return err
+		}
+		eligible, err := c.reviewedEvidenceEligible(ctx, tx, group, id)
+		if err != nil {
+			return err
+		}
+		if !eligible {
+			continue
 		}
 		if _, err := insert.ExecContext(ctx, id, strings.Join(searchWords(topic), " "), strings.Join(searchWords(advice), " ")); err != nil {
 			return err

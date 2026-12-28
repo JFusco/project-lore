@@ -41,6 +41,18 @@ func (c Checkout) reviewable(ctx context.Context, tx *sql.Tx, d Draft) (Draft, e
 		return Draft{}, err
 	}
 	if err == nil {
+		if latest.State == "approved" {
+			eligible := false
+			if d.State == "pending" {
+				eligible, err = c.reviewedEvidenceEligible(ctx, tx, d.ID, latest.ID)
+				if err != nil {
+					return Draft{}, err
+				}
+			}
+			if !eligible {
+				latest.Advice = ""
+			}
+		}
 		d.Latest = &latest
 		if d.State == "pending" {
 			d.State = latest.State
@@ -73,7 +85,7 @@ func (c Checkout) Decide(ctx context.Context, group int64, v Decision) (Lesson, 
 			return ErrReview
 		}
 		if v.Review != d.Review {
-			if d.Latest == nil {
+			if d.Latest == nil || (d.Latest.State == "approved" && d.Latest.Advice == "") {
 				return ErrReview
 			}
 			var same bool

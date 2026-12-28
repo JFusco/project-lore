@@ -23,10 +23,10 @@ func TestLaterTaskEvidence(t *testing.T) {
 		r := checkReceipt(t, condition, "start", "--session", s, "--call", "1")
 		return number(r.Group), number(r.Case)
 	}
-	finish := func(id, value string) {
+	finish := func(id, value string) string {
 		t.Helper()
 		commit(value)
-		checkReceipt(t, condition, "finish", "--id", id)
+		return checkReceipt(t, condition, "finish", "--id", id).Outcome
 	}
 	var group string
 	const complete = writeMessages + writeFinished
@@ -42,12 +42,22 @@ func TestLaterTaskEvidence(t *testing.T) {
 	id := number(l.ID)
 	const query = `{"v":1,"query":"marker"}`
 	write, response, _ := strings.Cut(strings.TrimPrefix(writeMessages, claudeHeader), "\n")
+	importOnChild := func(task, baseSession string) {
+		t.Helper()
+		commit("pending")
+		if importTask(complete, task) == baseSession {
+			t.Fatal("child import reused the base session")
+		}
+		gitStep(t, "checkout", "-q", "--detach", "HEAD^")
+		invoke(t, 0, nil, "project", "approve")
+	}
 	for i, example := range []struct {
-		task, result, outcome                string
-		late, denied, earlyResponse, overlap bool
+		task, result, outcome                        string
+		late, denied, earlyResponse, overlap, replay bool
 	}{
 		{task: "first", result: "ready", outcome: "unknown", denied: true},
 		{task: "old", result: "ready", outcome: "unknown", denied: true},
+		{task: "write-imported-on-child", result: "ready", outcome: "unknown", denied: true, replay: true},
 		{task: "early-response", result: "ready", outcome: "unknown", denied: true, earlyResponse: true},
 		{task: "already-measured", result: "ready", outcome: "unknown", denied: true, overlap: true},
 		{task: "too-late", result: "ready", outcome: "unknown", late: true, denied: true},
@@ -62,6 +72,9 @@ func TestLaterTaskEvidence(t *testing.T) {
 			messages = prefix + write + "\n" + writeFinished
 		}
 		s := importTask(prefix, example.task)
+		if example.replay {
+			importOnChild(example.task, s)
+		}
 		expose := []string{"lesson", "expose", "--id", id, "--session", s}
 		invoke(t, 1, nil, expose...)
 		for range 2 {
@@ -95,9 +108,15 @@ func TestLaterTaskEvidence(t *testing.T) {
 			if p := usageOf(t, id).Receipts[i]; !p.Exposed || p.Use != "unknown" || p.Outcome != "pending" {
 				t.Fatal(p)
 			}
+			if example.outcome == "verified_recovery" {
+				importOnChild(example.task, s)
+				invoke(t, 0, nil, link...)
+			}
 		}
 		if !example.overlap {
-			finish(c, example.result)
+			if outcome := finish(c, example.result); example.replay && outcome != "verified_recovery" {
+				t.Fatal(outcome)
+			}
 		} else {
 			gitStep(t, "checkout", "-q", "--detach", "@{-1}")
 			invoke(t, 0, nil, "project", "approve")

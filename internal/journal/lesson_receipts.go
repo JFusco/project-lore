@@ -79,8 +79,8 @@ func (c Checkout) Link(ctx context.Context, id, caseID int64) error {
 		 WHERE x.id=? AND x.proposal=? AND x.outcome='baseline_failed' AND x.call>0
 		 AND r.exposure IS NOT NULL AND (r.evidence IS NULL OR r.evidence=x.id)
 		 AND s.created>l.created
-		 AND NOT EXISTS(SELECT 1 FROM stream_tasks pt JOIN sessions ps ON ps.id=pt.session
-		   WHERE pt.task=t.task AND ps.id<>s.id AND ps.checkout=s.checkout AND ps.created<=s.created)
+		 AND (r.evidence IS NOT NULL OR NOT EXISTS(SELECT 1 FROM stream_tasks pt JOIN sessions ps ON ps.id=pt.session
+		   WHERE pt.task=t.task AND ps.id<>s.id AND ps.checkout=s.checkout))
 		 AND NOT EXISTS(SELECT 1 FROM cases prior JOIN sessions ps ON ps.id=prior.session
 		   WHERE prior.proposal=x.proposal AND prior.id<>x.id AND ps.revision=s.revision
 		   AND (prior.ordinal<x.ordinal OR (r.evidence IS NULL AND prior.destination IS NOT NULL)))

@@ -37,9 +37,27 @@ func scanLesson(row interface{ Scan(...any) error }) (Lesson, error) {
 	return l, nil
 }
 
+func (c Checkout) reviewedEvidenceEligible(ctx context.Context, tx *sql.Tx, group, lesson int64) (bool, error) {
+	d, err := c.draftEvidence(ctx, tx, group, lesson)
+	if errors.Is(err, ErrDenied) {
+		return false, nil
+	}
+	return d.State == "pending", err
+}
+
 func (c Checkout) active(ctx context.Context, tx *sql.Tx, id int64) (Lesson, error) {
 	l, err := scanLesson(tx.QueryRowContext(ctx, lessonSelect+" WHERE p.checkout=? AND l.id=? AND l.state='approved'", c.checkout, id))
-	return l, available(err)
+	if err != nil {
+		return Lesson{}, available(err)
+	}
+	eligible, err := c.reviewedEvidenceEligible(ctx, tx, l.Group, l.ID)
+	if err != nil {
+		return Lesson{}, err
+	}
+	if !eligible {
+		return Lesson{}, ErrDenied
+	}
+	return l, nil
 }
 
 // Lesson is the direct, eligible-only read shared by the CLI and local tools.

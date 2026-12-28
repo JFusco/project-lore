@@ -172,18 +172,24 @@ func TestRecallMatchesDecomposedAccents(t *testing.T) {
 	checkout(t)
 	invoke(t, 0, nil, "project", "approve")
 	session, _ := watch(t, codexTask)
-	for _, tc := range []struct{ topic, query string }{
+	cases := []struct{ topic, query string }{
 		{"re\u0301sumé", "résumé"},
 		{"ẹ\u0301kọ\u0301", "ẹ́kọ́"},
 		{"ε\u0301να", "ένα"},
 		{"\u1100\u1161", "가"},
 		{"हिन्दी", "हिन्दी"},
-	} {
+		{"दान", "दान"},
+		{"दिन", "दिन"},
+	}
+	approved := make([]journal.Lesson, len(cases))
+	for i, tc := range cases {
 		d := propose(t, session, tc.topic)
-		l := lessons(t, reviewBody(d, "Keep the notes."), "draft", "approve", "--id", number(d.ID))[0]
+		approved[i] = lessons(t, reviewBody(d, "Keep the notes."), "draft", "approve", "--id", number(d.ID))[0]
+	}
+	for i, tc := range cases {
 		for _, query := range []string{tc.topic, tc.query} {
 			body, _ := json.Marshal(map[string]any{"v": 1, "query": query})
-			if got := lessons(t, string(body), "lesson", "search"); len(got) != 1 || got[0] != l || got[0].Topic != tc.topic {
+			if got := lessons(t, string(body), "lesson", "search"); len(got) != 1 || got[0] != approved[i] || got[0].Topic != tc.topic {
 				t.Fatal(query, got)
 			}
 		}

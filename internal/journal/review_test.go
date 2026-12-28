@@ -91,9 +91,9 @@ func TestCompetingDecisionsAndExpiry(t *testing.T) {
 
 func TestRetainedWriteBindingsDetermineReviewEligibility(t *testing.T) {
 	for _, test := range []struct {
-		name, other                                string
-		missing, legacy, lostObservation, disputed bool
-		outcome, state                             string
+		name, other                                               string
+		missing, legacy, lostObservation, disputed, afterApproval bool
+		outcome, state                                            string
 	}{
 		{name: "normalized alias", other: "./state.txt", outcome: "inconclusive", state: "collecting"},
 		{name: "missing other binding", other: "./state.txt", missing: true, outcome: "inconclusive", state: "collecting"},
@@ -101,6 +101,7 @@ func TestRetainedWriteBindingsDetermineReviewEligibility(t *testing.T) {
 		{name: "legacy multi-write", other: "other.txt", legacy: true, outcome: "inconclusive", state: "collecting"},
 		{name: "legacy single write", legacy: true, outcome: "verified_recovery", state: "pending"},
 		{name: "incomplete legacy multi-write", other: "other.txt", legacy: true, lostObservation: true, outcome: "inconclusive", state: "collecting"},
+		{name: "lost observation after approval", other: "other.txt", lostObservation: true, afterApproval: true, outcome: "inconclusive", state: "collecting"},
 		{name: "disputed alias", other: "./state.txt", disputed: true, outcome: "disputed", state: "blocked"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -145,6 +146,19 @@ func TestRetainedWriteBindingsDetermineReviewEligibility(t *testing.T) {
 			second, session := addRecovery("second", test.other, 2)
 			_, err = r.j.db.ExecContext(ctx, "DELETE FROM write_targets WHERE session=?", legacy)
 			must(t, err)
+			var approval Decision
+			var approved, unaffected Lesson
+			if test.afterApproval {
+				details, err := c.Drafts(ctx, group, false)
+				must(t, err)
+				approval = Decision{Action: "approve", Review: details[0].Review, Text: "Write the ready marker."}
+				approved, err = c.Decide(ctx, group, approval)
+				must(t, err)
+				draft, err := c.Submit(ctx, legacy, "correction", "Keep marker notes.", "Track the intended state.")
+				must(t, err)
+				unaffected, err = c.Decide(ctx, draft.ID, Decision{Action: "approve", Review: draft.Review, Text: "Record the expected value."})
+				must(t, err)
+			}
 			if test.missing {
 				_, err = r.j.db.ExecContext(ctx, `DELETE FROM write_targets WHERE session=? AND call<>(
 					SELECT call FROM cases WHERE id=?)`, session, second)
@@ -179,6 +193,43 @@ func TestRetainedWriteBindingsDetermineReviewEligibility(t *testing.T) {
 				!slices.Equal(d.Support, support) || len(d.Cases) != 2 ||
 				d.Cases[0].Outcome != "verified_recovery" || d.Cases[1].Outcome != test.outcome {
 				t.Fatal(d)
+			}
+			if test.afterApproval {
+				if d.Latest == nil || d.Latest.ID != approved.ID || d.Latest.Advice != "" {
+					t.Errorf("unexpected draft advice after evidence loss: %+v", d.Latest)
+				}
+				if _, err := c.Lesson(ctx, approved.ID); !errors.Is(err, ErrDenied) {
+					t.Errorf("expected direct read to be denied, got %v", err)
+				}
+				got, err := c.Search(ctx, "marker")
+				must(t, err)
+				if !slices.Equal(got, []Lesson{unaffected}) {
+					t.Errorf("unexpected search results: %+v", got)
+				}
+				got, err = c.Retrieve(ctx, "marker", legacy)
+				must(t, err)
+				if !slices.Equal(got, []Lesson{unaffected}) {
+					t.Errorf("unexpected retrieval results: %+v", got)
+				}
+				status, err := c.Status(ctx, approved.ID)
+				must(t, err)
+				if len(status.Receipts) != 0 {
+					t.Errorf("retrieval recorded an ineligible version: %+v", status.Receipts)
+				}
+
+				// New support can make the group reviewable again.
+				third, _ := addRecovery("third", "", 3)
+				details, err := c.Drafts(ctx, group, false)
+				must(t, err)
+				if !slices.Equal(details[0].Support, []int64{first, third}) || details[0].Review == "" || details[0].Latest == nil || details[0].Latest.Advice != "" {
+					t.Fatal(details)
+				}
+				if _, err := c.Decide(ctx, group, approval); !errors.Is(err, ErrReview) {
+					t.Errorf("expected old approval retry to be denied, got %v", err)
+				}
+				if _, err := c.Lesson(ctx, approved.ID); !errors.Is(err, ErrDenied) {
+					t.Errorf("expected later evidence to require fresh review, got %v", err)
+				}
 			}
 			if test.legacy {
 				receipt, err := c.StartCheck(ctx, legacy, d.Cases[0].Call, q)
