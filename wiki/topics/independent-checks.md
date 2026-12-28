@@ -38,3 +38,7 @@ explain the boundary between a proposal, a human decision and measured
 outcomes. A read carries no credit. A contradicted, expired or suspended
 version cannot be recalled. Forgetting the group removes dependent cases
 and receipts while preserving independently managed sessions.
+
+[Read-only MCP](../journal/2026-12-28-read-only-mcp.md) shares those same
+eligible reads with a client launched at the approved checkout root.
+Every call rechecks access. Requesting context leaves use unknown.

@@ -6,6 +6,7 @@
 |---|---|
 | cmd/lore | Signals, interruptible process input, exit status |
 | internal/cli | Parse each command, translate errors, write human or JSON output |
+| internal/mcp | Negotiate [stdio tools](mcp.md), bound requests and call the same eligible-only journal reads as the CLI |
 | internal/stream | Bound input, record loss and reconcile redelivery |
 | internal/codex | Project Codex CLI exec JSON |
 | internal/claude | Project Claude Code messages, nested tool uses and denials |
