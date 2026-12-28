@@ -323,3 +323,54 @@ func TestLiveLateReplyReturnsToRecent(t *testing.T) {
 		t.Fatal("session creation time changed")
 	}
 }
+
+func TestLiveCallbackCapacity(t *testing.T) {
+	ctx := t.Context()
+	root, path := fixtureRepo(t), dir(t)
+	r := registry(t, path)
+	c, err := r.Enroll(ctx, root, Options{Capture: true})
+	must(t, err)
+	s, err := c.OpenCallback(ctx, recorder, "source", true)
+	must(t, err)
+	for i := 1; i <= 129; i++ {
+		key := strconv.Itoa(i)
+		must(t, s.RecordCallback(ctx, Callback{Turn: key, Kind: "turn.started", Text: "omitted"}))
+		if i == 129 {
+			ref := LiveRef{Reference: Reference{Item: "late"}}
+			must(t, s.RecordCallback(ctx, Callback{Turn: key, Kind: "call.started", Op: "shell", Ref: ref}))
+			must(t, s.RecordCallback(ctx, Callback{Turn: key, Kind: "call.returned", Result: "ok", Ref: ref}))
+		}
+		must(t, s.RecordCallback(ctx, Callback{Turn: key, Kind: "turn.completed", Text: "omitted"}))
+	}
+	must(t, r.Close())
+	r = registry(t, path)
+	c, err = r.Resolve(ctx, root)
+	must(t, err)
+	s, err = c.OpenCallback(ctx, recorder, "source", false)
+	must(t, err)
+	must(t, s.RecordCallback(ctx, Callback{Turn: "129", Kind: "turn.completed", Text: "omitted"}))
+	row := history(t, c, s)
+	if row.Attempt.OmittedTurns != 1 || len(row.Attempt.Exchanges) != 128 || len(row.Entries) != 260 {
+		t.Fatal("lost events or omitted exchange warning")
+	}
+	for i, kind := range []string{"turn.started", "call.started", "call.returned", "turn.completed"} {
+		e := row.Entries[256+i].Event
+		if e.Kind != kind || e.Turn != 129 {
+			t.Fatalf("missing turn 129 event %s", kind)
+		}
+	}
+}
+
+func TestLiveReferenceOrigin(t *testing.T) {
+	c, s := staged(t, registry(t, dir(t)), fixtureRepo(t), Options{Capture: true, Conversations: true})
+	live(t, s, turn(1, 1, "turn.started"), LiveRef{})
+	for _, origin := range []string{"tool", "delegated"} {
+		d := reviewDispatch()
+		d.Origin = origin
+		must(t, s.RecordMessage(t.Context(), 1, origin, d, "request", "reference", "", "Selected reference."))
+	}
+	x := history(t, c, s).Attempt.Exchanges
+	if x[0].Request.State != "redacted" || x[0].Request.Value != nil || x[1].Request.Value.Text != "Selected reference." {
+		t.Fatal("tool origin disclosed or reference suppressed")
+	}
+}

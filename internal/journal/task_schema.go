@@ -36,3 +36,13 @@ CREATE TRIGGER IF NOT EXISTS retire_attempt AFTER DELETE ON sessions BEGIN
  AND NOT EXISTS (SELECT 1 FROM attempts WHERE task=tasks.id AND session<>OLD.id);
  DELETE FROM attempts WHERE session=OLD.id;
 END;`
+
+// Scoped to the live session. Only fingerprints and local ordinals survive.
+const callbackDDL = `
+CREATE TABLE IF NOT EXISTS callback_positions(
+ session INTEGER NOT NULL, identifier BLOB NOT NULL, seq INTEGER NOT NULL, turn INTEGER NOT NULL,
+ PRIMARY KEY(session, identifier)
+) STRICT, WITHOUT ROWID;
+CREATE TRIGGER IF NOT EXISTS retire_callbacks AFTER DELETE ON sessions BEGIN
+ DELETE FROM callback_positions WHERE session=OLD.id;
+END;`

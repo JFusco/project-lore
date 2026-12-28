@@ -23,16 +23,25 @@ func (s Session) RecordLive(ctx context.Context, e event.Event, ref LiveRef) (bo
 	if !s.source.IsLive() || s.parent.generation == 0 || !s.parent.options.Capture {
 		return false, ErrDenied
 	}
+	keys, err := s.liveKeys(e, ref)
+	if err != nil {
+		return false, err
+	}
+	_, inserted, err := s.record(ctx, e, keys, 0, content.Value{})
+	return inserted, err
+}
+
+func (s Session) liveKeys(e event.Event, ref LiveRef) (streamKeys, error) {
 	if e.Call != 0 || e.Agent != 0 || e.WaitFor != 0 || e.Target != 0 || e.Kind == "check.finished" {
-		return false, event.ErrInvalid
+		return streamKeys{}, event.ErrInvalid
 	}
 	for _, v := range []string{ref.Item, ref.Agent, ref.WaitFor} {
 		if v != "" && !validKey(v) {
-			return false, event.ErrInvalid
+			return streamKeys{}, event.ErrInvalid
 		}
 	}
 	if len(ref.Target) > 4096 || ref.Agent != "" && ref.Item == "" {
-		return false, event.ErrInvalid
+		return streamKeys{}, event.ErrInvalid
 	}
 	turn := e.Turn
 	if e.Owner != 0 {
@@ -52,13 +61,12 @@ func (s Session) RecordLive(ctx context.Context, e event.Event, ref LiveRef) (bo
 			keys.agent = fingerprint(s.source, s.id, nil, "live-agent:", ref.Agent)
 		}
 	} else if ref.WaitFor != "" {
-		return false, event.ErrInvalid
+		return streamKeys{}, event.ErrInvalid
 	}
 	if ref.Target != "" {
 		keys.target = fingerprint(s.source, s.id, nil, "live-target:", ref.Target)
 	}
-	_, inserted, err := s.record(ctx, e, keys, 0, content.Value{})
-	return inserted, err
+	return keys, nil
 }
 
 var errMissingPrefix = fmt.Errorf("missing live prefix: %w", ErrGap)

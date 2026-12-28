@@ -128,90 +128,91 @@ func (s Session) Append(ctx context.Context, line []byte) (bool, error) {
 // record assigns call aliases and receipt time inside the authorized write.
 // A watcher that fell behind a concurrent writer must reload the stream.
 func (s Session) record(ctx context.Context, e event.Event, keys streamKeys, cursor int64, value content.Value) (event.Entry, bool, error) {
-	var entry event.Entry
-	added := false
-	err := s.access(ctx, func(tx *sql.Tx) error {
-		if err := s.checkObservationSize(ctx, tx); err != nil {
+	var saved event.Entry
+	err := s.access(ctx, func(tx *sql.Tx) error { return s.recordTx(ctx, tx, e, keys, cursor, value, &saved) })
+	if err != nil {
+		return event.Entry{}, false, err
+	}
+	return saved, saved.Event.Seq > 0, nil
+}
+
+func (s Session) recordTx(ctx context.Context, tx *sql.Tx, e event.Event, keys streamKeys, cursor int64, value content.Value, saved *event.Entry) error {
+	if err := s.checkObservationSize(ctx, tx); err != nil {
+		return err
+	}
+	missingPrefix := false
+	if cursor >= 0 {
+		var last int64
+		if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM observations WHERE "+predicate, args(s.scope())...).Scan(&last); err != nil {
 			return err
 		}
-		missingPrefix := false
-		if cursor >= 0 {
-			var last int64
-			if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM observations WHERE "+predicate, args(s.scope())...).Scan(&last); err != nil {
-				return err
-			}
-			if s.source.IsLive() {
-				cursor = last
-				missingPrefix = e.Seq > last+1
-				if !missingPrefix {
-					if err := s.advanceTurn(ctx, tx, e, last); err != nil {
-						return err
-					}
-				}
-			}
-			if cursor != last {
-				return ErrGap
-			}
-		}
-		// Validate a live gap candidate with temporary aliases before recording its position.
-		readOnlyKeys := e.Seq <= cursor || missingPrefix
-		if err := s.resolveKeys(ctx, tx, &e, keys, readOnlyKeys); err != nil {
-			return err
-		}
-		body, err := json.Marshal(e)
-		if err != nil {
-			return event.ErrInvalid
-		}
-		if cursor >= 0 {
-			if _, err = event.Decode(body); err != nil {
-				return err
-			}
-		}
-		if missingPrefix {
-			return s.advanceTurn(ctx, tx, e, cursor)
-		}
-		r := s.parent.registry
-		entry = event.Entry{Event: e, ReceivedMS: r.now().UnixMilli()}
-		inserted, changed, writeErr := appendObservation(ctx, tx, s.scope(), e.Seq, body, entry.ReceivedMS)
-		if !changed {
-			return writeErr
-		}
-		// Never allow an older image to roll back a late result or a conflict.
-		if _, err := tx.ExecContext(ctx, "DELETE FROM recovery.snapshot WHERE session=?", s.id); err != nil {
-			return err
-		}
-		delta := 0
-		if inserted {
-			delta = len(body)
-			if e.Kind == "call.started" && e.Op == "write" && s.source == event.ClaudeCode() {
-				binding := "bound"
-				switch {
-				case keys.writeTarget == nil:
-					binding = "rejected"
-				case keys.writeHardlinked:
-					binding = "hardlinked"
-				}
-				if _, err := tx.ExecContext(ctx, `INSERT INTO write_targets(session,call,digest,folded,binding)
-					VALUES(?,?,coalesce(?,zeroblob(32)),coalesce(?,zeroblob(32)),?)
-					ON CONFLICT(session,call) DO NOTHING`, s.id, e.Call, keys.writeTarget, keys.foldedWrite, binding); err != nil {
+		if s.source.IsLive() {
+			cursor = last
+			missingPrefix = e.Seq > last+1
+			if !missingPrefix {
+				if err := s.advanceTurn(ctx, tx, e, last); err != nil {
 					return err
 				}
 			}
-			if err := s.storeValue(ctx, tx, e.Seq, value); err != nil {
+		}
+		if cursor != last {
+			return ErrGap
+		}
+	}
+	// Validate a live gap candidate with temporary aliases before recording its position.
+	readOnlyKeys := e.Seq <= cursor || missingPrefix
+	if err := s.resolveKeys(ctx, tx, &e, keys, readOnlyKeys); err != nil {
+		return err
+	}
+	body, err := json.Marshal(e)
+	if err != nil {
+		return event.ErrInvalid
+	}
+	if cursor >= 0 {
+		if _, err = event.Decode(body); err != nil {
+			return err
+		}
+	}
+	if missingPrefix {
+		return s.advanceTurn(ctx, tx, e, cursor)
+	}
+	r := s.parent.registry
+	entry := event.Entry{Event: e, ReceivedMS: r.now().UnixMilli()}
+	inserted, changed, writeErr := appendObservation(ctx, tx, s.scope(), e.Seq, body, entry.ReceivedMS)
+	if !changed {
+		return writeErr
+	}
+	// Never allow an older image to roll back a late result or a conflict.
+	if _, err := tx.ExecContext(ctx, "DELETE FROM recovery.snapshot WHERE session=?", s.id); err != nil {
+		return err
+	}
+	delta := 0
+	if inserted {
+		delta = len(body)
+		if e.Kind == "call.started" && e.Op == "write" && s.source == event.ClaudeCode() {
+			binding := "bound"
+			switch {
+			case keys.writeTarget == nil:
+				binding = "rejected"
+			case keys.writeHardlinked:
+				binding = "hardlinked"
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO write_targets(session,call,digest,folded,binding)
+					VALUES(?,?,coalesce(?,zeroblob(32)),coalesce(?,zeroblob(32)),?)
+					ON CONFLICT(session,call) DO NOTHING`, s.id, e.Call, keys.writeTarget, keys.foldedWrite, binding); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET size=size+?,digest=NULL WHERE id=?", delta, s.id); err != nil {
+		if err := s.storeValue(ctx, tx, e.Seq, value); err != nil {
 			return err
 		}
-		if writeErr != nil {
-			return writeErr
-		}
-		added = true
-		return trim(ctx, tx, r.limit, s.id)
-	})
-	if err != nil || !added {
-		return event.Entry{}, false, err
 	}
-	return entry, true, nil
+	if _, err := tx.ExecContext(ctx, "UPDATE sessions SET size=size+?,digest=NULL WHERE id=?", delta, s.id); err != nil {
+		return err
+	}
+	if writeErr != nil {
+		return writeErr
+	}
+	*saved = entry
+	return trim(ctx, tx, r.limit, s.id)
 }

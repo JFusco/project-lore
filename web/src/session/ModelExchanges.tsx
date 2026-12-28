@@ -22,7 +22,7 @@ function Message({ item, context, request = false }: {
   request?: boolean;
 }) {
   const label = request
-    ? item.kind === "dispatch" ? "Dispatch" : "Prompt"
+    ? item.kind === "reference" ? "Dispatch · Reference" : item.kind === "dispatch" ? "Dispatch" : "Prompt"
     : item.kind === "refusal" ? "Refusal" : "Reply";
   return (
     <div className="message">
@@ -76,6 +76,12 @@ export function ModelExchanges({ attempt }: { attempt: Attempt }) {
         Task {attempt.task.toString(36)} · Attempt {attempt.id.toString(36)}
         {attempt.parent && " · From attempt " + attempt.parent.toString(36)}
       </p>
+      {attempt.omitted_turns && (
+        <p className="mb-3" role="status">
+          Exchange limit reached. Showing the first {items.length} turns.
+          Turn and tool events continue below.
+        </p>
+      )}
       {attempt.gap && <p className="mb-3">Missing receipts. Check the original effect before continuing.</p>}
       {attempt.disputed && <p className="mb-3">Conflicting dispatch records. This attempt is disputed.</p>}
       {current ? (

@@ -259,3 +259,12 @@ func (r *Registry) Disable(ctx context.Context, root string, remove bool) error 
 		return err
 	})
 }
+
+// AuthorizeCapture checks the live producer permission before reading
+// input. Every subsequent mutation still validates the same generation.
+func (c Checkout) AuthorizeCapture(ctx context.Context, root string, conversations bool) error {
+	if root != c.root || c.generation == 0 || !c.options.Capture || conversations && !c.options.Conversations {
+		return ErrDenied
+	}
+	return c.access(ctx, func(*sql.Tx) error { return nil })
+}

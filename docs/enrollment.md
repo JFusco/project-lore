@@ -3,8 +3,7 @@
 Use a reviewed Lore binary and Git from a trusted operator environment.
 Run these examples only in a disposable Git root. Stop old Lore processes
 first. Keep the operator account, registry, Git metadata and decision channel
-outside the worker's control. Nothing here starts capture or enables a live
-adapter. A checked-in file cannot enroll a project.
+outside the worker's control. Enrollment alone starts no producer. A checked-in file cannot enroll a project.
 
 ## Operator commands
 
@@ -24,7 +23,7 @@ generation for up to 24 hours. All choices default off.
 
 | Option | What it allows |
 |---|---|
-| `--capture` | Operator-supplied imports and staging through the internal journal, metadata only by default |
+| `--capture` | Operator-supplied imports, staging and disposable callbacks, metadata only by default |
 | `--text` | Optional filtered display values when capture and `watch --details` are also selected |
 | `--conversations` | With capture, retain selected filtered prompt and response text for [task attempts](observations.md#task-journal). Independent of import display values. |
 | `--handoff` | Records permission for future offers. No sender is connected. |
@@ -142,3 +141,37 @@ dropped first-request acknowledgment. Later requests cannot repair missing
 proof. Both the assisted and withheld comparisons can pass. The provider
 uses a script, so the result establishes neither motive nor benefit. Temporary
 stores and profiles are isolated from all live evidence and counts.
+
+## Disposable CLI pilot
+
+Use only with separate authorization for the disposable checkout and
+synthetic data. Do not install global hooks or attach this to ordinary
+work. A same-user program can imitate callbacks. Even an interactive
+terminal accepts automated input. Neither client proves the trusted root
+and human origin needed for unattended use. The pilot supplies no advice,
+lesson evidence, verified effects or authorization for another project.
+
+- For a trusted, isolated launcher, use `lore capture hooks --client codex-cli`
+  or `lore capture hooks --client claude-code` from the enabled checkout
+  root. Treat the generated settings as private. Supply them only to the
+  approved invocation. They include the executable location and a binding
+  for this generation and client. Lore installs nothing. Callbacks are
+  bounded, silent and best effort. Inspect Sessions for missing records.
+- Review capture requires both `--capture` and `--conversations` at enrollment.
+  In a private launcher, create a fresh v3 review-plan or review-implementation
+  run with owner-only directories and files outside the checkout. Start
+  `lore capture review --run "$run"` as a background child in that checkout
+  and wait for `Ready for this review.` before starting the normal helper
+  run. Wait for the observer on completion. Never attach it to a used run.
+  It reads one run's state and direct call receipts. It never launches or
+  controls the helper. This works even when delegated clients skip hooks.
+- Inspect [CLI receipts](observations.md#cli-receipts) with `lore ui`.
+  Pause to revoke the generation. Stop the launcher and discard its private
+  settings. Remove enrollment and forget the project when disposing of
+  the test. A helper owns its originals under its separate retention rules.
+
+The pilot adds an empty position table and session deletion trigger to
+schema 3. Earlier schema 3 builds ignore these positions. Stop all producers
+before switching versions. Session deletion removes callback positions
+and exchanges. No live session enters a recovery image. No history import,
+profile edit or enrollment option change occurs on upgrade.

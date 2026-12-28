@@ -18,6 +18,7 @@ import (
 
 const usage = `Usage: lore doctor|replay [--json]
        lore demo [--checks|--effectiveness [--stdin]] [--json]
+       lore capture --help
        lore enrollment --help
        lore project approve|status [--json]
        lore project forget --confirm [--json]
@@ -114,6 +115,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "mcp" {
 		return mcpCommand(ctx, rest, in, out)
+	}
+	if cmd == "capture" {
+		return captureCommand(ctx, rest, in, out)
 	}
 	if cmd == "enrollment" {
 		return enrollmentCommand(ctx, rest, out)

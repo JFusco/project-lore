@@ -78,6 +78,7 @@ export type Receipt = {
     declined?: boolean;
     disputed?: boolean;
     gap?: boolean;
+    omitted_turns?: number;
     exchanges?: ModelExchange[];
   };
   checks?: CheckLink[];

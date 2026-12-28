@@ -15,7 +15,7 @@ import (
 // owns a fresh client session. Resume that session across turns or a restart.
 // Dispatch is a stable delivery key, never a prompt or a display label.
 func (c Checkout) Stage(ctx context.Context, src event.Source, dispatch string, failure *Condition) (Session, error) {
-	return c.reserveAttempt(ctx, src, dispatch, failure, Session{})
+	return c.reserveAttempt(ctx, src, dispatch, failure, Session{}, "")
 }
 
 // Receive reserves the next attempt even when no receiver event ever arrives.
@@ -23,19 +23,28 @@ func (s Session) Receive(ctx context.Context, src event.Source, dispatch string)
 	if !s.source.IsLive() || !s.parent.options.Handoff {
 		return Session{}, ErrDenied
 	}
-	return s.parent.reserveAttempt(ctx, src, dispatch, nil, s)
+	return s.parent.reserveAttempt(ctx, src, dispatch, nil, s, "")
+}
+
+// StageReview groups the delegated calls of a single approved review. It
+// neither offers a handoff nor grants access to any other session.
+func (c Checkout) StageReview(ctx context.Context, src event.Source, run, call string) (Session, error) {
+	if !validKey(run) || !validKey(call) || !c.options.Conversations {
+		return Session{}, ErrDenied
+	}
+	return c.reserveAttempt(ctx, src, "review:"+run+":"+call, nil, Session{}, run)
 }
 
 func validKey(v string) bool { return len(v) > 0 && len(v) <= 256 && utf8.ValidString(v) }
 
-func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch string, failure *Condition, parent Session) (Session, error) {
+func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch string, failure *Condition, parent Session, group string) (Session, error) {
 	if !src.IsLive() || c.generation == 0 || !c.options.Capture {
 		return Session{}, ErrDenied
 	}
 	if !validKey(dispatch) || failure != nil && (!failure.Valid() || !utf8.ValidString(failure.Expected)) {
 		return Session{}, event.ErrInvalid
 	}
-	key := c.rule("live-dispatch-v1", strconv.FormatInt(c.generation, 10), src.Client, dispatch)
+	key := c.dispatchKey(src, dispatch)
 	s := Session{parent: c, source: src}
 	access := c.access
 	if parent.id != 0 {
@@ -61,7 +70,11 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 		}
 		var base baseline
 		if parent.id == 0 {
-			base, err = c.baseline(ctx, key, failure)
+			lineageKey := key
+			if group != "" {
+				lineageKey = c.rule("review-group-v1", strconv.FormatInt(c.generation, 10), group)
+			}
+			base, err = c.baseline(ctx, lineageKey, failure)
 			if err != nil {
 				return err
 			}
@@ -117,4 +130,8 @@ func (s Session) Decline(ctx context.Context) error {
    AND NOT EXISTS (SELECT 1 FROM observations WHERE session=?) RETURNING session`, s.id, s.id).Scan(&id)
 		return available(err)
 	})
+}
+
+func (c Checkout) dispatchKey(src event.Source, dispatch string) []byte {
+	return c.rule("live-dispatch-v1", strconv.FormatInt(c.generation, 10), src.Client, dispatch)
 }

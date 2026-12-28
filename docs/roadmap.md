@@ -20,6 +20,8 @@ These numbers identify review units independently of GitHub PR numbers. Start lo
 | 13 · [Cross-client rehearsal](enrollment.md) | Two imported Claude Code repairs, one approved version and a disposable Codex receiver | Check exact first-request delivery and target separately. Compare withheld, unrelated and missing evidence. Exclude synthetic results from live counts. |
 | 14 · [Go call coverage](personal-v1.md#check-the-committed-map) | Resolve concrete UI field calls during the GitHub map refresh | Check the three review calls, retained path and removed shortcut against the committed map. Require an independent Go inventory and matching exports. |
 | 15 · [Task journal](observations.md#task-journal) | Stage each attempt and show authorized model exchanges in Sessions | Reconcile retries, interruptions and late exits without losing the original failure or treating reviewers as independent evidence. Exercise the storage contract with synthetic producers. |
+| 16 · [Codex CLI](enrollment.md#disposable-cli-pilot) | Observe scoped turn and tool callbacks and selected review exchanges | Check interruption, resume, late results, denial and stale permissions. Keep unattended use off pending trusted root and input proof. |
+| 17 · [Claude Code](observations.md#cli-receipts) | Apply the same boundary to nested and parallel calls and structured reviews | Check distinct operations, refusal text, missing Stop and MCP failures. Keep unknown and delegated callers ineligible. |
 
 ## Decisions to preserve
 
