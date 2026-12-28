@@ -1,6 +1,8 @@
 ---
 topics: [independent-checks]
 plans: [2026-12-28-inspect-evidence-and-review-lessons-2b23baced6.md]
+issue: 'https://github.com/jfusco/project-lore/issues/45'
+issues: ['https://github.com/jfusco/project-lore/issues/45']
 ---
 
 # Inspect a call and decide on a lesson
