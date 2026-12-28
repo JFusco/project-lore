@@ -9,9 +9,17 @@ const brands = {
   xAI: ["grok-build", "Grok"],
 };
 
-function ProviderRow({ p, offline }: { p: Provider; offline: boolean }) {
+function ProviderRow({
+  p,
+  offline,
+  refreshing,
+}: {
+  p: Provider;
+  offline: boolean;
+  refreshing: boolean;
+}) {
   const [icon, client] = brands[p.name];
-  const outdated = offline || !!p.error;
+  const outdated = refreshing || offline || !!p.error;
   return (
     <details className="group border-b border-(--line) last:border-0">
       <summary className="grid cursor-pointer list-none grid-cols-[1fr_auto] items-center gap-3 px-4 py-5 hover:bg-bui-selected md:grid-cols-[1.1fr_1fr_0.6fr_auto] md:px-6 [&::-webkit-details-marker]:hidden">
@@ -29,7 +37,7 @@ function ProviderRow({ p, offline }: { p: Provider; offline: boolean }) {
           </span>
         </span>
         <span className="col-span-full md:col-span-1">
-          <Status {...overall(p, offline)} />
+          <Status {...overall(p, offline, refreshing)} />
         </span>
         <span className="text-bui-label text-bui-muted tabular-nums">
           <span className="md:hidden">Checked </span>
@@ -44,7 +52,12 @@ function ProviderRow({ p, offline }: { p: Provider; offline: boolean }) {
       <div className="border-t border-(--line) bg-(--page) px-4 py-4 md:px-6">
         {outdated && (
           <p className="mb-3 text-bui-label text-bui-muted">
-            {offline ? "Local connection unavailable" : p.error}.{" "}
+            {refreshing
+              ? "Checking for an updated report"
+              : offline
+                ? "Local connection unavailable"
+                : p.error}
+            .{" "}
             {p.observed_at
               ? "Last successful check " +
                 new Date(p.observed_at).toLocaleString()
@@ -86,12 +99,12 @@ function ProviderRow({ p, offline }: { p: Provider; offline: boolean }) {
 }
 
 export function ToolingHealth() {
-  const { report, offline } = useHealth();
+  const { report, offline, refreshing } = useHealth();
   return (
     <main>
       <title>Tooling health · Lore</title>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1>Tooling health</h1>
+        <h1 tabIndex={-1}>Tooling health</h1>
         <span className="inline-flex items-center gap-2 text-bui-label text-bui-muted">
           <RefreshCw size={14} aria-hidden />
           Checks every minute
@@ -114,7 +127,12 @@ export function ToolingHealth() {
             <span>Last checked</span>
           </div>
           {report.providers.map((p) => (
-            <ProviderRow key={p.name} p={p} offline={offline} />
+            <ProviderRow
+              key={p.name}
+              p={p}
+              offline={offline}
+              refreshing={refreshing}
+            />
           ))}
         </section>
       )}

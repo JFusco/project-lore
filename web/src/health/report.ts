@@ -36,7 +36,9 @@ const priority: State[] = [
 export function overall(
   p: Provider,
   offline: boolean,
+  refreshing: boolean,
 ): { name: string; tone: Tone } {
+  if (refreshing) return { name: "Checking…", tone: "info" };
   if (offline || p.error)
     return p.observed_at ? { name: "Stale", tone: "warn" } : result("unknown");
   return result(

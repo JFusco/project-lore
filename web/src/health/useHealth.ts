@@ -6,8 +6,10 @@ import type { Report } from "./report";
 export function useHealth() {
   const [report, setReport] = useState<Report>();
   const [offline, setOffline] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => {
     let request: AbortController | undefined, timer: number | undefined;
+    let nextCheck: number | undefined;
     function pause() {
       request?.abort();
       window.clearTimeout(timer);
@@ -15,26 +17,29 @@ export function useHealth() {
     async function poll() {
       pause();
       if (document.hidden) return;
+      if (nextCheck !== undefined) {
+        const remaining = nextCheck - Date.now();
+        if (remaining <= 0) setRefreshing(true);
+        else timer = window.setTimeout(() => setRefreshing(true), remaining);
+      }
       const current = new AbortController();
       request = current;
+      let delay = 60000;
       try {
         const response = await readLocal("/api/health", current.signal);
         const data: Report = await response.json();
         if (current.signal.aborted) return;
+        nextCheck = Date.parse(data.next_check);
         setReport(data);
         setOffline(false);
-        timer = window.setTimeout(
-          poll,
-          Math.max(
-            1000,
-            Math.min(60000, Date.parse(data.next_check) - Date.now() + 100),
-          ),
-        );
+        delay = Math.max(1000, Math.min(60000, nextCheck - Date.now() + 100));
       } catch {
         if (current.signal.aborted) return;
         setOffline(true);
-        timer = window.setTimeout(poll, 60000);
       }
+      window.clearTimeout(timer);
+      setRefreshing(false);
+      timer = window.setTimeout(poll, delay);
     }
     document.addEventListener("visibilitychange", poll);
     void poll();
@@ -43,5 +48,5 @@ export function useHealth() {
       document.removeEventListener("visibilitychange", poll);
     };
   }, []);
-  return { report, offline };
+  return { report, offline, refreshing };
 }
