@@ -22,7 +22,7 @@ type Value struct {
 
 // Reject the whole value on a credential indicator, before shortening it.
 // No pattern can recognize every secret. Capturing text requires explicit opt-in.
-var sensitive = regexp.MustCompile(`(?i)authorization|bearer\s|cookie|private[ _-]?key|secret|password|passwd|api[ _-]?key|token\b|credential|[a-z]+://[^\s/]+@|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[a-z0-9_-]{8,}|[a-z0-9_+/=-]{40,}|/Users/|/home/|[a-z]:\\Users\\|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{202a}-\x{202e}\x{2066}-\x{2069}]`)
+var sensitive = regexp.MustCompile(`(?i)authorization|bearer\s|cookie|private[ _-]?key|secret|password|passwd|api[ _-]?key|token\b|credential|[a-z]+://[^\s/]+@|(?:^|[^a-z0-9])sk-[a-z0-9_-]{8,}|(?:gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[a-z0-9_-]{8,}|[a-z0-9][a-z0-9_+/=-]{39,}|/Users/|/home/|[a-z]:\\Users\\|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{202a}-\x{202e}\x{2066}-\x{2069}]`)
 
 func Filter(text string) Value {
 	if !utf8.ValidString(text) || sensitive.MatchString(text) {

@@ -103,6 +103,31 @@ func TestUITracksApprovedSessionsAndRevocation(t *testing.T) {
 	get(503)
 }
 
+func TestUIShowsFailedTurnWithUnresolvedCommand(t *testing.T) {
+	checkout(t)
+	invoke(t, 0, nil, "project", "approve")
+	get := startUI(t)
+	watch(t, `{"type":"thread.started","thread_id":"failed-turn"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"type":"command_execution","id":"sample","status":"in_progress"}}
+{"type":"turn.failed"}
+`)
+	p := get(200)
+	if len(p.Sessions) != 1 {
+		t.Fatal("missing failed session")
+	}
+	s := p.Sessions[0]
+	if s.Status != "Turn failed" || s.Tone != "bad" {
+		t.Fatalf("unexpected session status %q (%s)", s.Status, s.Tone)
+	}
+	if s.Snapshot.UnresolvedCalls != 1 || len(s.Snapshot.Calls) != 1 {
+		t.Fatal("failed turn lost its unresolved call")
+	}
+	if c := s.Snapshot.Calls[0]; c.Exit != nil || c.Response != "unknown" {
+		t.Fatal("failed turn supplied an unobserved command outcome")
+	}
+}
+
 func TestDemoKeepsPendingAndLateExitSeparate(t *testing.T) {
 	checkout(t)
 	p := startUI(t, "--demo")(200)

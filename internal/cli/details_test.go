@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,82 @@ import (
 
 	"github.com/JFusco/project-lore/internal/webui"
 )
+
+func TestDetailedImportFiltersDisplayText(t *testing.T) {
+	checkout(t)
+	invoke(t, 0, nil, "project", "approve")
+	get := startUI(t)
+	marker := "sk-" + strings.Repeat("_", 8)
+	cases := []struct {
+		name, output string
+		redacted     bool
+	}{
+		{"hyphenated word", "Fix the task-scheduler retry", false},
+		{"dash separator", "Before\n" + strings.Repeat("-", 60) + "\nAfter", false},
+		{"equals separator", "Before\n" + strings.Repeat("=", 60) + "\nAfter", false},
+		{"standalone marker", marker, true},
+		{"marker after equals", "example=" + marker, true},
+		{"marker after quote", `example "` + marker + `"`, true},
+		{"long alphanumeric run", strings.Repeat("a1", 20), true},
+		{"long mixed run", strings.Repeat("a_+/-=", 7), true},
+	}
+	var stream strings.Builder
+	stream.WriteString(`{"type":"thread.started","thread_id":"filter"}
+{"type":"turn.started","prompt":"Fix the task-scheduler retry"}
+`)
+	for i, tc := range cases {
+		fmt.Fprintf(&stream, `{"type":"item.started","item":{"type":"command_execution","id":"sample-%d","status":"in_progress"}}
+{"type":"item.completed","item":{"type":"command_execution","id":"sample-%d","status":"completed","exit_code":0,"aggregated_output":%q}}
+`, i, i, tc.output)
+	}
+	stream.WriteString("{\"type\":\"turn.completed\"}\n")
+	invoke(t, 0, strings.NewReader(stream.String()), "watch", "--stdin", "--details")
+	p := get(200)
+	if len(p.Sessions) != 1 {
+		t.Fatal("missing detailed session")
+	}
+	values := p.Sessions[0].Values
+	if v := values[1]; v.Text != "Fix the task-scheduler retry" || v.Redacted {
+		t.Error("hyphenated word was suppressed in the request")
+	}
+	for i, tc := range cases {
+		// Each command contributes a start, a return and an exit.
+		v := values[int64(3+3*i)]
+		want := tc.output
+		if tc.redacted {
+			want = "[redacted]"
+		}
+		if v.Text != want || v.Redacted != tc.redacted || v.Truncated {
+			t.Errorf("%s: unexpected display value", tc.name)
+		}
+	}
+}
+
+func TestDetailsKeepsReturnWithoutStartAsEvidenceGap(t *testing.T) {
+	checkout(t)
+	invoke(t, 0, nil, "project", "approve")
+	get := startUI(t)
+	stream := `{"type":"thread.started","thread_id":"missing-start"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"type":"command_execution","id":"sample","status":"completed","aggregated_output":"A recorded result."}}
+{"type":"turn.completed"}
+`
+	invoke(t, 0, strings.NewReader(stream), "watch", "--stdin", "--details")
+	p := get(200)
+	if len(p.Sessions) != 1 {
+		t.Fatal("missing detailed session")
+	}
+	s := p.Sessions[0]
+	if len(s.Snapshot.Calls) != 0 || s.Snapshot.Gaps != 1 || s.Status != "Evidence gaps" {
+		t.Fatal("a return without a start must remain an evidence gap")
+	}
+	if len(s.Entries) != 3 || s.Entries[1].Event.Kind != "call.returned" || s.Entries[1].Conflicted {
+		t.Fatal("missing undisputed return receipt")
+	}
+	if v := s.Values[s.Entries[1].Event.Seq]; len(s.Values) != 1 || v.Text != "A recorded result." || v.Redacted {
+		t.Fatal("output was lost from the return receipt")
+	}
+}
 
 func TestTextStaysOptInAndDoesNotReplaceReceipts(t *testing.T) {
 	checkout(t)

@@ -60,6 +60,8 @@ func label(s trace.Snapshot) (string, string) {
 		return "Disputed", "warn"
 	case len(s.Turns) > 0 && s.Turns[len(s.Turns)-1].Status == "interrupted":
 		return "Interrupted", "warn"
+	case len(s.Turns) > 0 && s.Turns[len(s.Turns)-1].Status == "failed":
+		return "Turn failed", "bad"
 	case s.UnresolvedCalls > 0 && s.Disconnects > 0:
 		return "Result missing", "warn"
 	case s.UnresolvedCalls > 0:
@@ -71,8 +73,6 @@ func label(s trace.Snapshot) (string, string) {
 	}
 	t := s.Turns[len(s.Turns)-1]
 	switch t.Status {
-	case "failed":
-		return "Turn failed", "bad"
 	case "open":
 		if s.Disconnects > 0 {
 			return "Disconnected", "warn"
