@@ -22,6 +22,8 @@ const usage = `Usage: lore doctor|replay [--json]
        lore project forget --confirm [--json]
        lore watch --stdin [--client codex-cli|claude-code] [--details] [--json]
        lore session ID [--client codex-cli|claude-code] [--json]
+       lore check start|finish --help
+       lore draft list|show|correction|decision|dispute --help
        lore ui [--demo]
        lore health [--watch] [--json]
 UI prints a private local URL. Use --demo for synthetic examples.
@@ -42,6 +44,15 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 	case errors.Is(err, errUsage):
 		fmt.Fprintln(diagnostics, usage)
 		return 2
+	case errors.Is(err, errEvidenceInput), errors.Is(err, journal.ErrProposal):
+		fmt.Fprintln(diagnostics, errEvidenceInput)
+		return 2
+	case errors.Is(err, journal.ErrCheck):
+		fmt.Fprintln(diagnostics, "No matching completed write and failed baseline for this check.")
+	case errors.Is(err, journal.ErrLimit):
+		fmt.Fprintln(diagnostics, "Local proposal limit reached.")
+	case errors.Is(err, project.ErrArtifact):
+		fmt.Fprintln(diagnostics, "Cannot verify the committed file or direct revision link.")
 	case errors.Is(err, errInput):
 		if errors.As(err, &rejected) {
 			fmt.Fprintln(diagnostics, rejected)
@@ -81,6 +92,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return err
 	}
 	cmd, rest := args[0], args[1:]
+	if cmd == "check" || cmd == "draft" {
+		return evidenceCommand(ctx, args, in, out)
+	}
 	if cmd == "project" {
 		if len(rest) == 0 || len(rest) == 1 && help(rest[0]) {
 			_, err := fmt.Fprintln(out, projectUsage)

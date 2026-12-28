@@ -73,10 +73,26 @@ func (t Trial) Outcome() Outcome {
 		// The same immutable revision cannot give two different answers.
 		return Inconclusive
 	}
-	if a.digest == b.digest {
+	return compare(a.digest, b.digest, b.rule.Expected)
+}
+
+// Compare uses bytes from the two pinned snapshots. The caller must
+// establish matching target, checker and prerequisites before comparing.
+func Compare(before, after, expected []byte) Outcome {
+	if before == nil || after == nil || expected == nil {
+		return Inconclusive
+	}
+	return compare(sha256.Sum256(before), sha256.Sum256(after), sha256.Sum256(expected))
+}
+
+func compare(before, after, expected [32]byte) Outcome {
+	if before == expected {
+		return Inconclusive
+	}
+	if before == after {
 		return Unchanged
 	}
-	if b.digest != b.rule.Expected {
+	if after != expected {
 		return Persisted
 	}
 	return Recovered

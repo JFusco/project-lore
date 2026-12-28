@@ -9,10 +9,11 @@
 | internal/stream | Bound input, record loss and reconcile redelivery |
 | internal/codex | Project Codex CLI exec JSON |
 | internal/claude | Project Claude Code messages, nested tool uses and denials |
-| internal/project | Inspect the physical Git checkout and committed revision |
+| internal/project | Inspect the physical Git checkout and read pinned Git artifacts |
+| internal/evidence | Compare independent artifact checks and count distinct support for review |
 | internal/event | Validate observations and identify permitted sources |
 | internal/content | Bound and filter untrusted display values for optional local viewing |
-| internal/journal | Enforce approvals, bind sessions, persist observations, expire and restore |
+| internal/journal | Enforce approvals, bind sessions, persist observations and proposals, expire and restore |
 | internal/trace | Derive turns, calls and effects from validated entries without Git or SQLite |
 | internal/webui | Serve embedded assets and present authorized journal snapshots over loopback |
 | web/src | Render normalized data and own local navigation, display preferences and transient filters |
@@ -92,3 +93,22 @@ values. They count toward the retention limit and are deleted with the
 session. They stay out of the recovery file and CLI output. Forget the
 checkout before downgrading if the content must be erased. Older versions
 ignore the extra table and cannot enforce its byte budget.
+
+## Independent checks and local proposals
+
+The registry adds checkout-scoped proposals, session evidence and a scoped
+Claude task fingerprint. The v1 stream and observation formats stay intact.
+The new tables are additive. Existing sessions have no invented task or
+effect. Replaying a Claude header can establish its task fingerprint.
+Older binaries cannot display proposals. Their session deletion also
+fires the new cleanup triggers. Forget the checkout in this version before
+downgrading to erase its checks and text. A recovery image contains no
+proposals and cannot reinstate a deleted session.
+
+Each check begins against a session on its approved base. Finishing after
+a separate approval can compare only a direct, single-parent child of that
+base in the same checkout. The comparison reads immutable Git blobs, never
+uncommitted files. An approved checkout can inspect its retained proposals
+and case aliases across revisions. The original session data stays pinned
+to its own revision. A case expires with its session. Removing the last
+case removes the proposal. Review and recall are separate later steps.

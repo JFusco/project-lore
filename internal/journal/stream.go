@@ -32,14 +32,19 @@ func (c Checkout) OpenStream(ctx context.Context, src event.Source, thread strin
 	s := Session{c, src, 0}
 	err := c.access(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, "SELECT session FROM stream_keys WHERE alias=0 AND fingerprint=?", key).Scan(&s.id)
-		if !errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, sql.ErrNoRows) {
+			s.id = alias()
+			if err := s.create(ctx, tx); err != nil {
+				return err
+			}
+			_, err = tx.ExecContext(ctx, "INSERT INTO stream_keys VALUES (?,0,?)", s.id, key)
+		}
+		if err != nil || src != event.ClaudeCode() {
 			return err
 		}
-		s.id = alias()
-		if err := s.create(ctx, tx); err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO stream_keys VALUES (?,0,?)", s.id, key)
+		// A repeated native task at another revision is not independent.
+		task := fingerprint(src, c.checkout, nil, "task", thread)
+		_, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO stream_tasks VALUES (?,?)", s.id, task)
 		return err
 	})
 	if err != nil {

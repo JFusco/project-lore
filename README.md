@@ -1,6 +1,6 @@
 # Project Lore
 
-Project Lore keeps a local record of coding sessions and tool calls. Inspect what returned, what was interrupted and what still needs verification. Import synthetic Codex CLI or Claude Code streams in an explicitly approved Git checkout. Always-on capture, lesson generation and external delivery are disabled.
+Project Lore keeps a local record of coding sessions and tool calls. Inspect what returned, what was interrupted and what still needs verification. Import synthetic Codex CLI or Claude Code streams in an explicitly approved Git checkout. Check whether a committed edit fixed a problem and inspect the cases behind a local draft. Always-on capture, automatic advice and external delivery are disabled.
 
 ## Try it
 
@@ -77,6 +77,17 @@ Open **Tool calls** and expand **Tool coverage**. The example includes
 parallel reads, a nested read, hook activity, an MCP lookup and a denied
 write. A missing observation stays distinct from a measured zero.
 See the [supported Claude messages](docs/observations.md#claude-code-input).
+
+## Inspect a draft
+
+Run `lore draft list` in an approved disposable checkout. Add `--all`
+to see unfinished checks. `lore draft show --id GROUP` explains which
+cases count. Two independent recoveries can produce one pending draft.
+An operator can also submit a decision or correction. A dispute blocks
+the draft. Nothing is approved automatically.
+
+See [independent checks and drafts](docs/observations.md#independent-checks-and-drafts)
+for the exact-file workflow, supported inputs and retention limits.
 
 ## Browse sessions and events
 

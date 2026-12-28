@@ -11,5 +11,18 @@ two independent cases qualify for review. It saves nothing.
 
 [Tool coverage](tool-coverage.md) · [Evidence and recovery](recovery.md)
 
+## Committed file checks
 
-[Implementation record](../journal/2026-12-28-independent-checks.md)
+An authorized import with one completed Claude Code write to the target
+can anchor a check. The base must fail. A verified recovery needs the
+same condition to pass at the separately approved direct child with
+unchanged prerequisites. The check observes committed bytes and cannot
+attribute authorship. Unchanged attempts and persistent failures never
+count as recoveries.
+
+Use `lore draft list --all` and `lore draft show --id GROUP` to inspect
+which tasks count. Two independent recoveries produce one pending draft.
+Operators can also submit a decision or correction against either supported
+client. A dispute blocks review. No advice is approved automatically.
+
+[Synthetic comparison](../journal/2026-12-28-independent-checks.md) · [Durable proposals](../journal/2026-12-28-committed-checks.md)
