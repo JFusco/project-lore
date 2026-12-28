@@ -31,3 +31,20 @@ func TestLivePresentation(t *testing.T) {
 	a.Exchanges[0].Disputed = true
 	check("Disputed")
 }
+
+func TestDesktopPresentation(t *testing.T) {
+	for _, tc := range []struct {
+		check journal.DesktopRecovery
+		label string
+	}{
+		{journal.DesktopRecovery{}, "Awaiting check"},
+		{journal.DesktopRecovery{Checked: true, StopReported: true}, "No change observed"},
+		{journal.DesktopRecovery{Checked: true, Drift: true}, "Drift observed"},
+		{journal.DesktopRecovery{Checked: true, Drift: true, Disputed: true}, "Drift disputed"},
+	} {
+		got, tone := attemptLabel(&journal.Attempt{Desktop: &tc.check}, trace.Snapshot{})
+		if got != tc.label || tone == "good" {
+			t.Fatal(got, tone)
+		}
+	}
+}

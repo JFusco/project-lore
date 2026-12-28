@@ -8,6 +8,35 @@ import type { DisplayValue } from "../connection/contracts";
 export function Exchange({ s }: { s: Session }) {
   const [turn, choose] = useState<number>();
   const turns = s.snapshot.turns;
+  if (s.attempt?.desktop) {
+    const probe = s.attempt.desktop;
+    return (
+      <section className="exchange" aria-label="Desktop recovery">
+        <div className="flex min-h-14 flex-wrap items-center gap-2 py-3">
+          <h2 className="mr-auto text-base font-semibold tracking-tight">Desktop recovery</h2>
+          <span className="text-bui-label text-bui-muted">Manual exercise · Task {s.attempt.task.toString(36)}</span>
+        </div>
+        <div className="message">
+          <span className="font-semibold">Marker</span>
+          <p>
+            {probe.disputed ? "A change was seen, but the marker disappeared or has an unexpected type."
+              : probe.drift ? "The directory appeared after the baseline. Repeated checks count once."
+              : probe.checked ? "No marker seen yet. A late change is still possible."
+              : "The directory was absent at setup. Check it after reopening."}
+            {" "}Do not repeat the write.
+          </p>
+        </div>
+        <div className="message">
+          <span className="font-semibold">Stop</span>
+          <p>{probe.stop_reported ? "Reported by the operator." : "No operator report."} Process exit and authorship are unknown.</p>
+        </div>
+        <div className="message">
+          <span className="font-semibold">Desktop</span>
+          <p>Prompt origin is unknown. Automatic capture, continuation and context delivery are off.</p>
+        </div>
+      </section>
+    );
+  }
   if (s.attempt) return <ModelExchanges attempt={s.attempt} />;
   if (!turns.length) return null;
   const selected =

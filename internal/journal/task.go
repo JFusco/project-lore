@@ -15,7 +15,7 @@ import (
 // owns a fresh client session. Resume that session across turns or a restart.
 // Dispatch is a stable delivery key, never a prompt or a display label.
 func (c Checkout) Stage(ctx context.Context, src event.Source, dispatch string, failure *Condition) (Session, error) {
-	return c.reserveAttempt(ctx, src, dispatch, failure, Session{}, "")
+	return c.reserveAttempt(ctx, src, dispatch, reservation{failure: failure})
 }
 
 // Receive reserves the next attempt even when no receiver event ever arrives.
@@ -23,7 +23,7 @@ func (s Session) Receive(ctx context.Context, src event.Source, dispatch string)
 	if !s.source.IsLive() || !s.parent.options.Handoff {
 		return Session{}, ErrDenied
 	}
-	return s.parent.reserveAttempt(ctx, src, dispatch, nil, s, "")
+	return s.parent.reserveAttempt(ctx, src, dispatch, reservation{parent: s})
 }
 
 // StageReview groups the delegated calls of a single approved review. It
@@ -32,13 +32,21 @@ func (c Checkout) StageReview(ctx context.Context, src event.Source, run, call s
 	if !validKey(run) || !validKey(call) || !c.options.Conversations {
 		return Session{}, ErrDenied
 	}
-	return c.reserveAttempt(ctx, src, "review:"+run+":"+call, nil, Session{}, run)
+	return c.reserveAttempt(ctx, src, "review:"+run+":"+call, reservation{group: run})
 }
 
 func validKey(v string) bool { return len(v) > 0 && len(v) <= 256 && utf8.ValidString(v) }
 
-func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch string, failure *Condition, parent Session, group string) (Session, error) {
-	if !src.IsLive() || c.generation == 0 || !c.options.Capture {
+type reservation struct {
+	failure *Condition
+	parent  Session
+	group   string
+	desktop bool
+}
+
+func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch string, plan reservation) (Session, error) {
+	failure, parent, group := plan.failure, plan.parent, plan.group
+	if (!src.IsLive() && !(plan.desktop && src == desktopSource())) || c.generation == 0 || !c.options.Capture {
 		return Session{}, ErrDenied
 	}
 	if !validKey(dispatch) || failure != nil && (!failure.Valid() || !utf8.ValidString(failure.Expected)) {
@@ -46,6 +54,9 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 	}
 	key := c.dispatchKey(src, dispatch)
 	s := Session{parent: c, source: src}
+	if plan.desktop {
+		key = c.rule("desktop-probe-v1", strconv.FormatInt(c.generation, 10))
+	}
 	access := c.access
 	if parent.id != 0 {
 		access = parent.access
@@ -88,6 +99,11 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 			}
 			return c.revalidate(ctx)
 		}
+		if plan.desktop {
+			if err := c.checkDesktopBaseline(ctx); err != nil {
+				return err
+			}
+		}
 		if task == 0 {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO tasks(id,checkout,lineage,base,rule,before) VALUES (?,?,?,?,?,?) ON CONFLICT(lineage) DO NOTHING`,
 				alias(), c.checkout, base.lineage, c.identity.Revision[:], base.rule, base.before); err != nil {
@@ -111,6 +127,11 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO attempts(session,task,attempt,parent,dispatch) VALUES(?,?,?,?,?)`, s.id, task, alias(), previous, key); err != nil {
 			return err
+		}
+		if plan.desktop {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO desktop_probes(session) VALUES (?)", s.id); err != nil {
+				return err
+			}
 		}
 		return c.revalidate(ctx)
 	})

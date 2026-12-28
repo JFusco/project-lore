@@ -10,17 +10,21 @@ import (
 
 // Attempt is an operator projection, never execution or evidence authority.
 type Attempt struct {
-	Task         int64      `json:"task"`
-	ID           int64      `json:"id"`
-	Parent       int64      `json:"parent,omitempty"`
-	Disputed     bool       `json:"disputed,omitempty"`
-	Gap          bool       `json:"gap,omitempty"`
-	Declined     bool       `json:"declined,omitempty"`
-	OmittedTurns int64      `json:"omitted_turns,omitempty"`
-	Exchanges    []Exchange `json:"exchanges,omitempty"`
+	Desktop      *DesktopRecovery `json:"desktop,omitempty"`
+	Task         int64            `json:"task"`
+	ID           int64            `json:"id"`
+	Parent       int64            `json:"parent,omitempty"`
+	Disputed     bool             `json:"disputed,omitempty"`
+	Gap          bool             `json:"gap,omitempty"`
+	Declined     bool             `json:"declined,omitempty"`
+	OmittedTurns int64            `json:"omitted_turns,omitempty"`
+	Exchanges    []Exchange       `json:"exchanges,omitempty"`
 }
 
 func (s Session) attempt(ctx context.Context, tx *sql.Tx, entries []event.Entry) (*Attempt, error) {
+	if s.source == desktopSource() {
+		return s.desktopAttempt(ctx, tx)
+	}
 	if !s.source.IsLive() {
 		return nil, nil
 	}

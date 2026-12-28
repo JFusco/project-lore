@@ -9,8 +9,7 @@ export function SessionCells({ s }: { s: Session }) {
         sub={
           (s.title ? s.display + " · " : "") +
           (s.attempt ? "Task " + s.attempt.task.toString(36) + " · " : "") +
-          n +
-          (n === 1 ? " event" : " events") +
+          (s.attempt?.desktop ? "Manual check" : n + (n === 1 ? " event" : " events")) +
           (s.snapshot.unresolved_calls > 0 &&
           s.snapshot.turns.at(-1)?.status === "open"
             ? " · Open turn"
@@ -39,12 +38,18 @@ export function SessionHeading({ s }: { s: Session }) {
       <div className="meta">
         <Agent s={s} />
         <Project s={s} compact />
-        <span>
-          {s.display} · {n} {n === 1 ? "turn" : "turns"}
-        </span>
-        <span>
-          {m} unresolved {m === 1 ? "call" : "calls"}
-        </span>
+        {s.attempt?.desktop ? (
+          <span>Manual check · Session {s.id}</span>
+        ) : (
+          <>
+            <span>
+              {s.display} · {n} {n === 1 ? "turn" : "turns"}
+            </span>
+            <span>
+              {m} unresolved {m === 1 ? "call" : "calls"}
+            </span>
+          </>
+        )}
       </div>
     </>
   );

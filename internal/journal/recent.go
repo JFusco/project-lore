@@ -34,6 +34,7 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
                 (SELECT received_ms FROM exchange_activity WHERE session=sessions.id) AS exchange_ms
               FROM sessions
               WHERE checkout=? AND revision=? AND ((client=? AND source=? AND version=?) OR (client=? AND source=? AND version=?)
+                OR (source='probe' AND client='codex-desktop' AND version=1)
                 OR (source='live' AND version=1 AND client IN ('codex-cli','claude-code','codex-desktop')))
               AND id NOT IN (SELECT id FROM forgotten)
               AND COALESCE((SELECT generation FROM session_grants WHERE session=sessions.id),0)=?
@@ -99,4 +100,12 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
 		return nil, false, err
 	}
 	return result, more, nil
+}
+
+// The existing activity index covers newly retained evidence outside
+// the event cursor. Neither replays nor polling should refresh this time.
+func (s Session) markActivity(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO exchange_activity(session,received_ms) VALUES(?,?)
+			ON CONFLICT(session) DO UPDATE SET received_ms=max(exchange_activity.received_ms,excluded.received_ms)`, s.id, s.parent.registry.now().UnixMilli())
+	return err
 }

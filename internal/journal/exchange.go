@@ -196,8 +196,7 @@ func (s Session) recordMessage(ctx context.Context, tx *sql.Tx, turn int64, key 
 		return err
 	}
 	r := s.parent.registry
-	if _, err := tx.ExecContext(ctx, `INSERT INTO exchange_activity(session,received_ms) VALUES(?,?)
-			ON CONFLICT(session) DO UPDATE SET received_ms=max(exchange_activity.received_ms,excluded.received_ms)`, s.id, r.now().UnixMilli()); err != nil {
+	if err := s.markActivity(ctx, tx); err != nil {
 		return err
 	}
 	return trim(ctx, tx, r.limit, s.id)

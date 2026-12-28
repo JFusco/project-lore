@@ -115,6 +115,12 @@ func label(s trace.Snapshot) (string, string) {
 // A newer complete turn cannot settle an earlier gap or interrupted wait.
 func attemptLabel(a *journal.Attempt, s trace.Snapshot) (string, string) {
 	switch {
+	case a.Desktop != nil:
+		tone := "muted"
+		if a.Desktop.Drift {
+			tone = "warn"
+		}
+		return a.Desktop.Status(), tone
 	case a.Disputed:
 		return "Disputed", "warn"
 	case a.Gap || s.Gaps > 0:

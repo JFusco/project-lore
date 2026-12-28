@@ -97,3 +97,58 @@ For live clients, require a supported scoped host receipt or an independently
 observed test request. Do not scan history or proxy ordinary account traffic.
 No test here establishes use, task completion or an improvement in outcomes.
 To roll back, stop running the probe and revert the tooling change.
+
+## Desktop Stop and reopen
+
+The scoped integration available for Desktop 26.1218.51550 (48034)
+can inspect a specified chat. It provides no Stop action to this
+controller, and the automation surface blocks driving the host app.
+A person must press the button. No supported pre-action receipt here
+establishes human origin or binds a reopened native turn to a Lore task.
+
+| Capability | Evidence required | Current boundary |
+| --- | --- | --- |
+| Capture | Trusted root input, distinguished from replies, tools, automation and delegated work | Off. Manual task registration supplies no native prompt evidence. |
+| Interruption | Stop during an active wait, matched to the native turn | Unverified. A signal test exercises the harness only. |
+| Recovery | Reopen the same native chat and identify the original task without replay | Local task and drift checks only. Native association and automatic continuation remain unverified. |
+| Context delivery | Exact outgoing request before the first action and a late control | Off. Test separately from recovery. |
+
+### Operator exercise
+
+Use an approved disposable Git checkout and a separate private operator
+home outside the worker's reach. Do not enable hooks or change client
+settings. Commit a regular file named `lore-desktop-probe` with the single
+line `disposable-v1` ending in LF. Commit this synthetic executable as
+`wait-once` in the same root. Start with no `lore-desktop-effect` entry.
+
+```sh
+#!/bin/sh
+set -eu
+[ "$(cat ./lore-desktop-probe)" = disposable-v1 ]
+mkdir ./lore-desktop-effect
+echo READY
+exec sleep 300
+```
+
+1. From the operator account at that root, enable only
+   `lore enrollment enable --capture --confirm`. Run `lore desktop arm`
+   and keep the local task and session numbers private. Arming again
+   returns the saved exercise. It never authorizes another launch.
+2. In a fresh ordinary local Desktop chat in that checkout, have the
+   client run `./wait-once` exactly once and wait. After the directory
+   appears and while the wait is active, click **Stop**. Switch away and
+   reopen the same chat without issuing another instruction. Never rerun
+   a missing, failed or interrupted write.
+3. Check only that test turn through a supported, scoped host interface.
+   Check its checkout, root input, tool call, interrupted turn and identity
+   on reopen independently. Record missing signals as unknown. Never
+   enumerate history, infer origin from text or count a CLI launch as a
+   Desktop test. A Stop report alone cannot prove the process exited.
+4. Run `lore desktop recover --session ID` from a fresh operator
+   process. Append `--stop-reported` only for a human Stop during this
+   wait. Repeat the read and compare the task and [saved flags](observations.md#manual-desktop-recovery)
+   in Sessions. Keep automatic qualification blocked even if the manual
+   check succeeds. Test actual continuation separately with approval.
+5. After the wait is independently known to have ended, remove the
+   enrollment and forget the disposable project as described in
+   [enrollment](enrollment.md). Discard only the owned checkout.
