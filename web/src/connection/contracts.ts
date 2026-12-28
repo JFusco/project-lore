@@ -79,6 +79,12 @@ export type Receipt = {
     disputed?: boolean;
     gap?: boolean;
     omitted_turns?: number;
+    desktop?: {
+      checked: boolean;
+      drift: boolean;
+      disputed: boolean;
+      stop_reported: boolean;
+    };
     exchanges?: ModelExchange[];
   };
   checks?: CheckLink[];

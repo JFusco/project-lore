@@ -216,7 +216,12 @@ export function Browser({ data }: { data: Page }) {
             </>
           ) : (
             <div className="blank">
-              {source.length ? (
+              {selected?.attempt?.desktop ? (
+                <>
+                  <h2>Manual check only</h2>
+                  <p>This exercise cannot collect native events or tool calls.</p>
+                </>
+              ) : source.length ? (
                 <>
                   <h2>No matching {heading.toLowerCase()}</h2>
                   <button onClick={() => set(initial)}>Clear filters</button>

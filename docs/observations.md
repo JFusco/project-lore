@@ -337,3 +337,30 @@ the packet. The observer waits for delayed final output while the run is
 active. At closure, an unknown exit or unreadable result leaves an open
 turn with an evidence gap. There is no backfill if the observer stops early.
 Reviewers never create independent task support or authorize an action.
+
+## Manual Desktop recovery
+
+The [Desktop procedure](transport.md#desktop-stop-and-reopen) stages a
+local task before any action. `lore desktop arm --json` and
+`lore desktop recover --session ID --json` return version 1, mode
+`manual`, numeric local `session` and `task` aliases, and these flags.
+
+| Field | Meaning when true |
+| --- | --- |
+| `checked` | The operator reconciled the fixed marker at least once. |
+| `drift` | The marker path was present after an absent baseline. This records one change, regardless of the number of checks. |
+| `disputed` | The marker was present with the wrong type or disappeared after observation. This stays set. |
+| `stop_reported` | An operator supplied `--stop-reported`. This says nothing about process state. |
+
+The CLI and Sessions display the task alias in base 36. Use the full
+decimal session number for recovery. No receipt establishes the native
+prompt origin, author or process exit. The three JSON fields `origin`,
+`author` and `exit` stay `unknown`. A missing marker can still arrive late.
+The check observes the type of a single directory entry. It cannot detect
+a change that is undone between samples or distinguish two directories
+of the same type at that path. It never retries an action.
+
+A probe is a separate, non-recording source. Its optional
+`attempt.desktop` in Sessions contains the four flags. There are no
+fabricated turns, model exchanges, calls, verifications or lesson credit.
+The event schema and the synthetic demo are unchanged.

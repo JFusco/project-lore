@@ -22,6 +22,7 @@ These numbers identify review units independently of GitHub PR numbers. Start lo
 | 15 · [Task journal](observations.md#task-journal) | Stage each attempt and show authorized model exchanges in Sessions | Reconcile retries, interruptions and late exits without losing the original failure or treating reviewers as independent evidence. Exercise the storage contract with synthetic producers. |
 | 16 · [Codex CLI](enrollment.md#disposable-cli-pilot) | Observe scoped turn and tool callbacks and selected review exchanges | Check interruption, resume, late results, denial and stale permissions. Keep unattended use off pending trusted root and input proof. |
 | 17 · [Claude Code](observations.md#cli-receipts) | Apply the same boundary to nested and parallel calls and structured reviews | Check distinct operations, refusal text, missing Stop and MCP failures. Keep unknown and delegated callers ineligible. |
+| 18 · [Desktop qualification](transport.md#desktop-stop-and-reopen) | Reconcile a disposable marker under the original local task. Keep native capture off | Require the actual Stop button during a wait and independent task identity after reopening. Keep drift, exit, origin and delivery separate. |
 
 ## Decisions to preserve
 

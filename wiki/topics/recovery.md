@@ -32,3 +32,8 @@ review response cannot settle the underlying action.
 [Scoped CLI exchanges](../journal/2026-12-28-cli-capture.md) preserve the
 original turn when a tool responds late. A review attempt can inform human
 inspection without counting as another repair.
+
+[Manual Desktop checks](../journal/2026-12-28-desktop-qualification.md)
+preserve one local task and one observed change across restarts. The
+operator can report pressing Stop. Neither this report nor a directory
+appearing proves native turn identity, authorship or process exit.

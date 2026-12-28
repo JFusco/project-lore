@@ -71,6 +71,11 @@ func (s Session) access(ctx context.Context, fn func(*sql.Tx) error) error {
 	if !s.source.CanRecord() || s.source.IsLive() && (s.parent.generation == 0 || !s.parent.options.Capture) {
 		return ErrDenied
 	}
+	return s.withGrant(ctx, fn)
+}
+
+// withGrant also covers operator probes which have no event producer.
+func (s Session) withGrant(ctx context.Context, fn func(*sql.Tx) error) error {
 	c := s.parent
 	return c.access(ctx, func(tx *sql.Tx) error {
 		if c.generation != 0 {

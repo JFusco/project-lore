@@ -106,12 +106,12 @@ The operator view refreshes every four seconds. Each fetch runs normal
 journal access, including expiry and rechecking the physical checkout,
 grant, revision, producer and deletion ledger. A failed refresh clears the
 visible data and open drawer. Already rendered data may remain until a
-refresh completes. The view requests up to 25 recent whole CLI sessions
+refresh completes. The view requests up to 25 recent whole sessions
 within a 16,384-observation budget. Filtering applies to that window.
 Session detail uses receipt sequence. For ordering and Last received,
 Sessions uses the latest observation's receipt time, or creation time
-if there are no observations. A later newly retained model exchange side
-updates that time without advancing the observation cursor or extending
+if there are no observations. A newly retained model exchange side or a change to a manual
+Desktop check updates that time without advancing the observation cursor or extending
 retention. Identical replays leave it unchanged. Creation time and session
 ID break ties. The demo bypasses the registry entirely. No client installation.
 
@@ -178,3 +178,19 @@ deletes the whole proposal, evidence links, versions and usage receipts.
 Source sessions have their own deletion controls. Forgetting the checkout
 also erases expiry markers. Older readers ignore review data and its
 budget. Use this version to forget data before a downgrade.
+
+## Desktop exercise retention
+
+The managed version 3 registry adds `desktop_probes` on open. One row
+per manual session stores four monotonic flags under the existing grant,
+checkout, revision, task and session. The activity index also records a
+changed check time. Neither paths nor native identifiers enter the row.
+No event schema change or historical backfill is needed. The probe cannot
+produce an event, export or recovery image. Expiry and project forget
+delete the row with its session. Pausing or replacing a grant blocks reads.
+
+To roll back, remove the disposable enrollment with
+`lore enrollment remove --confirm`, run `lore project forget --confirm`
+in that checkout and revert the implementation. Earlier version 3 readers
+ignore this source and table. Older incompatible readers still refuse
+version 3 registries.
