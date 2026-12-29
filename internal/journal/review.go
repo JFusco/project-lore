@@ -127,7 +127,7 @@ func (c Checkout) Decide(ctx context.Context, group int64, v Decision) (Lesson, 
 			VALUES(?,?,?,?,?,?,?,?)`, id, group, revision, v.Review, v.Action, v.Text, c.registry.now().UnixMilli(), state); err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO lesson_sources(lesson,evidence) SELECT ?,id FROM cases WHERE proposal=?`, id, group); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO lesson_sources(lesson,evidence) SELECT ?,id FROM cases WHERE proposal=? AND NOT EXISTS (SELECT 1 FROM repair_checks WHERE evidence=cases.id AND origin='exposed')`, id, group); err != nil {
 			return err
 		}
 		if err = trim(ctx, tx, c.registry.limit, 0); err != nil {

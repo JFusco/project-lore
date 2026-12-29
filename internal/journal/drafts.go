@@ -10,13 +10,14 @@ import (
 )
 
 type Case struct {
-	Client  string `json:"client,omitempty"`
-	Check   string `json:"check,omitempty"`
-	Origin  string `json:"origin,omitempty"`
-	ID      int64  `json:"id"`
-	Session int64  `json:"session"`
-	Call    int64  `json:"call,omitempty"`
-	Outcome string `json:"outcome"`
+	Application *Application `json:"application,omitempty"`
+	Client      string       `json:"client,omitempty"`
+	Check       string       `json:"check,omitempty"`
+	Origin      string       `json:"origin,omitempty"`
+	ID          int64        `json:"id"`
+	Session     int64        `json:"session"`
+	Call        int64        `json:"call,omitempty"`
+	Outcome     string       `json:"outcome"`
 }
 
 type Draft struct {

@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"path/filepath"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/JFusco/project-lore/internal/event"
@@ -43,12 +45,67 @@ type Edit struct {
 	Client, Task, Target string
 	Digest               [32]byte
 	Settled              bool
+	Native               NativeEdit
+}
+
+// NativeEdit is a process-local witness bound to one ticket and edit digest.
+// Only the native stream validator can issue it.
+type NativeEdit struct {
+	ticket             *repairCheck
+	digest             [32]byte
+	operations         []string
+	relative, absolute []byte
+}
+
+// WitnessEdit checks the launched writer's stream before publication.
+func (r Repair) WitnessEdit(raw []byte, root string, digest [32]byte) (NativeEdit, error) {
+	var proof NativeEdit
+	if r.v.check == nil || !r.v.check.launched.Load() || !filepath.IsAbs(root) ||
+		!proof.witness(r.plan.Client, raw, root, r.plan.Condition.Path, r.acceptsSession) {
+		return NativeEdit{}, ErrCheck
+	}
+	proof.ticket, proof.digest = r.v.check, digest
+	if a := r.v.check.application; a != nil {
+		s := a.receiver
+		key := func(path string) []byte {
+			return fingerprint(s.source, s.id, nil, "live-target:", path)
+		}
+		proof.relative = key(r.plan.Condition.Path)
+		proof.absolute = key(filepath.Join(root, r.plan.Condition.Path))
+	}
+	return proof, nil
+}
+
+// BeginLaunch admits a single supervised writer across all copies of a
+// prepared ticket. The plan is a value copy of the original selection.
+func (r Repair) BeginLaunch(ctx context.Context) (RepairPlan, error) {
+	if r.v.check == nil || r.v.check.launchAttempted.Swap(true) {
+		return RepairPlan{}, ErrDenied
+	}
+	if err := r.Ready(ctx, sha256.Sum256(r.v.before)); err != nil {
+		return RepairPlan{}, err
+	}
+	r.v.check.launched.Store(true)
+	return r.plan, nil
+}
+
+// acceptsSession binds measured edits to the native session which
+// actually received the lesson. Ordinary repairs have no prior receiver.
+func (r Repair) acceptsSession(id string) bool {
+	if id == "" || r.v.check == nil {
+		return false
+	}
+	a := r.v.check.application
+	return a == nil || sha256.Sum256([]byte(id)) == a.native
 }
 
 type repairCheck struct {
-	condition []byte
-	layout    evidence.Layout
-	suite     bool
+	launchAttempted atomic.Bool
+	launched        atomic.Bool
+	condition       []byte
+	layout          evidence.Layout
+	suite           bool
+	application     *applicationPlan
 }
 
 func (p RepairPlan) valid() bool {
@@ -68,6 +125,10 @@ func (p RepairPlan) valid() bool {
 // allowing a writer to run. The proof and the group have different keys:
 // the proof always binds a literal target, even for a cross-file suite.
 func (c Checkout) PrepareRepair(ctx context.Context, p RepairPlan) (Repair, error) {
+	return c.prepareRepair(ctx, p, nil)
+}
+
+func (c Checkout) prepareRepair(ctx context.Context, p RepairPlan, a *applicationPlan) (Repair, error) {
 	if c.generation == 0 || !c.options.Capture || !p.valid() {
 		return Repair{}, ErrDenied
 	}
@@ -139,12 +200,24 @@ func (c Checkout) PrepareRepair(ctx context.Context, p RepairPlan) (Repair, erro
 		if err != nil {
 			return err
 		}
+		if a != nil {
+			check.application = a
+			if err = a.bind(ctx, tx, v, group); err != nil {
+				return err
+			}
+		}
 		trimErr := trim(ctx, tx, c.registry.limit, v.session)
 		if trimErr != nil && trimErr != ErrExpired {
 			return trimErr
 		}
 		if err = c.finishSelection(ctx, tx); err != nil {
 			return err
+		}
+		if a != nil && trimErr == nil {
+			var retained int
+			if err = tx.QueryRowContext(ctx, "SELECT 1 FROM applications u JOIN lessons l ON l.id=u.lesson WHERE u.evidence=? AND l.state='approved'", v.id).Scan(&retained); err != nil {
+				return ErrReview
+			}
 		}
 		return trimErr
 	})
@@ -164,7 +237,7 @@ func (r Repair) Verify(ctx context.Context, w Edit) (evidence.Outcome, error) {
 	if !w.Settled || w.Client != r.plan.Client || w.Task != r.plan.Task || w.Target != v.q.Path || w.Digest == ([32]byte{}) {
 		return evidence.Inconclusive, ErrCheck
 	}
-	return v.inspect(ctx, w.Production, w.Digest)
+	return v.inspect(ctx, w.Production, w.Digest, w.Native)
 }
 
 // Inconclusive closes a launch with no qualified edit on the original
@@ -194,6 +267,13 @@ func (r Repair) Ready(ctx context.Context, initial [32]byte) error {
    WHERE x.id=? AND s.id=? AND s.checkout=? AND e.generation=? AND e.claimed=0
    AND x.outcome='baseline_failed' AND x.destination IS NULL AND r.initial=?
    AND s.id NOT IN (SELECT id FROM forgotten)`, v.id, v.session, v.base.checkout, v.base.generation, initial[:]).Scan(&n)
+		if err != nil {
+			return available(err)
+		}
+		if a := v.check.application; a != nil {
+			err = tx.QueryRowContext(ctx, `SELECT 1 FROM applications a JOIN lessons l ON l.id=a.lesson
+ WHERE a.evidence=? AND a.receiver=? AND a.lesson=? AND l.state='approved'`, v.id, a.receiver.id, a.lesson).Scan(&n)
+		}
 		return available(err)
 	})
 }

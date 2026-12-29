@@ -71,6 +71,8 @@ can assert origin or confirm a receipt.
   On the ordered channel, call `Root.Confirm` before forwarding the first
   `UserPromptSubmit` to capture, because any recorded turn or observation
   makes confirmation ineligible and a refused call is final for that launch.
+  Before releasing a tool, the operator can reserve a
+  [later outcome](standalone.md#inspect-one-later-task) for one eligible rule.
   Effectiveness remains a separate measurement.
 
 | Surface | Evidence from temporary exercises | Remaining limit |

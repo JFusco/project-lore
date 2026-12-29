@@ -124,7 +124,10 @@ with a nonempty subtype and a boolean `is_error` mark the turn failed.
   messages, reasoning and conversational text. A `system` message with
   subtype `status` and a `status` of `compacting` or JSON `null` describes
   the session. So does a `rate_limit_event` with `rate_limit_info.status`
-  of `allowed`, `allowed_warning` or `rejected`. These notices add no
+  of `allowed`, `allowed_warning` or `rejected`. Ignore a `system` notice
+  of subtype `thinking_tokens` only with the same session ID, a nonempty
+  `uuid`, unsigned 32-bit `estimated_tokens` and `estimated_tokens_delta`
+  counts and no additional fields. These notices add no
   calls, denials or gaps. Other compaction or rate limit notices and
   unrecognized message kinds still add a gap. Hook starts and responses are
   separate receipts and never supply a second call or a verified effect.

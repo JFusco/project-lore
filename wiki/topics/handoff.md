@@ -14,3 +14,8 @@ For a fresh isolated root, the [first prompt](../journal/2026-12-29-first-prompt
 can identify a single current task by goal and focus. Keep the offer and
 lesson versions in one bounded reply. Require independent first-request
 evidence for exposure. An offer never authorizes continuation.
+
+[Later outcomes](../journal/2026-12-29-outcomes.md) require an independent
+task and a frozen check. A handoff or re-opened source cannot qualify.
+Measure the edit and outcome separately. Require an independent witness
+before granting exposure credit to any client.

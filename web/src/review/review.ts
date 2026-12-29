@@ -1,4 +1,4 @@
-import type { Receipt, Tone } from "../connection/contracts";
+import type { Application, Receipt, Tone } from "../connection/contracts";
 
 export type Draft = {
   id: number;
@@ -23,6 +23,7 @@ export type Detail = Draft & {
     reason?: string;
   };
   cases: {
+    application?: Application;
     id: number;
     session: number;
     client?: Receipt["client"];

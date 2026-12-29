@@ -59,6 +59,12 @@ func (a *Adapter) Next(f stream.Fields) ([]stream.Projection, error) {
 			if string(f["status"]) == "null" || f.Text("status") == "compacting" {
 				return nil, nil
 			}
+		case "thinking_tokens":
+			// Only the progress envelope observed on the same session.
+			// Unknown fields may carry other events and must leave a gap.
+			if len(f) == 6 && f.Text("uuid") != "" && f.Count("estimated_tokens") != nil && f.Count("estimated_tokens_delta") != nil {
+				return nil, nil
+			}
 		case "hook_progress":
 			return nil, nil
 		}

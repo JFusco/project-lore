@@ -10,7 +10,6 @@ import (
 
 	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
-	"github.com/JFusco/project-lore/internal/journal"
 )
 
 const (
@@ -21,9 +20,24 @@ const (
 
 var ErrStream = errors.New("invalid or oversized stream")
 
+// Reference is transient. Agent denotes the parent tool-use ID.
+type Reference struct{ Item, Agent, Target string }
+
+// Recorder lets the adapter layer work without importing its storage
+// implementation. The journal owns all access and replay decisions.
+type Recorder interface {
+	ID() int64
+	Read(context.Context) ([]event.Entry, error)
+	RecordStream(context.Context, event.Event, Reference, int64, content.Value) (event.Entry, bool, error)
+}
+
+type Source[S Recorder] interface {
+	OpenStream(context.Context, event.Source, string) (S, error)
+}
+
 type Projection struct {
 	event.Event
-	Ref   journal.Reference
+	Ref   Reference
 	Value content.Value
 }
 
@@ -41,7 +55,7 @@ type Adapter interface {
 type Notify func(session int64, entry *event.Entry) error
 
 type watcher struct {
-	session          journal.Session
+	session          Recorder
 	notify           Notify
 	previous         []event.Entry
 	position, cursor int64
@@ -65,7 +79,7 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 	return nil, err
 }
 
-func Watch(ctx context.Context, c journal.Checkout, in io.Reader, a Adapter, notify Notify) (int64, error) {
+func Watch[S Recorder](ctx context.Context, c Source[S], in io.Reader, a Adapter, notify Notify) (int64, error) {
 	limited := &io.LimitedReader{R: in, N: maxStream + 1}
 	r := bufio.NewReaderSize(limited, maxLine)
 	header, err := readLine(r)

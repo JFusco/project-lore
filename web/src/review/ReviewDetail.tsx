@@ -1,3 +1,4 @@
+import { ApplicationTrail } from "../shared/Application";
 import type { Session } from "../session/session";
 import { Producers } from "./Producers";
 import { client } from "../session/session";
@@ -29,7 +30,7 @@ function explanation(d: Detail) {
       kind[d.kind].toLowerCase() +
       " can be reviewed without a file check."
     );
-  if (d.producers)
+  if (d.client === "supervised")
     return "Each contributing case needs a separate task, failing base and change.";
   return "Only recoveries from independent tasks and revision pairs count.";
 }
@@ -129,6 +130,7 @@ export function ReviewDetail({
                       {c.origin !== "independent" && " · " + c.origin}
                     </div>
                   )}
+                  {c.application && <ApplicationTrail item={c.application} />}
                   {session ? (
                     <button
                       className="font-medium text-bui-action-focus hover:underline"
@@ -143,8 +145,9 @@ export function ReviewDetail({
                   <div className="mt-1 text-xs text-bui-muted">
                     Case {c.id}
                     {counted && !independent && (c.origin && c.origin !== "independent" ? " · Not independent" : " · Overlapping evidence")}
-                    {latest &&
-                      (d.reviewed.includes(c.id)
+                    {latest && (c.origin === "exposed"
+                      ? " · Application only"
+                      : d.reviewed.includes(c.id)
                         ? " · In version " + latest.revision
                         : " · Added since review")}
                   </div>

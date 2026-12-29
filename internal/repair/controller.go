@@ -6,7 +6,6 @@ package repair
 import (
 	"context"
 	"crypto/sha256"
-	"path/filepath"
 
 	"github.com/JFusco/project-lore/internal/evidence"
 	"github.com/JFusco/project-lore/internal/journal"
@@ -41,9 +40,30 @@ func Run(ctx context.Context, c journal.Checkout, p journal.RepairPlan, launch L
 	if err != nil {
 		return evidence.Inconclusive, err
 	}
+	return RunPrepared(ctx, ticket, launch, commit)
+}
+
+// RunPrepared finishes the original selection, including a measured
+// receiver. Launch releases the waiting writer and returns its whole
+// native stream. Never start a second client for an existing receipt.
+func RunPrepared(ctx context.Context, ticket journal.Repair, launch Launch, commit Commit) (evidence.Outcome, error) {
+	if launch == nil || commit == nil {
+		return evidence.Inconclusive, journal.ErrDenied
+	}
+	p, err := ticket.BeginLaunch(ctx)
+	if err != nil {
+		return evidence.Inconclusive, err
+	}
 	reply, err := launch(ctx)
-	if err != nil || !reply.Settled || reply.Content == nil || !filepath.IsAbs(reply.Root) ||
-		!witness(p.Client, reply.Stream, reply.Root, p.Condition.Path) {
+	var digest [32]byte
+	var native journal.NativeEdit
+	if err == nil && reply.Settled && reply.Content != nil {
+		digest = sha256.Sum256(reply.Content)
+		native, err = ticket.WitnessEdit(reply.Stream, reply.Root, digest)
+	} else {
+		err = journal.ErrCheck
+	}
+	if err != nil {
 		if e := ticket.Inconclusive(ctx); e != nil {
 			return evidence.Inconclusive, e
 		}
@@ -57,13 +77,12 @@ func Run(ctx context.Context, c journal.Checkout, p journal.RepairPlan, launch L
 		}
 		return evidence.Inconclusive, err
 	}
-	digest := sha256.Sum256(reply.Content)
 	revision, err := commit(ctx, reply.Content)
 	if err != nil {
 		return evidence.Inconclusive, err
 	}
 	return ticket.Verify(ctx, journal.Edit{
 		Production: journal.Production{Session: ticket.Session(), Case: ticket.Case(), Revision: revision},
-		Client:     p.Client, Task: p.Task, Target: p.Condition.Path, Digest: digest, Settled: true,
+		Client:     p.Client, Task: p.Task, Target: p.Condition.Path, Digest: digest, Settled: true, Native: native,
 	})
 }

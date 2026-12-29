@@ -11,8 +11,10 @@ import (
 // Only the case projection survives across revisions. Never reopen a
 // previous generation's session, observations or model messages here.
 func (c Checkout) repairEvidence(ctx context.Context, tx *sql.Tx, d Draft, lesson int64) (Draft, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT x.id,s.id,s.client,x.outcome,r.kind,r.origin,r.task,r.target,r.initial,s.revision,x.destination,r.prior_recovery
+	rows, err := tx.QueryContext(ctx, `SELECT x.id,s.id,s.client,x.outcome,r.kind,r.origin,r.task,r.target,r.initial,s.revision,x.destination,r.prior_recovery,
+ coalesce(l.id,0),coalesce(l.revision,0),coalesce(u.receiver,0),coalesce(u.action,''),coalesce(l.state,'')
  FROM cases x JOIN sessions s ON s.id=x.session LEFT JOIN repair_checks r ON r.evidence=x.id
+ LEFT JOIN applications u ON u.evidence=x.id LEFT JOIN lessons l ON l.id=u.lesson AND l.proposal=x.proposal
  WHERE x.proposal=? AND s.checkout=? AND s.source='repair' AND s.version=1 AND x.call=0
  AND s.id NOT IN (SELECT id FROM forgotten)
  AND (?3=0 OR x.id IN (SELECT evidence FROM lesson_sources WHERE lesson=?3))
@@ -26,9 +28,10 @@ func (c Checkout) repairEvidence(ctx context.Context, tx *sql.Tx, d Draft, lesso
 	var kind string
 	for rows.Next() {
 		var item Case
+		var a Application
 		var priorRecovery bool
 		var task, target, initial, base, dest []byte
-		if err = rows.Scan(&item.ID, &item.Session, &item.Client, &item.Outcome, &item.Check, &item.Origin, &task, &target, &initial, &base, &dest, &priorRecovery); err != nil {
+		if err = rows.Scan(&item.ID, &item.Session, &item.Client, &item.Outcome, &item.Check, &item.Origin, &task, &target, &initial, &base, &dest, &priorRecovery, &a.Lesson, &a.Version, &a.Receiver, &a.Action, &a.State); err != nil {
 			return Draft{}, err
 		}
 		if len(task) != 32 || len(target) != 32 || len(initial) != 32 || len(base) != 32 ||
@@ -40,7 +43,10 @@ func (c Checkout) repairEvidence(ctx context.Context, tx *sql.Tx, d Draft, lesso
 		if item.Outcome == "disputed" {
 			disputed = true
 		}
-		if !slices.Contains(d.Producers, item.Client) {
+		if a.Lesson != 0 {
+			item.Application = &a
+		}
+		if item.Origin != "exposed" && !slices.Contains(d.Producers, item.Client) {
 			d.Producers = append(d.Producers, item.Client)
 		}
 		d.Cases = append(d.Cases, item)
@@ -67,7 +73,7 @@ func (c Checkout) repairEvidence(ctx context.Context, tx *sql.Tx, d Draft, lesso
 		d.State = "pending"
 		d.Reason += " On independent tasks the target changed and the same check then passed. This does not establish the cause."
 		if kind == JSONLayout {
-			d.Suggestion = "When formatting JSON, preserve the values and key order. Use two spaces per level, end with one newline and run the layout checks again."
+			d.Suggestion = LayoutAdvice
 		} else {
 			d.Suggestion = "After editing this file, compare its committed bytes with the agreed value under the same prerequisites before marking the repair complete."
 		}
@@ -76,13 +82,14 @@ func (c Checkout) repairEvidence(ctx context.Context, tx *sql.Tx, d Draft, lesso
 }
 
 type RepairDetail struct {
-	Group       int64  `json:"group"`
-	Case        int64  `json:"case"`
-	Check       string `json:"check"`
-	Outcome     string `json:"outcome"`
-	State       string `json:"state"`
-	Explanation string `json:"explanation"`
-	Support     int    `json:"support"`
+	Application *Application `json:"application,omitempty"`
+	Group       int64        `json:"group"`
+	Case        int64        `json:"case"`
+	Check       string       `json:"check"`
+	Outcome     string       `json:"outcome"`
+	State       string       `json:"state"`
+	Explanation string       `json:"explanation"`
+	Support     int          `json:"support"`
 }
 
 func explainRepair(d Draft, item Case) string {
@@ -128,7 +135,7 @@ func (s Session) repairDetail(ctx context.Context, tx *sql.Tx) (*RepairDetail, e
 	}
 	for _, item := range d.Cases {
 		if item.Session == s.id && item.Client == s.source.Client {
-			return &RepairDetail{Group: d.ID, Case: item.ID, Check: item.Check, Outcome: item.Outcome, State: d.State, Explanation: explainRepair(d, item), Support: len(d.Support)}, nil
+			return &RepairDetail{Application: item.Application, Group: d.ID, Case: item.ID, Check: item.Check, Outcome: item.Outcome, State: d.State, Explanation: explainRepair(d, item), Support: len(d.Support)}, nil
 		}
 	}
 	return nil, ErrSchema

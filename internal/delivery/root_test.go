@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,7 +13,9 @@ import (
 	"testing"
 
 	"github.com/JFusco/project-lore/internal/event"
+	"github.com/JFusco/project-lore/internal/evidence"
 	"github.com/JFusco/project-lore/internal/journal"
+	"github.com/JFusco/project-lore/internal/repair"
 )
 
 func TestMatch(t *testing.T) {
@@ -170,6 +173,164 @@ func TestRoot(t *testing.T) {
 			if len(out) != 0 {
 				t.Fatal("repeated delivery")
 			}
+		}
+	}
+}
+
+// Start with two independent fixes. Drive the same confirmed callback
+// through the operator's native edit witness, including a wrong session.
+func TestRootOutcome(t *testing.T) {
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := t.TempDir()
+	must(os.Chmod(store, 0700))
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	must(err)
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid"}, args...)...)
+		cmd.Dir = root
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+		out, err := cmd.Output()
+		must(err)
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	reg, err := journal.OpenRegistry(ctx, store)
+	must(err)
+	defer reg.Close()
+	opts := journal.Options{Capture: true, Injection: true}
+	q := journal.Condition{Path: "state", Prerequisite: "policy", Goal: "Check JSON formatting."}
+	must(os.WriteFile(filepath.Join(root, "policy"), []byte("one"), 0600))
+	git("add", "policy")
+	put := func(b []byte) { must(os.WriteFile(filepath.Join(root, q.Path), b, 0600)); git("add", q.Path) }
+	var c journal.Checkout
+	var original string
+	base := func(n string) {
+		put([]byte("[" + n + "]"))
+		git("commit", "-qm", "test: failing input")
+		original = git("rev-parse", "HEAD")
+		c, err = reg.Enroll(ctx, root, opts)
+		must(err)
+	}
+	publish := func(_ context.Context, b []byte) ([32]byte, error) {
+		put(b)
+		child := git("commit-tree", git("write-tree"), "-p", original, "-m", "test: format")
+		raw, err := hex.DecodeString(child)
+		must(err)
+		git("update-ref", "HEAD", child, original)
+		return sha256.Sum256(raw), nil
+	}
+	for i, client := range []string{"codex-cli", "claude-code"} {
+		n := string(rune('1' + i))
+		base(n)
+		p := journal.RepairPlan{Client: client, Task: n, Condition: q, Check: journal.JSONLayout, Origin: "independent"}
+		ticket, err := c.PrepareRepair(ctx, p)
+		must(err)
+		fixed := []byte("[\n  " + n + "\n]\n")
+		child, err := publish(ctx, fixed)
+		must(err)
+		got, err := ticket.Verify(ctx, journal.Edit{Production: journal.Production{Session: ticket.Session(), Case: ticket.Case(), Revision: child}, Client: client, Task: n, Target: q.Path, Settled: true, Digest: sha256.Sum256(fixed)})
+		must(err)
+		if got != evidence.Recovered {
+			t.Fatal(got)
+		}
+	}
+	base("3")
+	drafts, err := c.Drafts(ctx, 0, false)
+	must(err)
+	if len(drafts) != 1 {
+		t.Fatal(len(drafts))
+	}
+	d, err := c.ReviewDetail(ctx, drafts[0].ID)
+	must(err)
+	lesson, err := c.Decide(ctx, d.ID, journal.Decision{Action: "approve", Review: d.Review, Text: journal.LayoutAdvice})
+	must(err)
+	const prompt = "Check the JSON layout."
+	l := Launch{Client: "codex-cli", Root: root, IsolatedRoot: true, SyntheticFixture: true, Prompt: prompt, Policy: journal.EnvelopePolicy{Inline: true, Limit: 1000}}
+	routes := []Route{{Phrase: prompt, Intent: journal.Intent{Rules: []journal.PromptRule{{Check: journal.JSONLayout, Condition: q}}}}}
+	for _, id := range []string{"late", "wrong", "qualified"} {
+		raw := func(name string, more ...string) []byte {
+			f := map[string]string{"cwd": root, "session_id": id, "hook_event_name": name}
+			for i := 0; i < len(more); i += 2 {
+				f[more[i]] = more[i+1]
+			}
+			b, err := json.Marshal(f)
+			must(err)
+			return b
+		}
+		r, err := Start(ctx, c, l, routes, raw("SessionStart", "source", "startup"))
+		must(err)
+		body, err := r.Hook(ctx, raw("UserPromptSubmit", "prompt", prompt, "turn_id", "first"))
+		must(err)
+		var reply struct {
+			HookSpecificOutput struct{ AdditionalContext string }
+		}
+		must(json.Unmarshal(body, &reply))
+		if _, err := r.PrepareOutcome(ctx, id); !errors.Is(err, journal.ErrDenied) {
+			t.Fatal("before confirmation", err)
+		}
+		must(r.Confirm(ctx, journal.FirstRequest{Client: l.Client, Native: id, Turn: "first", Number: 1, Copies: 1, BeforeAction: true, Context: reply.HookSpecificOutput.AdditionalContext, PromptDigest: sha256.Sum256([]byte(prompt))}))
+		if id == "late" {
+			_, err = r.Hook(ctx, raw("PreToolUse"))
+			must(err)
+			if _, err := r.PrepareOutcome(ctx, id); !errors.Is(err, journal.ErrDenied) {
+				t.Fatal("late action", err)
+			}
+			continue
+		}
+		ticket, err := r.PrepareOutcome(ctx, id)
+		must(err)
+		if _, err := r.PrepareOutcome(ctx, id); !errors.Is(err, journal.ErrDenied) {
+			t.Fatal("second reservation", err)
+		}
+		input := "4"
+		if id == "wrong" {
+			input = "3"
+		}
+		calls := 0
+		launch := func(context.Context) (repair.Result, error) {
+			calls++
+			return repair.Result{Root: "/work", Settled: true, Stream: []byte(`{"type":"thread.started","thread_id":"qualified"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"type":"file_change","id":"x","status":"in_progress","changes":[{"kind":"update","path":"state"}]}}
+{"type":"item.completed","item":{"type":"file_change","id":"x","status":"completed","changes":[{"kind":"update","path":"state"}]}}
+{"type":"turn.completed"}`), Initial: sha256.Sum256([]byte("[" + input + "]")), Content: []byte("[\n  4\n]\n")}, nil
+		}
+		got, err := repair.RunPrepared(ctx, ticket, launch, publish)
+		if _, again := repair.RunPrepared(ctx, ticket, launch, publish); !errors.Is(again, journal.ErrDenied) || calls != 1 {
+			t.Fatal("writer replay", again, calls)
+		}
+		if id == "wrong" {
+			if got != evidence.Inconclusive || !errors.Is(err, journal.ErrCheck) || git("rev-parse", "HEAD") != original {
+				t.Fatal("wrong native session", got, err)
+			}
+			detail, err := c.ReviewDetail(ctx, d.ID)
+			must(err)
+			if item := detail.Cases[2].Application; item == nil || item.Action != "unknown" {
+				t.Fatal(item)
+			}
+			base("4")
+			continue
+		}
+		must(err)
+		if got != evidence.Recovered {
+			t.Fatal(got)
+		}
+		fresh, err := reg.Enroll(ctx, root, opts)
+		must(err)
+		detail, err := fresh.ReviewDetail(ctx, d.ID)
+		must(err)
+		if len(detail.Cases) != 4 || len(detail.Support) != 2 {
+			t.Fatal("feedback into source evidence")
+		}
+		if item := detail.Cases[3].Application; item == nil || item.Action != "matched" || item.Lesson != lesson.ID {
+			t.Fatal(item)
 		}
 	}
 }

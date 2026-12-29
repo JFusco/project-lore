@@ -86,6 +86,10 @@ func (s Session) RecordCallback(ctx context.Context, h Callback) error {
 	})
 }
 
+func (s Session) callbackKey(turn, kind, agent, item string) []byte {
+	return s.parent.rule("callback-position-v1", strconv.FormatInt(s.id, 10), turn, kind, agent, item)
+}
+
 func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Event, error) {
 	e := event.Event{Version: 1, Kind: h.Kind, Op: h.Op, Result: h.Result}
 	switch h.Kind {
@@ -105,7 +109,7 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 		return e, err
 	}
 	key := func(kind, agent, item string) []byte {
-		return s.parent.rule("callback-position-v1", strconv.FormatInt(s.id, 10), h.Turn, kind, agent, item)
+		return s.callbackKey(h.Turn, kind, agent, item)
 	}
 	var owner int64
 	lookup := `SELECT turn FROM callback_positions WHERE session=? AND identifier=?`
@@ -113,14 +117,27 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 		err := tx.QueryRowContext(ctx, lookup, s.id, key("turn.started", "", "")).Scan(&owner)
 		if errors.Is(err, sql.ErrNoRows) {
 			// The callback identifies the task but cannot establish a position.
-			// Commit only the invalidation, without inventing a turn or cursor.
+			// A missing callback has no sequence we can reconcile. Keep a
+			// single marker per receiver until retirement. Later callbacks
+			// remain recordable without inventing an observation or cursor.
+			inserted, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO receiver_gaps(session)
+ SELECT session FROM first_requests WHERE session=?`, s.id)
+			if err != nil {
+				return e, err
+			}
+			if n, err := inserted.RowsAffected(); err != nil {
+				return e, err
+			} else if n != 0 {
+				if err := trim(ctx, tx, s.parent.registry.limit, s.id); err != nil {
+					return e, err
+				}
+			}
 			if s.parent.handoffEnabled() {
 				if _, err = tx.ExecContext(ctx, "UPDATE handoff_heads SET dirty=1 WHERE task=(SELECT task FROM attempts WHERE session=?)", s.id); err != nil {
 					return e, err
 				}
-				return e, errMissingPrefix
 			}
-			return e, ErrGap
+			return e, errMissingPrefix
 		}
 		if err != nil {
 			return e, err

@@ -148,10 +148,10 @@ func (v Verification) Verify(ctx context.Context, w Production) (evidence.Outcom
 	if err := v.claim(ctx, w); err != nil {
 		return evidence.Inconclusive, err
 	}
-	return v.inspect(ctx, w, [32]byte{})
+	return v.inspect(ctx, w, [32]byte{}, NativeEdit{})
 }
 
-func (v Verification) inspect(ctx context.Context, w Production, digest [32]byte) (evidence.Outcome, error) {
+func (v Verification) inspect(ctx context.Context, w Production, digest [32]byte, native NativeEdit) (evidence.Outcome, error) {
 	c := v.base
 	outcome := evidence.Inconclusive
 	err := c.registry.update(ctx, func(tx *sql.Tx) error {
@@ -202,6 +202,9 @@ func (v Verification) inspect(ctx context.Context, w Production, digest [32]byte
 			outcome = evidence.Compare(v.before, after, []byte(v.q.Expected))
 		}
 		_, err = tx.ExecContext(ctx, "UPDATE cases SET outcome=?,destination=? WHERE id=?", string(outcome), id.Revision[:], v.id)
+		if err == nil && v.check != nil && v.check.application != nil && native.ticket == v.check && native.digest == digest {
+			return v.check.application.record(ctx, tx, v.id, native, outcome)
+		}
 		return err
 	})
 	if err != nil {
