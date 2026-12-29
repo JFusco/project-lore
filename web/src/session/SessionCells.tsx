@@ -6,7 +6,7 @@ export function SessionCells({ s }: { s: Session }) {
     <>
       <Cell
         name={title(s)}
-        sub={
+        sub={s.repair ? s.display + " · Supervised repair" :
           (s.title ? s.display + " · " : "") +
           (s.attempt ? "Task " + s.attempt.task.toString(36) + " · " : "") +
           (s.attempt?.desktop ? "Manual check" : n + (n === 1 ? " event" : " events")) +
@@ -38,7 +38,9 @@ export function SessionHeading({ s }: { s: Session }) {
       <div className="meta">
         <Agent s={s} />
         <Project s={s} compact />
-        {s.attempt?.desktop ? (
+        {s.repair ? (
+          <span>Supervised repair · {s.display}</span>
+        ) : s.attempt?.desktop ? (
           <span>Manual check · Session {s.id}</span>
         ) : (
           <>

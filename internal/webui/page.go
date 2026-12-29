@@ -18,6 +18,7 @@ type Page struct {
 }
 
 type session struct {
+	Repair     *journal.RepairDetail   `json:"repair,omitempty"`
 	Attempt    *journal.Attempt        `json:"attempt,omitempty"`
 	Links      []journal.CheckLink     `json:"checks,omitempty"`
 	ID         int64                   `json:"id"`
@@ -52,6 +53,25 @@ func recent(checkout journal.Checkout) Load {
 			s.Status, s.Tone = label(s.Snapshot)
 			if r.Attempt != nil {
 				s.Status, s.Tone = attemptLabel(r.Attempt, s.Snapshot)
+			}
+			if r.Repair != nil {
+				s.Repair = r.Repair
+				s.Title = "Exact file check"
+				if r.Repair.Check == journal.JSONLayout {
+					s.Title = "JSON layout check"
+				}
+				switch r.Repair.Outcome {
+				case "verified_recovery":
+					s.Status, s.Tone = "Verified recovery", "good"
+				case "failure_persisted":
+					s.Status, s.Tone = "Failure persisted", "bad"
+				case "unchanged":
+					s.Status, s.Tone = "Unchanged", "muted"
+				case "baseline_failed":
+					s.Status, s.Tone = "Baseline failed", "warn"
+				default:
+					s.Status, s.Tone = "Inconclusive", "muted"
+				}
 			}
 			s.Values = r.Values
 			p.Sessions = append(p.Sessions, s)

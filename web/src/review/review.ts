@@ -3,7 +3,9 @@ import type { Receipt, Tone } from "../connection/contracts";
 export type Draft = {
   id: number;
   kind: "recovery" | "decision" | "correction";
-  client: Receipt["client"];
+  client: Receipt["client"] | "supervised";
+  producers?: Receipt["client"][];
+  suggestion?: string;
   state: string;
   summary: string;
   reason: string;
@@ -20,7 +22,15 @@ export type Detail = Draft & {
     advice?: string;
     reason?: string;
   };
-  cases: { id: number; session: number; call?: number; outcome: string }[];
+  cases: {
+    id: number;
+    session: number;
+    client?: Receipt["client"];
+    check?: string;
+    origin?: string;
+    call?: number;
+    outcome: string;
+  }[];
   reviewed: number[];
 };
 

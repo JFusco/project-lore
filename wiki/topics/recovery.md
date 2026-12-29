@@ -41,3 +41,9 @@ appearing proves native turn identity, authorship or process exit.
 For a change of CLI, follow the [selected handoff](./handoff.md) rules before continuing.
 
 [Imported history](seeding.md) can provide examples for inspection. It cannot settle a missing receipt or an uncertain effect.
+
+## Supervised repair checks
+
+The [repair controller](../journal/2026-12-29-supervised-repairs.md) requires an approved failing base, a native target match and the trusted writer's own commit. Spend the direct child check once. Keep persistent failures separate from recoveries. A fresh grant can show case summaries without reopening a previous session.
+
+For the JSON layout rule, preserve all data tokens and the same prerequisite while allowing different targets across tasks. Assign repeated changes to their first occurrence before matching tasks to failing bases. Handed-off or advice-exposed attempts cannot supply independent support. Only a reviewed version can be recalled.

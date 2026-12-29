@@ -16,7 +16,7 @@ func scanLesson(row interface{ Scan(...any) error }) (Lesson, error) {
 	if err != nil {
 		return Lesson{}, err
 	}
-	if !ValidProposalText(l.Topic) || (l.Client != "codex-cli" && l.Client != "claude-code") {
+	if !ValidProposalText(l.Topic) || (l.Client != "codex-cli" && l.Client != "claude-code" && l.Client != "supervised") {
 		return Lesson{}, ErrSchema
 	}
 	switch l.State {

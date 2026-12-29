@@ -10,6 +10,9 @@ import (
 )
 
 type Case struct {
+	Client  string `json:"client,omitempty"`
+	Check   string `json:"check,omitempty"`
+	Origin  string `json:"origin,omitempty"`
 	ID      int64  `json:"id"`
 	Session int64  `json:"session"`
 	Call    int64  `json:"call,omitempty"`
@@ -17,18 +20,20 @@ type Case struct {
 }
 
 type Draft struct {
-	ID        int64   `json:"id"`
-	Client    string  `json:"client"`
-	Kind      string  `json:"kind"`
-	State     string  `json:"state"`
-	Summary   string  `json:"summary"`
-	Reason    string  `json:"reason"`
-	Objection string  `json:"objection,omitempty"`
-	Failures  []int64 `json:"persistent_failures"`
-	Support   []int64 `json:"support"`
-	Cases     []Case  `json:"cases,omitempty"`
-	Review    string  `json:"review,omitempty"`
-	Latest    *Lesson `json:"latest,omitempty"`
+	Producers  []string `json:"producers,omitempty"`
+	Suggestion string   `json:"suggestion,omitempty"`
+	ID         int64    `json:"id"`
+	Client     string   `json:"client"`
+	Kind       string   `json:"kind"`
+	State      string   `json:"state"`
+	Summary    string   `json:"summary"`
+	Reason     string   `json:"reason"`
+	Objection  string   `json:"objection,omitempty"`
+	Failures   []int64  `json:"persistent_failures"`
+	Support    []int64  `json:"support"`
+	Cases      []Case   `json:"cases,omitempty"`
+	Review     string   `json:"review,omitempty"`
+	Latest     *Lesson  `json:"latest,omitempty"`
 }
 
 func available(err error) error {
@@ -59,6 +64,9 @@ func (c Checkout) draftEvidence(ctx context.Context, tx *sql.Tx, id, lesson int6
 	if version != 1 || !ValidProposalText(d.Summary) || !ValidProposalText(d.Reason) ||
 		(d.Objection != "" && !ValidProposalText(d.Objection)) {
 		return Draft{}, ErrSchema
+	}
+	if d.Client == "supervised" && d.Kind == "recovery" {
+		return c.repairEvidence(ctx, tx, d, lesson)
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT c.id,c.session,c.call,c.outcome,s.source,s.version,t.task,s.revision,c.destination
 		FROM cases c JOIN sessions s ON s.id=c.session

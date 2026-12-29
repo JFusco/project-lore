@@ -178,6 +178,8 @@ is outside the evidence and recovery contracts.
 
 ## Independent checks and drafts
 
+For qualified client edits use [supervised repair checks](repairs.md). The operator integration checks the failed base before dispatch. The following manual import workflow remains separate.
+
 Use `lore demo --checks` for a self-contained example. For a durable
 check use an explicitly imported synthetic Claude Code stream containing
 one successful file write to the target in a completed turn. The denied
