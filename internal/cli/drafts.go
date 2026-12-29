@@ -41,6 +41,9 @@ func printDrafts(w io.Writer, drafts []journal.Draft, machine bool) error {
 			continue
 		}
 		fmt.Fprintf(&buf, "  %s\n", d.Reason)
+		if d.Suggestion != "" {
+			fmt.Fprintf(&buf, "  Suggested advice · %s\n", d.Suggestion)
+		}
 		if d.Latest != nil {
 			fmt.Fprintf(&buf, "  Latest · lesson %d · revision %d · %s\n", d.Latest.ID, d.Latest.Revision, d.Latest.State)
 			if d.Latest.Advice != "" {
@@ -61,6 +64,9 @@ func printDrafts(w io.Writer, drafts []journal.Draft, machine bool) error {
 		}
 		for _, item := range d.Cases {
 			fmt.Fprintf(&buf, "  Case %d · session %d", item.ID, item.Session)
+			if item.Check != "" {
+				fmt.Fprintf(&buf, " · %s · %s · %s", item.Client, item.Check, item.Origin)
+			}
 			if item.Call > 0 {
 				fmt.Fprintf(&buf, " · call %d", item.Call)
 			}

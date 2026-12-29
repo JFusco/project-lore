@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { ChevronRight, Inbox } from "lucide-react";
 import type { Session } from "../session/session";
-import { Agent, Status } from "../shared/Cells";
+import { Producers } from "./Producers";
+import { Status } from "../shared/Cells";
 import { status } from "./review";
 import { useReview } from "./useReview";
 import { ReviewDetail } from "./ReviewDetail";
@@ -104,7 +105,7 @@ export function ReviewPage({ demo, link, sessions, onSession }: Props) {
                           className="block w-full border-t border-(--line) px-5 py-4 text-left wrap-anywhere hover:bg-(--soft) focus-visible:-outline-offset-2 aria-[current=true]:bg-bui-selected"
                         >
                           <span className="flex items-center justify-between gap-2">
-                            <Agent s={item} />
+                            <Producers draft={item} />
                             <Status {...status(item.state)} />
                           </span>
                           <span className="mt-2 flex items-center justify-between gap-3 font-medium">

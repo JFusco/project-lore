@@ -131,6 +131,7 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
        +(SELECT COALESCE(sum(length(body)),0) FROM display_values)
        +(SELECT coalesce(sum(length(context)+coalesce(length(request),0)+coalesce(length(reply),0)),0) FROM exchanges)
        +(SELECT COALESCE(sum(length(CAST(summary||reason||objection AS BLOB))),0) FROM proposals)
+       +(SELECT count(*)*160 FROM repair_checks)
        +(SELECT COALESCE(sum(length(CAST(value AS BLOB))),0) FROM lessons)
        -? FROM sessions`, limit).Scan(&excess); err != nil {
 			return err
@@ -139,7 +140,9 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
 			break
 		}
 		var id int64
-		if err := tx.QueryRowContext(ctx, "SELECT id FROM sessions WHERE size>0 ORDER BY created,id LIMIT 1").Scan(&id); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM sessions s WHERE size>0
+    OR EXISTS(SELECT 1 FROM cases x JOIN repair_checks r ON r.evidence=x.id WHERE x.session=s.id)
+    ORDER BY created,id LIMIT 1`).Scan(&id); err != nil {
 			return err
 		}
 		if err := retire(ctx, tx, "id=?", id); err != nil {

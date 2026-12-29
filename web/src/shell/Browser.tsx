@@ -5,6 +5,7 @@ import { ReviewPage } from "../review/ReviewPage";
 import type { CheckLink, Page } from "../connection/contracts";
 import { sessions, title, client, type Session } from "../session/session";
 import { SessionCells, SessionHeading } from "../session/SessionCells";
+import { RepairEvidence } from "../session/RepairEvidence";
 import { Exchange } from "../session/Exchange";
 import { ToolCoverage } from "../session/ToolCoverage";
 import { ToolCells, toolCalls } from "../session/ToolCalls";
@@ -162,6 +163,13 @@ export function Browser({ data }: { data: Page }) {
             <SessionHeading s={selected} />
           </div>
         )}
+        {selected?.repair ? (
+          <RepairEvidence repair={selected.repair} onReview={() => {
+            switchTab("Review");
+            openReview(selected.repair);
+          }} />
+        ) : (
+          <>
         {selected && <Exchange key={selected.id} s={selected} />}
         {selected && callsOnly && (
           <ToolCoverage key={"coverage-" + selected.id} s={selected} />
@@ -301,6 +309,8 @@ export function Browser({ data }: { data: Page }) {
             </div>
           )}
         </footer>
+          </>
+        )}
       </main>
       {event && (
         <EventDrawer

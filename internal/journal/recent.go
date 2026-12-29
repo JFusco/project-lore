@@ -9,6 +9,7 @@ import (
 )
 
 type History struct {
+	Repair     *RepairDetail
 	Attempt    *Attempt
 	Links      []CheckLink
 	Source     event.Source
@@ -33,15 +34,16 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
                 COALESCE((SELECT received_ms FROM observations WHERE session=sessions.id ORDER BY seq DESC LIMIT 1),created) AS observed_ms,
                 (SELECT received_ms FROM exchange_activity WHERE session=sessions.id) AS exchange_ms
               FROM sessions
-              WHERE checkout=? AND revision=? AND ((client=? AND source=? AND version=?) OR (client=? AND source=? AND version=?)
+              WHERE checkout=? AND ((revision=? AND ((client=? AND source=? AND version=?) OR (client=? AND source=? AND version=?)
                 OR (source='probe' AND client='codex-desktop' AND version=1)
                 OR (source='live' AND version=1 AND client IN ('codex-cli','claude-code','codex-desktop')))
+              AND COALESCE((SELECT generation FROM session_grants WHERE session=sessions.id),0)=?)
+                OR (? AND source='repair' AND version=1 AND EXISTS(SELECT 1 FROM cases x JOIN repair_checks r ON r.evidence=x.id WHERE x.session=sessions.id)))
               AND id NOT IN (SELECT id FROM forgotten)
-              AND COALESCE((SELECT generation FROM session_grants WHERE session=sessions.id),0)=?
             )
             SELECT id,client,source,version,max(observed_ms,coalesce(exchange_ms,observed_ms)) AS received_ms
             FROM eligible ORDER BY received_ms DESC,created DESC,id DESC LIMIT ?`,
-			c.checkout, c.identity.Revision[:], codex.Client, codex.Transport, codex.Version, claude.Client, claude.Transport, claude.Version, c.generation, maxSessions+1)
+			c.checkout, c.identity.Revision[:], codex.Client, codex.Transport, codex.Version, claude.Client, claude.Transport, claude.Version, c.generation, c.generation != 0 && c.options.Capture, maxSessions+1)
 		if err != nil {
 			return err
 		}
@@ -68,6 +70,14 @@ func (c Checkout) Recent(ctx context.Context) ([]History, bool, error) {
 				break
 			}
 
+			if s.source.Transport == "repair" {
+				detail, err := s.repairDetail(ctx, tx)
+				if err != nil {
+					return err
+				}
+				result = append(result, History{Repair: detail, Source: s.source, ID: s.id, ReceivedMS: s.receivedMS})
+				continue
+			}
 			if err := s.checkObservationSize(ctx, tx); err != nil {
 				return err
 			}

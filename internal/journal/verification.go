@@ -3,6 +3,7 @@ package journal
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 
 	"github.com/JFusco/project-lore/internal/event"
@@ -14,6 +15,7 @@ import (
 // It has no wire representation and cannot be resumed after a crash.
 type Verification struct {
 	base         Checkout
+	check        *repairCheck
 	anchor       project.Anchor
 	session, id  int64
 	rule, before []byte
@@ -71,7 +73,7 @@ func (c Checkout) PrepareVerification(ctx context.Context, session, id int64, q 
 
 // Production is supplied ONLY by the trusted task controller from its own
 // commit operation. Never derive this receipt from HEAD, an import, a hook,
-// or an agent assertion. No live writer is connected.
+// or an agent assertion. A supervised repair also requires its bound edit receipt.
 type Production struct {
 	Session, Case int64
 	Revision      [32]byte
@@ -140,9 +142,16 @@ func (v Verification) claim(ctx context.Context, w Production) error {
 // Verify returns only a verdict. Ordinary checkout access never advances.
 // No second callback, including one after an I/O error, may read a blob.
 func (v Verification) Verify(ctx context.Context, w Production) (evidence.Outcome, error) {
+	if v.check != nil {
+		return evidence.Inconclusive, ErrDenied
+	}
 	if err := v.claim(ctx, w); err != nil {
 		return evidence.Inconclusive, err
 	}
+	return v.inspect(ctx, w, [32]byte{})
+}
+
+func (v Verification) inspect(ctx context.Context, w Production, digest [32]byte) (evidence.Outcome, error) {
 	c := v.base
 	outcome := evidence.Inconclusive
 	err := c.registry.update(ctx, func(tx *sql.Tx) error {
@@ -165,8 +174,12 @@ func (v Verification) Verify(ctx context.Context, w Production) (evidence.Outcom
 		if _, err = head.Parent(ctx, c.identity.Revision[:]); err != nil {
 			return err
 		}
+		bound := v.rule
+		if v.check != nil {
+			bound = v.check.condition
+		}
 		key, err := v.q.key(ctx, c, head)
-		if err != nil || !bytes.Equal(key, v.rule) {
+		if err != nil || !bytes.Equal(key, bound) {
 			return ErrCheck
 		}
 		after, err := head.File(ctx, v.q.Path)
@@ -180,7 +193,14 @@ func (v Verification) Verify(ctx context.Context, w Production) (evidence.Outcom
 		if err != nil || end != child {
 			return ErrDenied
 		}
-		outcome = evidence.Compare(v.before, after, []byte(v.q.Expected))
+		if v.check != nil && sha256.Sum256(after) != digest {
+			return ErrCheck
+		}
+		if v.check != nil && v.check.suite {
+			outcome = v.check.layout.Compare(v.before, after)
+		} else {
+			outcome = evidence.Compare(v.before, after, []byte(v.q.Expected))
+		}
 		_, err = tx.ExecContext(ctx, "UPDATE cases SET outcome=?,destination=? WHERE id=?", string(outcome), id.Revision[:], v.id)
 		return err
 	})

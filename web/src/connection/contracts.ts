@@ -71,6 +71,15 @@ export type ModelExchange = {
   reply: ModelMessage;
 };
 export type Receipt = {
+  repair?: {
+    group: number;
+    case: number;
+    check: "exact-v1" | "json-layout-v1";
+    outcome: string;
+    state: string;
+    explanation: string;
+    support: number;
+  };
   attempt?: {
     task: number;
     id: number;

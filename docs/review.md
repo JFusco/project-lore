@@ -33,7 +33,7 @@ printf '{"v":1,"review":"%s","advice":"Keep prices in cents until display."}\n' 
   lore draft approve --id "$GROUP" --stdin
 ```
 
-Only a human reviewer supplies the advice. To reject a pending group,
+For a [supervised repair](repairs.md), the approval editor starts with a suggestion. Only the human reviewer decides what to approve. To reject a pending group,
 use `draft reject` with `reason` in place of `advice`. A stale decision
 fails. Inspect the group again if a case, decision or checkout changed.
 Retrying the identical decision after losing its receipt can return the

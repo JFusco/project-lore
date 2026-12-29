@@ -26,6 +26,8 @@ These numbers identify review units independently of GitHub PR numbers. Start lo
 | 19 · [Checkpoint storage](handoff.md) | Commit structured progress and a generation together. Share read-only previews over stdio | Check competing writers, crash recovery, stale grants, expiry and deletion. |
 | 20 · [Cross-client offers](handoff.md#offer-once) | Offer a selected task once in either disposable CLI direction | Require fresh reconciliation and explicit Continue. Block drift, unrelated work and replay. Keep ordinary launches and unqualified Desktop routes off. |
 | [Selected history](seeding.md) | Preview, import and inspect local conversations in Sessions | Check project isolation, both review workflows, resumption, overlap, deletion and exclusion from live evidence. |
+| 21 · [Verify repairs](repairs.md) | Bind an isolated CLI edit to an exact file or a fixed layout suite | Verify one witnessed child. Reject unrelated targets, unresolved writers and replay. |
+| 22 · [Generate candidates](repairs.md#inspect-the-result) | Group distinct recoveries for an editable suggestion | Show sources and conflicting evidence. Withhold recall until a human approves the current draft. |
 
 ## Decisions to preserve
 

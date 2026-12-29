@@ -1,5 +1,7 @@
 import type { Session } from "../session/session";
-import { Agent, Status } from "../shared/Cells";
+import { Producers } from "./Producers";
+import { client } from "../session/session";
+import { Status } from "../shared/Cells";
 import { kind, outcome, status, type Detail } from "./review";
 import { DecisionDialog } from "./DecisionDialog";
 
@@ -27,6 +29,8 @@ function explanation(d: Detail) {
       kind[d.kind].toLowerCase() +
       " can be reviewed without a file check."
     );
+  if (d.producers)
+    return "Each contributing case needs a separate task, failing base and change.";
   return "Only recoveries from independent tasks and revision pairs count.";
 }
 
@@ -42,7 +46,7 @@ export function ReviewDetail({
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 text-bui-label">
-        <Agent s={d} />
+        <Producers draft={d} />
         <span className="text-bui-muted">
           {kind[d.kind]}
           {!demo && " · This checkout"}
@@ -53,6 +57,15 @@ export function ReviewDetail({
       </div>
       <h2 className="mt-5 text-[22px]">{d.summary}</h2>
       <p className="mt-2 leading-relaxed text-bui-muted">{d.reason}</p>
+      {d.suggestion && !latest && (
+        <section className="mt-5 rounded-bui-control bg-(--soft) p-4">
+          <h3 className="text-sm font-semibold">Suggested advice</h3>
+          <p className="mt-2 leading-relaxed">{d.suggestion}</p>
+          <p className="mt-2 text-xs text-bui-muted">
+            Edit before approval. Only approved advice is available for recall.
+          </p>
+        </section>
+      )}
       {latest && (
         <section className="mt-5 rounded-bui-control bg-(--soft) p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -92,7 +105,7 @@ export function ReviewDetail({
         <div className="mt-3 max-h-80 overflow-y-auto rounded-bui-control border border-(--line)">
           {d.cases.map((c) => {
             const session = sessions.find(
-              (s) => s.id === c.session && s.client === d.client,
+              (s) => s.id === c.session && s.client === (c.client ?? d.client),
             );
             const independent =
               d.support?.includes(c.id) ||
@@ -110,6 +123,12 @@ export function ReviewDetail({
                 }
               >
                 <div className="min-w-0">
+                  {c.client && (
+                    <div className="mb-1 text-xs text-bui-muted">
+                      {client({ client: c.client })} · {c.check}
+                      {c.origin !== "independent" && " · " + c.origin}
+                    </div>
+                  )}
                   {session ? (
                     <button
                       className="font-medium text-bui-action-focus hover:underline"
@@ -123,7 +142,7 @@ export function ReviewDetail({
                   {c.call && <span> · Call {c.call}</span>}
                   <div className="mt-1 text-xs text-bui-muted">
                     Case {c.id}
-                    {counted && !independent && " · Overlapping evidence"}
+                    {counted && !independent && (c.origin && c.origin !== "independent" ? " · Not independent" : " · Overlapping evidence")}
                     {latest &&
                       (d.reviewed.includes(c.id)
                         ? " · In version " + latest.revision

@@ -31,7 +31,7 @@ export function DecisionDialog({
   function start(action: Choice["action"]) {
     if (!draft.review) return;
     choose({ action, review: draft.review });
-    edit("");
+    edit(action === "approve" ? draft.suggestion ?? "" : "");
     report("");
     dialog.current?.showModal();
   }
