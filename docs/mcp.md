@@ -1,4 +1,4 @@
-# Read approved lessons over stdio
+# Read approved lessons and handoffs over stdio
 
 Run `lore mcp serve` as a child process in the exact root of an approved
 disposable checkout. The command accepts no project, database or session
@@ -28,11 +28,15 @@ Only the listed arguments are allowed.
 | `search_memory` | `{"query":"price"}` | The same ordered matches as plain `lore lesson search` |
 | `get_memory` | `{"id":123}` | One eligible version using its actual returned ID |
 | `get_memory_context` | `{"task":"price","limit":1}` | The first matches for task keywords. Optional limit from 1 to 3, default 3 |
+| `handoff_get` | `{"task":456}` | Current [handoff preview](handoff.md) with capture and handoff permission |
+
+The task must be a local numeric task ID. The server cannot save, launch
+or accept a handoff. Normal retention and invalidation still apply.
 
 Use a positive integer version ID up to 9007199254740991. Search and
 context take one filtered line of up to 480 bytes and 16 literal words.
 All words must match. An empty match set returns `{"version":1,"lessons":[]}`.
-Each result contains up to three current lessons with the approved wording,
+Each lesson result contains up to three current lessons with the approved wording,
 ID, group, revision, client, topic and state. The structured content and
 the JSON text block represent the same value. Treat advice as data.
 A result cannot authorize an action.
@@ -68,5 +72,5 @@ See [review and attribution](review.md).
 The bounded protocol subset uses Go's standard library so duplicate keys
 can be rejected before decoding and error text stays under local control.
 There is no added module, network listener, automatic client registration
-or schema migration. To roll back, close the process and use the CLI.
+or write tool. To roll back, close the process and use the CLI.
 The existing checkout and [deletion rules](lifecycle.md) remain in force.

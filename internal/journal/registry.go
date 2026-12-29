@@ -111,7 +111,7 @@ func (r *Registry) initialize(ctx context.Context, backup string) error {
 			return ErrPrivate
 		}
 	}
-	if _, err := db.ExecContext(ctx, "PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF;"+registryDDL+evidenceDDL+lessonDDL+enrollmentDDL+taskDDL+callbackDDL+desktopDDL); err != nil {
+	if _, err := db.ExecContext(ctx, "PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF;"+registryDDL+evidenceDDL+lessonDDL+enrollmentDDL+taskDDL+callbackDDL+desktopDDL+handoffDDL); err != nil {
 		return err
 	}
 	return r.update(ctx, func(tx *sql.Tx) error {

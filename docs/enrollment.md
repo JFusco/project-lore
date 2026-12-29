@@ -26,7 +26,7 @@ generation for up to 24 hours. All choices default off.
 | `--capture` | Operator-supplied imports, staging and disposable callbacks, metadata only by default |
 | `--text` | Optional filtered display values when capture and `watch --details` are also selected |
 | `--conversations` | With capture, retain selected filtered prompt and response text for [task attempts](observations.md#task-journal). Independent of import display values. |
-| `--handoff` | Records permission for future offers. No sender is connected. |
+| `--handoff` | With capture, permit [selected handoffs](handoff.md) in isolated operator-controlled CLI launches. |
 | `--injection` | Eligible version lookup for the opt-in fixture receiver |
 
 Explicit `lore lesson search` and `lore lesson show` commands and a manually

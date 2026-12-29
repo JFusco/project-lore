@@ -20,6 +20,7 @@ const usage = `Usage: lore doctor|replay [--json]
        lore demo [--checks|--effectiveness [--stdin]] [--json]
        lore capture --help
        lore desktop --help
+       lore handoff --help
        lore enrollment --help
        lore project approve|status [--json]
        lore project forget --confirm [--json]
@@ -81,6 +82,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 	case errors.Is(err, stream.ErrStream):
 		fmt.Fprintln(diagnostics, "Invalid or oversized client stream.")
 		return 2
+	case errors.Is(err, journal.ErrStale):
+		fmt.Fprintln(diagnostics, "Handoff changed or unavailable. Check the current task and generation.")
 	case errors.Is(err, journal.ErrConflict):
 		fmt.Fprintln(diagnostics, "Conflicting observation. Inspect the saved session.")
 	case errors.Is(err, project.ErrMarkerConflict):
@@ -116,6 +119,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "mcp" {
 		return mcpCommand(ctx, rest, in, out)
+	}
+	if cmd == "handoff" {
+		return handoffCommand(ctx, rest, in, out)
 	}
 	if cmd == "desktop" {
 		return desktopCommand(ctx, rest, out)

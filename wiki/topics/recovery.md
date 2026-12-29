@@ -37,3 +37,5 @@ inspection without counting as another repair.
 preserve one local task and one observed change across restarts. The
 operator can report pressing Stop. Neither this report nor a directory
 appearing proves native turn identity, authorship or process exit.
+
+For a change of CLI, follow the [selected handoff](./handoff.md) rules before continuing.
