@@ -22,6 +22,22 @@ func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
 	}
 	defer tx.Rollback()
 	now := r.now()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM checkpoints WHERE expires<=?", now.UnixMilli()); err != nil {
+		return err
+	}
+	// An expired offer can retain a binding only for a stale warning to its
+	// accepted receiver for the lifetime of its grant. The next checkpoint
+	// may arrive later. Delivery still requires a current authorized snapshot.
+	if _, err := tx.ExecContext(ctx, `UPDATE handoff_launches AS l SET binding=NULL,receiver=NULL,delivered=''
+ WHERE l.binding IS NOT NULL
+ AND NOT EXISTS(SELECT 1 FROM checkpoints WHERE task=l.task AND generation=l.generation)
+ AND NOT (l.decided=1 AND EXISTS(
+   SELECT 1 FROM attempts a JOIN sessions s ON s.id=a.session JOIN session_grants g ON g.session=s.id
+   JOIN enrollments e ON e.checkout=s.checkout AND e.generation=g.generation
+   WHERE a.session=l.session AND a.task=l.task AND a.dispatch=l.receiver AND a.declined=0 AND a.disputed=0
+   AND e.state='enabled' AND e.capture=1 AND e.handoff=1 AND e.expires>?))`, now.UnixMilli()); err != nil {
+		return err
+	}
 	cutoff := now.Add(-maxAge).UnixMilli()
 	if _, err := tx.ExecContext(ctx, "DELETE FROM expired_lessons WHERE expired<=?", cutoff); err != nil {
 		return err

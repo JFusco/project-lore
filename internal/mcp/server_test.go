@@ -67,10 +67,10 @@ func TestHandshakeAndPrivateProtocolFailures(t *testing.T) {
 		}
 		if i == 3 {
 			tools := msg.Result.Tools
-			if len(tools) != 3 {
+			if len(tools) != 4 {
 				t.Fatal(line)
 			}
-			for i, name := range []string{"search_memory", "get_memory", "get_memory_context"} {
+			for i, name := range []string{"search_memory", "get_memory", "get_memory_context", "handoff_get"} {
 				tool := tools[i]
 				if tool.Name != name || !tool.Annotations.ReadOnlyHint || tool.InputSchema.AdditionalProperties == nil || *tool.InputSchema.AdditionalProperties {
 					t.Fatal(line)

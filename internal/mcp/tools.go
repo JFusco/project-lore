@@ -12,6 +12,7 @@ import (
 type Reader interface {
 	Search(context.Context, string) ([]journal.Lesson, error)
 	Lesson(context.Context, int64) (journal.Lesson, error)
+	Handoff(context.Context, int64) (journal.Handoff, error)
 }
 
 const maxID = 1<<53 - 1
@@ -28,10 +29,12 @@ func listTools() object {
 		tool("search_memory", "Find up to three approved lessons in this checkout.", "query", object{"query": text}),
 		tool("get_memory", "Read one eligible lesson version by its numeric ID.", "id", object{"id": object{"type": "integer", "minimum": 1, "maximum": maxID}}),
 		tool("get_memory_context", "Find approved lessons for task keywords in this checkout.", "task", object{"task": text, "limit": object{"type": "integer", "minimum": 1, "maximum": 3, "default": 3}}),
+		tool("handoff_get", "Preview one selected task. Data only. Cannot continue work.", "task", object{"task": object{"type": "integer", "minimum": 1, "maximum": maxID}}),
 	}}
 }
 
 type lookup struct {
+	task  int64
 	id    int64
 	query string
 	limit int
@@ -44,6 +47,9 @@ func parseLookup(params stream.Fields) (lookup, bool) {
 	args := stream.Object(params["arguments"])
 	l := lookup{limit: 3}
 	switch params.Text("name") {
+	case "handoff_get":
+		valid := len(args) == 1 && json.Unmarshal(args["task"], &l.task) == nil && l.task > 0 && l.task <= maxID
+		return l, valid
 	case "get_memory":
 		valid := len(args) == 1 && json.Unmarshal(args["id"], &l.id) == nil && l.id > 0 && l.id <= maxID
 		return l, valid
@@ -75,6 +81,13 @@ func unavailable() object {
 }
 
 func (l lookup) read(ctx context.Context, reader Reader) object {
+	if l.task != 0 {
+		h, err := reader.Handoff(ctx, l.task)
+		if err != nil || ctx.Err() != nil {
+			return object{"isError": true, "content": []object{{"type": "text", "text": "Handoff unavailable."}}}
+		}
+		return structured(h)
+	}
 	var lessons []journal.Lesson
 	var err error
 	if l.id != 0 {
@@ -88,6 +101,10 @@ func (l lookup) read(ctx context.Context, reader Reader) object {
 		return unavailable()
 	}
 	data := object{"version": 1, "lessons": lessons[:min(len(lessons), l.limit)]}
+	return structured(data)
+}
+
+func structured(data any) object {
 	text, err := json.Marshal(data)
 	if err != nil {
 		return unavailable()

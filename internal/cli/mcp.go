@@ -11,7 +11,7 @@ import (
 )
 
 const mcpUsage = `Usage: lore mcp serve
-Serve read-only lesson search, lookup and task context over stdio.
+Serve read-only lesson search, lookup, task context and handoff previews over stdio.
 Start in an approved checkout root. Close stdin to stop.`
 
 func mcpCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) (err error) {

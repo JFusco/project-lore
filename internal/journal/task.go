@@ -38,10 +38,11 @@ func (c Checkout) StageReview(ctx context.Context, src event.Source, run, call s
 func validKey(v string) bool { return len(v) > 0 && len(v) <= 256 && utf8.ValidString(v) }
 
 type reservation struct {
-	failure *Condition
-	parent  Session
-	group   string
-	desktop bool
+	failure       *Condition
+	parent        Session
+	group         string
+	desktop       bool
+	callbackStart bool
 }
 
 func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch string, plan reservation) (Session, error) {
@@ -49,7 +50,10 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 	if (!src.IsLive() && !(plan.desktop && src == desktopSource())) || c.generation == 0 || !c.options.Capture {
 		return Session{}, ErrDenied
 	}
-	if !validKey(dispatch) || failure != nil && (!failure.Valid() || !utf8.ValidString(failure.Expected)) {
+	// A previously accepted callback can have a full-length native key
+	// plus the hook prefix. Keep the normal limit for new allocations.
+	validDispatch := validKey(dispatch)
+	if !validDispatch && !plan.callbackStart || failure != nil && (!failure.Valid() || !utf8.ValidString(failure.Expected)) {
 		return Session{}, event.ErrInvalid
 	}
 	key := c.dispatchKey(src, dispatch)
@@ -75,6 +79,27 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 		err := tx.QueryRowContext(ctx, `SELECT a.session,a.task,a.parent,t.lineage,a.disputed FROM attempts a JOIN tasks t ON t.id=a.task WHERE a.dispatch=?`, key).Scan(&s.id, &original, &prev, &lineage, &disputed)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
+		}
+		// A startup callback supplies no parent claim. Continue has already
+		// assigned this native dispatch to the receiver's established lineage.
+		if plan.callbackStart && prev != 0 && !disputed {
+			var accepted bool
+			err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM handoff_launches l
+ JOIN attempts a ON a.session=l.session AND a.task=l.task
+ JOIN sessions s ON s.id=l.session JOIN session_grants g ON g.session=s.id
+ WHERE l.session=? AND l.decided=1 AND a.declined=0
+ AND l.client=s.client AND s.client=? AND s.checkout=? AND s.revision=? AND g.generation=?
+ AND s.source='live' AND s.version=1 AND NOT EXISTS(SELECT 1 FROM forgotten WHERE id=s.id))`,
+				s.id, src.Client, c.checkout, c.identity.Revision[:], c.generation).Scan(&accepted)
+			if err != nil {
+				return err
+			}
+			if accepted {
+				return c.revalidate(ctx)
+			}
+		}
+		if !validDispatch {
+			return event.ErrInvalid
 		}
 		if disputed {
 			return ErrConflict
@@ -113,19 +138,8 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 				return err
 			}
 		}
-		// Version 2 enrollments can stage after an upgrade. Older writers must
-		// refuse this registry before any new producer can be observed.
-		if _, err = tx.ExecContext(ctx, "PRAGMA user_version=3"); err != nil {
-			return err
-		}
 		s.id = alias()
-		if err = s.create(ctx, tx); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO stream_keys VALUES (?,0,?)", s.id, key); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO attempts(session,task,attempt,parent,dispatch) VALUES(?,?,?,?,?)`, s.id, task, alias(), previous, key); err != nil {
+		if err = s.insertAttempt(ctx, tx, key, task, previous); err != nil {
 			return err
 		}
 		if plan.desktop {
@@ -155,4 +169,23 @@ func (s Session) Decline(ctx context.Context) error {
 
 func (c Checkout) dispatchKey(src event.Source, dispatch string) []byte {
 	return c.rule("live-dispatch-v1", strconv.FormatInt(c.generation, 10), src.Client, dispatch)
+}
+
+func (s *Session) insertAttempt(ctx context.Context, tx *sql.Tx, key []byte, task, previous int64) error {
+	var err error
+	// Version 2 enrollments can stage after an upgrade. Older writers must
+	// refuse this registry before any new producer can be observed.
+	if _, err = tx.ExecContext(ctx, "PRAGMA user_version=3"); err != nil {
+		return err
+	}
+	if err = s.create(ctx, tx); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO stream_keys VALUES (?,0,?)", s.id, key); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO attempts(session,task,attempt,parent,dispatch) VALUES(?,?,?,?,?)`, s.id, task, alias(), previous, key); err != nil {
+		return err
+	}
+	return nil
 }

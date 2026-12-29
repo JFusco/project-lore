@@ -106,7 +106,7 @@ func TestInterruptWithUndrainedOutput(t *testing.T) {
 		ID     int
 		Result struct{ Tools []json.RawMessage }
 	}
-	if err := dec.Decode(&listReply); err != nil || listReply.ID != 2 || len(listReply.Result.Tools) != 3 {
-		t.Fatalf("first queued tools/list reply: id %d, %v", listReply.ID, err)
+	if err := dec.Decode(&listReply); err != nil || listReply.ID != 2 || len(listReply.Result.Tools) != 4 {
+		t.Fatalf("first queued tools/list reply: id %d, %d tools, %v", listReply.ID, len(listReply.Result.Tools), err)
 	}
 }

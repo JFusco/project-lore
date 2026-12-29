@@ -1,0 +1,178 @@
+package project
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"errors"
+	"io"
+	"os"
+	"syscall"
+	"time"
+)
+
+const (
+	maxInventory = 1 << 20
+	maxWorkspace = 16 << 20
+	maxPaths     = 1024
+)
+
+// Workspace fingerprints the logical index and actual bytes, never Git's
+// cached clean flags. Incomplete coverage cannot authorize continuation.
+func Workspace(ctx context.Context, root string, id Identity) ([32]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	first, err := sample(ctx, root, id)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	second, err := sample(ctx, root, id)
+	if err != nil || first != second {
+		return [32]byte{}, ErrArtifact
+	}
+	return first, nil
+}
+
+type inventoryDiagnostics struct{ seen bool }
+
+func (d *inventoryDiagnostics) Write(p []byte) (int, error) {
+	d.seen = d.seen || len(p) > 0
+	return len(p), nil
+}
+
+func inventory(ctx context.Context, root string, args ...string) ([]byte, error) {
+	cmd := gitCommand(ctx, root, append([]string{"-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"}, args...)...)
+	var diagnostics inventoryDiagnostics
+	cmd.Stderr = &diagnostics
+	out, err := cmd.StdoutPipe()
+	if err != nil || cmd.Start() != nil {
+		return nil, ErrArtifact
+	}
+	data, err := io.ReadAll(io.LimitReader(out, maxInventory+1))
+	out.Close()
+	// Git may omit paths with a warning and still exit successfully.
+	if cmd.Wait() != nil || err != nil || diagnostics.seen || len(data) > maxInventory {
+		return nil, ErrArtifact
+	}
+	return data, nil
+}
+
+func sample(ctx context.Context, root string, id Identity) (result [32]byte, err error) {
+	current, err := Inspect(ctx, root)
+	if err != nil || current != id {
+		return result, ErrArtifact
+	}
+	anchor, err := InspectAnchor(ctx, root)
+	if err != nil {
+		return result, err
+	}
+	index, err := inventory(ctx, root, "ls-files", "-z", "--stage")
+	if err != nil {
+		return result, err
+	}
+	// ls-files can show identical entries for intent-to-add and staged empty
+	// files. Include both path and status so an edit to an existing file
+	// cannot be mistaken for its deletion. With renames disabled, each
+	// entry has two NUL-terminated fields.
+	staged, err := inventory(ctx, root, "diff", "--cached", "--name-status", "-z",
+		"--no-renames", "--no-ext-diff", "--no-textconv", "--ita-invisible-in-index", "HEAD", "--")
+	if err != nil || bytes.Count(staged, []byte{0}) > 2*maxPaths {
+		return result, ErrArtifact
+	}
+	untracked, err := inventory(ctx, root, "ls-files", "-z", "--others", "--exclude-standard")
+	if err != nil {
+		return result, err
+	}
+	// Never read ignored content or skip a possible input silently.
+	ignored, err := inventory(ctx, root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	if err != nil || len(ignored) != 0 {
+		return result, ErrArtifact
+	}
+	if bytes.Count(index, []byte{0})+bytes.Count(untracked, []byte{0}) > maxPaths {
+		return result, ErrArtifact
+	}
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return result, err
+	}
+	defer dir.Close()
+	h := sha256.New()
+	h.Write(id.Revision[:])
+	h.Write(anchor.Branch[:])
+	put := func(b []byte) {
+		h.Write(binary.BigEndian.AppendUint64(nil, uint64(len(b))))
+		h.Write(b)
+	}
+	put(index)
+	put(staged)
+	put(untracked)
+	remaining := int64(maxWorkspace)
+	for _, list := range []struct {
+		raw     []byte
+		tracked bool
+	}{{index, true}, {untracked, false}} {
+		for entry := range bytes.SplitSeq(list.raw, []byte{0}) {
+			if len(entry) == 0 {
+				continue
+			}
+			if list.tracked {
+				meta, name, ok := bytes.Cut(entry, []byte{'\t'})
+				if !ok || !(bytes.HasPrefix(meta, []byte("100644 ")) || bytes.HasPrefix(meta, []byte("100755 "))) || !bytes.HasSuffix(meta, []byte(" 0")) {
+					return result, ErrArtifact
+				}
+				entry = name
+			}
+			if ctx.Err() != nil || !ArtifactPath(string(entry)) {
+				return result, ErrArtifact
+			}
+			put(entry)
+			// Root confines path resolution, but links inside the root
+			// could still substitute a different tracked directory.
+			for i, b := range string(entry) {
+				if b != '/' {
+					continue
+				}
+				parent, err := dir.Lstat(string(entry[:i]))
+				if errors.Is(err, os.ErrNotExist) && list.tracked {
+					break
+				}
+				if err != nil || !parent.IsDir() {
+					return result, ErrArtifact
+				}
+			}
+			info, err := dir.Lstat(string(entry))
+			if list.tracked && errors.Is(err, os.ErrNotExist) {
+				h.Write([]byte{0})
+				continue
+			}
+			if err != nil || !info.Mode().IsRegular() || info.Size() > remaining {
+				return result, ErrArtifact
+			}
+			stat, ok := info.Sys().(*syscall.Stat_t)
+			if !ok || stat.Nlink != 1 {
+				return result, ErrArtifact
+			}
+			h.Write([]byte{1})
+			h.Write(binary.BigEndian.AppendUint32(nil, uint32(info.Mode())))
+			f, err := dir.OpenFile(string(entry), os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+			if err != nil {
+				return result, ErrArtifact
+			}
+			opened, err := f.Stat()
+			if err != nil || !os.SameFile(info, opened) {
+				f.Close()
+				return result, ErrArtifact
+			}
+			body, err := io.ReadAll(io.LimitReader(f, info.Size()+1))
+			f.Close()
+			if err != nil || int64(len(body)) != info.Size() {
+				return result, ErrArtifact
+			}
+			put(body)
+			remaining -= info.Size()
+		}
+	}
+	copy(result[:], h.Sum(nil))
+	return result, nil
+}

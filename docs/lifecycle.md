@@ -194,3 +194,18 @@ To roll back, remove the disposable enrollment with
 in that checkout and revert the implementation. Earlier version 3 readers
 ignore this source and table. Older incompatible readers still refuse
 version 3 registries.
+
+## Handoff retention
+
+[Handoff checkpoints](handoff.md) are private, generation-bound rows in
+the main rollback journal. Access deletes expired snapshots and clears
+their launch bindings, except for the data needed to authenticate and
+deduplicate a stale warning to an accepted receiver. The binding can last
+until that grant ends, at most 24 hours from enrollment. A warning requires
+a newer authorized checkpoint even when work spans the original expiry.
+The binding cannot restore progress or renew a decision.
+Forgetting the source or receiver
+removes that warning binding. Receiver attempts follow normal session
+retention. The task pointer never falls back.
+Deleting the last session removes the pointer. The attached recovery ledger
+cannot restore a live session or a checkpoint.

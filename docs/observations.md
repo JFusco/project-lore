@@ -364,3 +364,13 @@ A probe is a separate, non-recording source. Its optional
 `attempt.desktop` in Sessions contains the four flags. There are no
 fabricated turns, model exchanges, calls, verifications or lesson credit.
 The event schema and the synthetic demo are unchanged.
+
+## Handoff evidence
+
+[Scoped handoffs](handoff.md) use the original live callback attempt.
+The latest terminal callback can request reconciliation. Only a selected
+operator-approved progress report may add a goal and area. Treat a reported
+failure count separately from observed turn and call counts. Missing exits
+stay unknown. No report proves passing checks or earns lesson credit.
+A pending recipient, emitted hook output, confirmed receipt, operator
+decision and actual effect are distinct facts.

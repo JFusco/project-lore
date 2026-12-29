@@ -31,7 +31,7 @@ func (c Checkout) OpenCallback(ctx context.Context, src event.Source, key string
 	}
 	dispatch := "hook:" + key
 	if start {
-		return c.Stage(ctx, src, dispatch, nil)
+		return c.reserveAttempt(ctx, src, dispatch, reservation{callbackStart: true})
 	}
 	s := Session{parent: c, source: src}
 	err := c.access(ctx, func(tx *sql.Tx) error {
@@ -112,6 +112,14 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 	if h.Kind != "turn.started" {
 		err := tx.QueryRowContext(ctx, lookup, s.id, key("turn.started", "", "")).Scan(&owner)
 		if errors.Is(err, sql.ErrNoRows) {
+			// The callback identifies the task but cannot establish a position.
+			// Commit only the invalidation, without inventing a turn or cursor.
+			if s.parent.handoffEnabled() {
+				if _, err = tx.ExecContext(ctx, "UPDATE handoff_heads SET dirty=1 WHERE task=(SELECT task FROM attempts WHERE session=?)", s.id); err != nil {
+					return e, err
+				}
+				return e, errMissingPrefix
+			}
 			return e, ErrGap
 		}
 		if err != nil {
