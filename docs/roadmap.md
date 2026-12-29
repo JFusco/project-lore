@@ -25,6 +25,7 @@ These numbers identify review units independently of GitHub PR numbers. Start lo
 | 18 · [Desktop qualification](transport.md#desktop-stop-and-reopen) | Reconcile a disposable marker under the original local task. Keep native capture off | Require the actual Stop button during a wait and independent task identity after reopening. Keep drift, exit, origin and delivery separate. |
 | 19 · [Checkpoint storage](handoff.md) | Commit structured progress and a generation together. Share read-only previews over stdio | Check competing writers, crash recovery, stale grants, expiry and deletion. |
 | 20 · [Cross-client offers](handoff.md#offer-once) | Offer a selected task once in either disposable CLI direction | Require fresh reconciliation and explicit Continue. Block drift, unrelated work and replay. Keep ordinary launches and unqualified Desktop routes off. |
+| [Selected history](seeding.md) | Preview, import and inspect local conversations in Sessions | Check project isolation, both review workflows, resumption, overlap, deletion and exclusion from live evidence. |
 
 ## Decisions to preserve
 

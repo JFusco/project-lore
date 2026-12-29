@@ -11,9 +11,10 @@ import (
 )
 
 type Page struct {
-	Demo     bool      `json:"demo"`
-	More     bool      `json:"more"`
-	Sessions []session `json:"sessions"`
+	Demo     bool                 `json:"demo"`
+	More     bool                 `json:"more"`
+	Sessions []session            `json:"sessions"`
+	History  *journal.SeedHistory `json:"history,omitempty"`
 }
 
 type session struct {
@@ -38,6 +39,11 @@ func recent(checkout journal.Checkout) Load {
 			return Page{}, err
 		}
 		p := Page{More: more, Sessions: make([]session, 0, len(rows))}
+		history, err := checkout.SeedHistory(ctx)
+		if err != nil {
+			return Page{}, err
+		}
+		p.History = &history
 		for _, r := range rows {
 			s := session{Attempt: r.Attempt, Links: r.Links, ID: r.ID, ReceivedMS: &r.ReceivedMS, Client: r.Source.Client, Entries: r.Entries, Snapshot: trace.Imported(r.Source, r.Entries)}
 			if s.Entries == nil {

@@ -85,3 +85,51 @@
     grid-row: 1;
   }
 }
+
+.seed .back { margin-bottom: 1rem; }
+.seed-action, .seed-badge {
+  @apply rounded-bui-control px-3 py-1 text-sm font-medium tracking-normal;
+  background: var(--active);
+  color: var(--blue);
+}
+.seed-action { min-height: 36px; }
+.seed-badge { font-size: 12px; width: fit-content; }
+.seed-note {
+  @apply mb-5 text-sm text-bui-muted;
+}
+.seed-guide, .seed-batch, .seed-list {
+  @apply mb-4 rounded-2xl border bg-bui-field text-sm;
+  border-color: var(--line);
+}
+.seed-guide, .seed-batch {
+  @apply px-5 py-4 leading-relaxed wrap-anywhere;
+}
+.seed-guide p, .seed-batch p { margin: 8px 0; }
+.seed summary { cursor: pointer; color: var(--blue); font-weight: 550; }
+.seed code { display: block; padding: 10px; background: var(--soft); border-radius: 6px; }
+.seed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  column-gap: 16px;
+  margin-top: 16px;
+}
+.seed-list button {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr) 8rem 4rem 16px;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 16px 20px;
+  width: 100%;
+}
+.seed-list button + button { border-top: 1px solid var(--line); }
+.seed-list button:hover { background: var(--soft); }
+.seed-list small { display: block; margin-top: 5px; color: var(--dim); font-size: 13px; }
+@media (max-width: 790px) {
+  .seed-list button { grid-template-columns: minmax(0, 1fr) auto; }
+  .seed-list button > span:nth-child(2) { grid-area: 2/1/3/-1; }
+  .seed-list svg { display: none; }
+  .tools h1:has(.seed-action) { flex-wrap: wrap; }
+  .seed .filters { display: flex; flex-wrap: wrap; }
+}
+.seed input[type="checkbox"] { width: 1rem; height: 1rem; padding: 0; vertical-align: middle; }

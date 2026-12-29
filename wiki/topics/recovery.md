@@ -39,3 +39,5 @@ operator can report pressing Stop. Neither this report nor a directory
 appearing proves native turn identity, authorship or process exit.
 
 For a change of CLI, follow the [selected handoff](./handoff.md) rules before continuing.
+
+[Imported history](seeding.md) can provide examples for inspection. It cannot settle a missing receipt or an uncertain effect.

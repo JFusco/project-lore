@@ -39,6 +39,9 @@ func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	cutoff := now.Add(-maxAge).UnixMilli()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM seed_jobs WHERE created<=?", cutoff); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM expired_lessons WHERE expired<=?", cutoff); err != nil {
 		return err
 	}

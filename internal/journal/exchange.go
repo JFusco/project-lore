@@ -14,6 +14,7 @@ import (
 )
 
 const maxExchanges = 128
+const sonnet46 = "claude-sonnet-4-6"
 
 // Dispatch describes a single model invocation, including a delegated CLI.
 // The controller supplies the same key for both sides and a new key for
@@ -56,7 +57,7 @@ type Exchange struct {
 func (s Session) message(kind, model, text, origin string) Message {
 	m := Message{Kind: kind}
 	switch model {
-	case "", "claude-opus-5-6", "claude-fable-5-2", "gpt-6.3-astra", "gpt-6.2-sol":
+	case "", sonnet46, "claude-opus-5-6", "claude-fable-5-2", "gpt-6.3-astra", "gpt-6.2-sol":
 		m.Model = model
 	default:
 		m.Model = "unknown"
@@ -155,6 +156,11 @@ func (s Session) recordMessage(ctx context.Context, tx *sql.Tx, turn int64, key 
 		}
 		if err := json.Unmarshal(old, &previous); err != nil {
 			previous = Message{}
+		}
+		// Older writers stored Sonnet as unknown. Compare the rest of
+		// the message exactly and leave a matching stored side intact.
+		if m.Model == sonnet46 && previous.Model == "unknown" && previous.State != "missing" {
+			m.Model = previous.Model
 		}
 		// A replay cannot reveal text omitted by the original budget check.
 		if previous.State == "omitted" && m.Value != nil {

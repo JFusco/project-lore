@@ -7,6 +7,7 @@ type Attempt = NonNullable<Receipt["attempt"]>;
 
 const labels: Record<ModelMessage["state"], string> = {
   available: "Available",
+  partial: "Partial",
   missing: "No receipt yet",
   unsupported: "Unsupported by this source",
   withheld: "Text retention off",
@@ -16,8 +17,9 @@ const labels: Record<ModelMessage["state"], string> = {
   disputed: "Disputed",
 };
 
-function Message({ item, context, request = false }: {
+export function Message({ historical, item, context, request = false }: {
   item: ModelMessage;
+  historical?: boolean;
   context: string;
   request?: boolean;
 }) {
@@ -29,11 +31,12 @@ function Message({ item, context, request = false }: {
       <span className="font-semibold">{label}</span>
       <div className="min-w-0">
         <p className="line-clamp-3 whitespace-pre-wrap wrap-anywhere">
-          {item.value?.text || labels[item.state]}
+          {item.value?.text || (historical && item.state === "missing" ? "Missing from source" : labels[item.state])}
         </p>
         <p className="mt-1 text-bui-label text-bui-muted wrap-anywhere">
           {request ? "Requested" : "Observed"} · {item.model || "Unknown"}
           {item.kind === "structured" && " · Structured excerpt"}
+          {(item.state === "partial" || (historical && item.kind === "partial")) && " · Partial"}
           {item.state === "truncated" && " · Truncated"}
         </p>
       </div>
