@@ -159,7 +159,7 @@ func (a *applicationPlan) record(ctx context.Context, tx *sql.Tx, id int64, proo
 		}
 	}
 	// Missing optional callbacks leave the settled native witness intact.
-	// An explicit adverse response conflicts even when the turn completed.
+	// Adverse responses and unsettled or failed processes conflict even on a completed turn.
 	if len(facts.Turns) > 1 {
 		return nil
 	}
@@ -168,7 +168,8 @@ func (a *applicationPlan) record(ctx context.Context, tx *sql.Tx, id int64, proo
 	// cannot add another call or establish an edit on its own.
 	remaining := proof.operations
 	for _, call := range facts.Calls {
-		if call.Agent != 0 || call.Disputed || call.Response != "ok" && call.Response != "unknown" {
+		if call.Agent != 0 || call.Disputed || call.Response != "ok" && call.Response != "unknown" ||
+			call.Process != "unknown" && (call.Exit == nil || *call.Exit != 0) {
 			return nil
 		}
 		if call.Target != 0 {

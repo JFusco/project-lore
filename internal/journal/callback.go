@@ -111,33 +111,33 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 	key := func(kind, agent, item string) []byte {
 		return s.callbackKey(h.Turn, kind, agent, item)
 	}
+	identifier := key(h.Kind, h.Ref.Agent, h.Ref.Item)
+	err = tx.QueryRowContext(ctx, `SELECT seq,turn FROM callback_positions WHERE session=? AND identifier=?`, s.id, identifier).Scan(&e.Seq, &e.Turn)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return e, err
+	}
+	replay := err == nil
+	if !replay {
+		var next, high int64
+		err := tx.QueryRowContext(ctx, `SELECT
+ (SELECT coalesce(max(seq),0)+1 FROM observations WHERE `+predicate+`),
+ coalesce((SELECT a.high FROM attempts a JOIN first_requests f ON f.session=a.session WHERE a.session=?),0)`,
+			append(args(s.scope()), s.id)...).Scan(&next, &high)
+		if err != nil {
+			return e, err
+		}
+		// Only numbered receipts can fill this prefix. Keep the gap reconcilable.
+		if next <= high {
+			return e, s.missingCallback(ctx, tx)
+		}
+		e.Seq = next
+	}
 	var owner int64
 	lookup := `SELECT turn FROM callback_positions WHERE session=? AND identifier=?`
 	if h.Kind != "turn.started" {
 		err := tx.QueryRowContext(ctx, lookup, s.id, key("turn.started", "", "")).Scan(&owner)
 		if errors.Is(err, sql.ErrNoRows) {
-			// The callback identifies the task but cannot establish a position.
-			// A missing callback has no sequence we can reconcile. Keep a
-			// single marker per receiver until retirement. Later callbacks
-			// remain recordable without inventing an observation or cursor.
-			inserted, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO receiver_gaps(session)
- SELECT session FROM first_requests WHERE session=?`, s.id)
-			if err != nil {
-				return e, err
-			}
-			if n, err := inserted.RowsAffected(); err != nil {
-				return e, err
-			} else if n != 0 {
-				if err := trim(ctx, tx, s.parent.registry.limit, s.id); err != nil {
-					return e, err
-				}
-			}
-			if s.parent.handoffEnabled() {
-				if _, err = tx.ExecContext(ctx, "UPDATE handoff_heads SET dirty=1 WHERE task=(SELECT task FROM attempts WHERE session=?)", s.id); err != nil {
-					return e, err
-				}
-			}
-			return e, errMissingPrefix
+			return e, s.missingCallback(ctx, tx)
 		}
 		if err != nil {
 			return e, err
@@ -146,10 +146,8 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 			e.Owner = owner
 		}
 	}
-	identifier := key(h.Kind, h.Ref.Agent, h.Ref.Item)
-	err = tx.QueryRowContext(ctx, `SELECT seq,turn FROM callback_positions WHERE session=? AND identifier=?`, s.id, identifier).Scan(&e.Seq, &e.Turn)
-	if !errors.Is(err, sql.ErrNoRows) {
-		return e, err
+	if replay {
+		return e, nil
 	}
 	e.Turn = owner
 	if h.Kind == "turn.started" {
@@ -158,9 +156,29 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 	if e.Owner != 0 {
 		e.Turn = current
 	}
-	if err = tx.QueryRowContext(ctx, "SELECT coalesce(max(seq),0)+1 FROM observations WHERE "+predicate, args(s.scope())...).Scan(&e.Seq); err != nil {
-		return e, err
-	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO callback_positions VALUES(?,?,?,?)", s.id, identifier, e.Seq, e.Turn)
 	return e, err
+}
+
+// A refused callback has no sequence that a numbered replay can restore.
+// Keep one marker per receiver without advancing its cursor.
+func (s Session) missingCallback(ctx context.Context, tx *sql.Tx) error {
+	inserted, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO receiver_gaps(session)
+ SELECT session FROM first_requests WHERE session=?`, s.id)
+	if err != nil {
+		return err
+	}
+	if n, err := inserted.RowsAffected(); err != nil {
+		return err
+	} else if n != 0 {
+		if err := trim(ctx, tx, s.parent.registry.limit, s.id); err != nil {
+			return err
+		}
+	}
+	if s.parent.handoffEnabled() {
+		if _, err = tx.ExecContext(ctx, "UPDATE handoff_heads SET dirty=1 WHERE task=(SELECT task FROM attempts WHERE session=?)", s.id); err != nil {
+			return err
+		}
+	}
+	return errMissingPrefix
 }

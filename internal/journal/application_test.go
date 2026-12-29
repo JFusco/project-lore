@@ -26,6 +26,8 @@ func TestLaterApplication(t *testing.T) {
 		{"exchange_conflict", "codex-cli", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"exchange_replay", "codex-cli", PreserveEnding, "[\n  3\n]", "matched", "contradicted", evidence.Persisted},
 		{"callback_gap", "codex-cli", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
+		{"refused_callback", "codex-cli", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
+		{"mixed_receipt_gap", "codex-cli", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"opaque", "claude-code", PreserveEnding, "[\n  3\n]", "matched", "contradicted", evidence.Persisted},
 		{"two_opaque", "claude-code", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"foreign_turn", "claude-code", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
@@ -41,6 +43,8 @@ func TestLaterApplication(t *testing.T) {
 		{"call_denied", "codex-cli", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"call_interrupted", "codex-cli", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"call_ok", "claude-code", PreserveEnding, "[\n  3\n]", "matched", "contradicted", evidence.Persisted},
+		{"process_running", "claude-code", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
+		{"process_failed", "claude-code", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"receiver_failed", "claude-code", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"receiver_interrupted", "codex-cli", PreserveEnding, "[\n  3\n]", "unknown", "approved", evidence.Persisted},
 		{"reconciled", "codex-cli", PreserveEnding, "[\n  3\n]", "matched", "contradicted", evidence.Persisted},
@@ -164,6 +168,37 @@ func TestLaterApplication(t *testing.T) {
 				if h.State != "recovery" || h.Progress != nil {
 					t.Fatal("offered progress after a missing callback")
 				}
+			case "refused_callback":
+				s := delivery.session
+				end := turn(2, 1, "turn.completed")
+				if _, err := s.RecordLive(ctx, end, LiveRef{}); !errors.Is(err, ErrGap) {
+					t.Fatal("missing numbered start", err)
+				}
+				if err := s.RecordCallback(ctx, Callback{Turn: "turn", Kind: "turn.failed"}); !errors.Is(err, ErrGap) {
+					t.Fatal("adverse callback without a position", err)
+				}
+				live(t, s, turn(1, 1, "turn.started"), LiveRef{})
+				live(t, s, end, LiveRef{})
+				if h := history(t, c, s); !h.Attempt.Gap || len(h.Entries) != 2 {
+					t.Error("numbered replay masked a refused callback")
+				}
+			case "mixed_receipt_gap":
+				s := delivery.session
+				if added, err := s.RecordLive(ctx, turn(2, 1, "turn.failed"), LiveRef{}); added || !errors.Is(err, ErrGap) {
+					t.Fatal("numbered failure without its prefix", added, err)
+				}
+				for _, kind := range []string{"turn.started", "turn.completed"} {
+					if err := s.RecordCallback(ctx, Callback{Turn: "turn", Kind: kind}); !errors.Is(err, ErrGap) {
+						t.Error("callback at a missing numbered position", kind, err)
+					}
+				}
+				if h := history(t, c, s); !h.Attempt.Gap || len(h.Entries) != 0 {
+					t.Error("callback advanced the cursor or cleared the numbered gap")
+				}
+				h, err := c.SaveHandoff(ctx, s.ID(), 0, repair, true)
+				if !errors.Is(err, ErrDenied) || h.Progress != nil {
+					t.Error("handoff with a missing numbered prefix", h.State, err)
+				}
 			case "opaque", "two_opaque", "foreign_turn", "different_target", "shell", "mcp", "agent", "search", "read_write", "read_opaque", "extra_write":
 				s, turnID := delivery.session, "turn"
 				ops := []string{tc.name}
@@ -195,7 +230,7 @@ func TestLaterApplication(t *testing.T) {
 					must(t, s.RecordCallback(ctx, Callback{Turn: turnID, Kind: "call.returned", Result: "ok", Ref: ref}))
 				}
 				must(t, s.RecordCallback(ctx, Callback{Turn: turnID, Kind: "turn.completed"}))
-			case "call_error", "call_denied", "call_interrupted", "call_ok":
+			case "call_error", "call_denied", "call_interrupted", "call_ok", "process_running", "process_failed":
 				s := delivery.session
 				live(t, s, turn(1, 1, "turn.started"), LiveRef{})
 				start := turn(2, 1, "call.started")
@@ -204,9 +239,14 @@ func TestLaterApplication(t *testing.T) {
 				live(t, s, start, ref)
 				reply := turn(3, 1, "call.returned")
 				reply.Owner = 1
-				if tc.name == "call_denied" {
+				switch tc.name {
+				case "call_denied":
 					reply.Kind = "permission.denied"
-				} else {
+				case "process_running":
+					reply.Kind = "process.running"
+				case "process_failed":
+					reply.Kind, reply.Exit = "process.exited", new(1)
+				default:
 					reply.Result = strings.TrimPrefix(tc.name, "call_")
 				}
 				live(t, s, reply, LiveRef{Reference: Reference{Item: "edit"}})
