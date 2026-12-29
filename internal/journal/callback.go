@@ -100,9 +100,9 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 	default:
 		return e, event.ErrInvalid
 	}
-	var current int64
-	if err := tx.QueryRowContext(ctx, "SELECT turn FROM attempts WHERE session=? AND declined=0 AND disputed=0", s.id).Scan(&current); err != nil {
-		return e, available(err)
+	current, err := s.recordingTurn(ctx, tx)
+	if err != nil {
+		return e, err
 	}
 	key := func(kind, agent, item string) []byte {
 		return s.parent.rule("callback-position-v1", strconv.FormatInt(s.id, 10), h.Turn, kind, agent, item)
@@ -130,7 +130,7 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 		}
 	}
 	identifier := key(h.Kind, h.Ref.Agent, h.Ref.Item)
-	err := tx.QueryRowContext(ctx, `SELECT seq,turn FROM callback_positions WHERE session=? AND identifier=?`, s.id, identifier).Scan(&e.Seq, &e.Turn)
+	err = tx.QueryRowContext(ctx, `SELECT seq,turn FROM callback_positions WHERE session=? AND identifier=?`, s.id, identifier).Scan(&e.Seq, &e.Turn)
 	if !errors.Is(err, sql.ErrNoRows) {
 		return e, err
 	}

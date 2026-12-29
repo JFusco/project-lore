@@ -16,10 +16,11 @@ var ErrExpired = errors.New("session expired")
 // Sweep before access, including on a denied lookup. A disputed position and
 // an eviction are durable outcomes even though their callers receive errors.
 func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
-	tx, err := r.j.db.BeginTx(ctx, nil)
+	tx, release, err := r.begin(ctx)
 	if err != nil {
 		return err
 	}
+	defer release()
 	defer tx.Rollback()
 	now := r.now()
 	if _, err := tx.ExecContext(ctx, "DELETE FROM checkpoints WHERE expires<=?", now.UnixMilli()); err != nil {
@@ -132,6 +133,7 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
        +(SELECT coalesce(sum(length(context)+coalesce(length(request),0)+coalesce(length(reply),0)),0) FROM exchanges)
        +(SELECT COALESCE(sum(length(CAST(summary||reason||objection AS BLOB))),0) FROM proposals)
        +(SELECT count(*)*160 FROM repair_checks)
+       +(SELECT count(*)*256 FROM first_requests)
        +(SELECT COALESCE(sum(length(CAST(value AS BLOB))),0) FROM lessons)
        -? FROM sessions`, limit).Scan(&excess); err != nil {
 			return err
@@ -141,6 +143,7 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
 		}
 		var id int64
 		if err := tx.QueryRowContext(ctx, `SELECT id FROM sessions s WHERE size>0
+    OR EXISTS(SELECT 1 FROM first_requests WHERE session=s.id)
     OR EXISTS(SELECT 1 FROM cases x JOIN repair_checks r ON r.evidence=x.id WHERE x.session=s.id)
     ORDER BY created,id LIMIT 1`).Scan(&id); err != nil {
 			return err

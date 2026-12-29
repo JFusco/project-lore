@@ -384,3 +384,10 @@ decision and actual effect are distinct facts.
 ## Selected history
 
 [Imported conversations](seeding.md) have no observation sequence. Their cursor measures only the committed prefix of the selected input. A live link never changes the original evidence.
+
+## First prompt
+
+An isolated launch can reserve a pending receiver before any callback
+turn. Its optional `attempt.prompt` summary distinguishes selection,
+attempted output and a confirmed first request. The [delivery contract](first-prompt.md)
+defines timing, privacy, retention and the independent evidence required.

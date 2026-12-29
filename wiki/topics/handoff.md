@@ -9,3 +9,8 @@ emit context without the model receiving it. Confirm delivery separately
 and require an operator decision before the next step.
 
 See the [checkpoint and delivery decision](../journal/2026-12-29-handoff.md).
+
+For a fresh isolated root, the [first prompt](../journal/2026-12-29-first-prompt.md)
+can identify a single current task by goal and focus. Keep the offer and
+lesson versions in one bounded reply. Require independent first-request
+evidence for exposure. An offer never authorizes continuation.

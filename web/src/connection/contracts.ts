@@ -88,6 +88,11 @@ export type Receipt = {
     disputed?: boolean;
     gap?: boolean;
     omitted_turns?: number;
+    prompt?: {
+      state: "pending" | "empty" | "reference" | "context" | "offer" | "choose" | "recovery";
+      confirmed: boolean;
+      lessons?: { id: number; version: number; sent: boolean }[];
+    };
     desktop?: {
       checked: boolean;
       drift: boolean;

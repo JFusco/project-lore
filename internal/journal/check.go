@@ -25,9 +25,13 @@ func (q Condition) Valid() bool {
 }
 
 func (q Condition) key(ctx context.Context, c Checkout, base project.Commit) ([]byte, error) {
+	return q.keyWith(ctx, c, base.File)
+}
+
+func (q Condition) keyWith(ctx context.Context, c Checkout, read func(context.Context, string) ([]byte, error)) ([]byte, error) {
 	key := q.request(c)
 	if q.Prerequisite != "" {
-		raw, err := base.File(ctx, q.Prerequisite)
+		raw, err := read(ctx, q.Prerequisite)
 		if err != nil {
 			return nil, err
 		}

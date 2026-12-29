@@ -268,3 +268,29 @@ func (c Checkout) AuthorizeCapture(ctx context.Context, root string, conversatio
 	}
 	return c.access(ctx, func(*sql.Tx) error { return nil })
 }
+
+// finishSelection publishes under the same permission that opened the
+// selection savepoint. Keep a late suspension even when work rolls back.
+func (c Checkout) finishSelection(ctx context.Context, tx *sql.Tx) error {
+	var err error
+	if err = c.revalidate(ctx); err != nil {
+		return err
+	}
+	if err = c.checkGrant(ctx, tx); err != nil {
+		if err == ErrDenied {
+			// Discard the selection and any evictions, then restore only
+			// the suspension that was rolled back with them.
+			if _, e := tx.ExecContext(ctx, "ROLLBACK TO selection"); e != nil {
+				return e
+			}
+			if e := suspendEnrollment(ctx, tx, c.checkout, c.generation); e != nil {
+				return e
+			}
+		}
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "RELEASE selection"); err != nil {
+		return err
+	}
+	return ctx.Err()
+}

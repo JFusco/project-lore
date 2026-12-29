@@ -71,13 +71,29 @@ func (s Session) liveKeys(e event.Event, ref LiveRef) (streamKeys, error) {
 
 var errMissingPrefix = fmt.Errorf("missing live prefix: %w", ErrGap)
 
+// recordingTurn gates both position assignment and direct live writes.
+// A held receiver must not allocate a position or invalidate the checkpoint
+// on a missing prefix before the operator has decided.
+func (s Session) recordingTurn(ctx context.Context, tx *sql.Tx) (int64, error) {
+	var turn int64
+	var undecided bool
+	err := tx.QueryRowContext(ctx, `SELECT a.turn, EXISTS(SELECT 1 FROM handoff_launches l WHERE l.session=a.session AND l.decided=0)
+ FROM attempts a WHERE a.session=? AND a.declined=0 AND a.disputed=0`, s.id).Scan(&turn, &undecided)
+	if err != nil {
+		return 0, available(err)
+	}
+	if undecided {
+		return 0, fmt.Errorf("handoff awaiting Continue: %w", ErrDenied)
+	}
+	return turn, nil
+}
+
 // A turn must be staged before its first tool action. A receipt for a
 // previous sequence is compared with its original, never staged again.
 func (s Session) advanceTurn(ctx context.Context, tx *sql.Tx, e event.Event, last int64) error {
-	var turn int64
-	err := tx.QueryRowContext(ctx, "SELECT turn FROM attempts WHERE session=? AND declined=0 AND disputed=0", s.id).Scan(&turn)
+	turn, err := s.recordingTurn(ctx, tx)
 	if err != nil {
-		return available(err)
+		return err
 	}
 	if e.Seq <= last {
 		return nil
