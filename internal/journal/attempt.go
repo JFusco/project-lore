@@ -10,6 +10,7 @@ import (
 
 // Attempt is an operator projection, never execution or evidence authority.
 type Attempt struct {
+	Prompt       *PromptStatus    `json:"prompt,omitempty"`
 	Desktop      *DesktopRecovery `json:"desktop,omitempty"`
 	Task         int64            `json:"task"`
 	ID           int64            `json:"id"`
@@ -37,6 +38,10 @@ func (s Session) attempt(ctx context.Context, tx *sql.Tx, entries []event.Entry)
  JOIN tasks t ON t.id=a.task WHERE a.session=? AND t.checkout=?`, s.id, s.parent.checkout).Scan(&a.Task, &a.ID, &a.Parent, &a.Declined, &last, &a.Disputed, &high)
 	if err != nil {
 		return nil, available(err)
+	}
+	a.Prompt, err = s.promptStatus(ctx, tx)
+	if err != nil {
+		return nil, err
 	}
 	a.Gap = high > int64(len(entries))
 	if last > maxExchanges {

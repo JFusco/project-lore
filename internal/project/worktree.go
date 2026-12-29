@@ -127,52 +127,87 @@ func sample(ctx context.Context, root string, id Identity) (result [32]byte, err
 				return result, ErrArtifact
 			}
 			put(entry)
-			// Root confines path resolution, but links inside the root
-			// could still substitute a different tracked directory.
-			for i, b := range string(entry) {
-				if b != '/' {
-					continue
-				}
-				parent, err := dir.Lstat(string(entry[:i]))
-				if errors.Is(err, os.ErrNotExist) && list.tracked {
-					break
-				}
-				if err != nil || !parent.IsDir() {
-					return result, ErrArtifact
-				}
+			info, body, err := workingFile(dir, entry, remaining, list.tracked)
+			if err != nil {
+				return result, err
 			}
-			info, err := dir.Lstat(string(entry))
-			if list.tracked && errors.Is(err, os.ErrNotExist) {
+			if info == nil {
 				h.Write([]byte{0})
 				continue
 			}
-			if err != nil || !info.Mode().IsRegular() || info.Size() > remaining {
-				return result, ErrArtifact
-			}
-			stat, ok := info.Sys().(*syscall.Stat_t)
-			if !ok || stat.Nlink != 1 {
-				return result, ErrArtifact
-			}
 			h.Write([]byte{1})
 			h.Write(binary.BigEndian.AppendUint32(nil, uint32(info.Mode())))
-			f, err := dir.OpenFile(string(entry), os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
-			if err != nil {
-				return result, ErrArtifact
-			}
-			opened, err := f.Stat()
-			if err != nil || !os.SameFile(info, opened) {
-				f.Close()
-				return result, ErrArtifact
-			}
-			body, err := io.ReadAll(io.LimitReader(f, info.Size()+1))
-			f.Close()
-			if err != nil || int64(len(body)) != info.Size() {
-				return result, ErrArtifact
-			}
 			put(body)
 			remaining -= info.Size()
 		}
 	}
 	copy(result[:], h.Sum(nil))
 	return result, nil
+}
+
+func workingFile(dir *os.Root, entry []byte, remaining int64, tracked bool) (os.FileInfo, []byte, error) {
+	// Root confines path resolution, but links inside the root
+	// could still substitute a different tracked directory.
+	for i, b := range string(entry) {
+		if b != '/' {
+			continue
+		}
+		parent, err := dir.Lstat(string(entry[:i]))
+		if errors.Is(err, os.ErrNotExist) && tracked {
+			break
+		}
+		if err != nil || !parent.IsDir() {
+			return nil, nil, ErrArtifact
+		}
+	}
+	info, err := dir.Lstat(string(entry))
+	if tracked && errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil || !info.Mode().IsRegular() || info.Size() > remaining {
+		return nil, nil, ErrArtifact
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Nlink != 1 {
+		return nil, nil, ErrArtifact
+	}
+	f, err := dir.OpenFile(string(entry), os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return nil, nil, ErrArtifact
+	}
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		f.Close()
+		return nil, nil, ErrArtifact
+	}
+	body, err := io.ReadAll(io.LimitReader(f, info.Size()+1))
+	f.Close()
+	if err != nil || int64(len(body)) != info.Size() {
+		return nil, nil, ErrArtifact
+	}
+	return info, body, nil
+}
+
+// CurrentFile is for scoped prompt matching under an isolated launch. A
+// staged change or an edit hidden by Git's cached flags invalidates the rule.
+// Never substitute this for a committed-only verification read.
+func (c Commit) CurrentFile(ctx context.Context, path string) ([]byte, error) {
+	raw, err := c.File(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	delta, err := inventory(ctx, c.root, "diff", "--cached", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "--no-renames", "--ita-invisible-in-index", c.oid, "--", path)
+	if err != nil || len(delta) != 0 || ctx.Err() != nil {
+		return nil, ErrArtifact
+	}
+	dir, err := os.OpenRoot(c.root)
+	if err != nil {
+		return nil, ErrArtifact
+	}
+	defer dir.Close()
+	_, body, err := workingFile(dir, []byte(path), MaxArtifact, false)
+	if err != nil || !bytes.Equal(raw, body) || ctx.Err() != nil {
+		return nil, ErrArtifact
+	}
+	return raw, nil
 }

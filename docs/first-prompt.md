@@ -1,0 +1,100 @@
+# The first prompt
+
+A lesson can help only if it reaches the receiver in time. A handoff offers
+to continue an existing task. Seeing either in **Sessions → First prompt**
+confers no permission to act. Ordinary launch, Desktop, background collection
+and unattended continuation remain off.
+
+## Try the isolated path
+
+Run `./scripts/build-web` followed by
+`./scripts/go test -race -count=1 ./internal/delivery ./internal/journal -run 'Test(Root|Match|First|Delivery|Receiver|Prompt|Envelope)'`.
+The [launcher test](../internal/delivery/root_test.go) uses a temporary Git
+checkout and a real registry with synthetic callbacks. The
+[receiver tests](../internal/journal/receiver_test.go) start with reviewed
+repairs, change versions and reopen the database. Neither launches a model.
+
+The integration point is [delivery.Start](../internal/delivery/root.go) in
+a trusted operator process. No new CLI command, installed hook or MCP tool
+can assert origin or confirm a receipt.
+
+1. Obtain separate consent for a disposable trial. Own an exclusive workspace
+   and a dedicated, ordered callback channel for one isolated root. Disable
+   delegation. Require the current [enrollment](enrollment.md) with capture
+   and the relevant handoff or injection permission. Independently witness
+   the original request, client and working directory. A callback cannot
+   establish these facts. Do not start this path if attribution is missing.
+2. At startup match the session, reserve its pending attempt and snapshot
+   possible cross-client checkpoints. A resume cannot reserve another.
+   Match a complete, locally registered request against fixed operator rules.
+   Only the policy supplies the target, prerequisites and expected result.
+   The first submit must match the launch request, session and client turn
+   shape. Keep the comparison in memory. Do not store the prompt or its hash.
+3. For example, “Resume repair validation” selects a goal and focus without
+   specifying the sender or task. Recheck the unique current head and workspace.
+   Several matches require an operator choice. More than 64 candidate
+   checkpoints suppress automatic task selection. Drift takes priority over advice.
+   A checkpoint can have only one receiver. A repeated offer cannot silently
+   move to a new chat. Use the [explicit operator decision](handoff.md#offer-once)
+   before continuation. Ignore premature callbacks before assigning a
+   position or invalidating a checkpoint. Recheck stale progress on resume or compaction.
+4. At the first matching submit, look up the exact rule and prerequisites
+   locally. Compare approved committed inputs to the index and working files.
+   Check the original failure still exists. Select up to three different
+   current approved versions with eligible evidence. Skip suspended, ambiguous,
+   conflicting or unsupported cases. Keep the target-specific exact rule
+   separate from the [layout check](repairs.md).
+5. Forward one synchronous hook response. Limit serialized context to the
+   smaller of 1,152 bytes and the host allowance after wrappers. Require a
+   verified conservative byte bound below 1,500 receiver tokens in total.
+   Fall back to a short reference if whole advice cannot fit or the host
+   could elevate it. Suppress even the reference when no safe bound exists.
+   Inline text is for controlled synthetic exercises only.
+6. Give startup and each hook at most two seconds each, with an earlier host
+   deadline taking precedence. Allow a brief concurrent writer to finish
+   within the remaining budget. Fence tool dispatch. Close the window on
+   timeout, a lost channel, the first tool boundary or Stop. Forward errors
+   as silence and discard late output. Never enqueue a retry. MCP startup
+   plays no role here.
+
+## Interpret a receipt
+
+- **Selected only** means the lesson matched but its text was withheld.
+- **Delivery attempted** means the renderer prepared context. A hook can
+  return successfully even if the host drops its output.
+- **First request confirmed** requires a separate trusted transport observer.
+  Match the session and turn, a transient digest of the observed user
+  input and one exact context block
+  on request one before releasing an action. Only included versions receive
+  exposure credit. A confirmed reference proves receipt of that reference
+  alone. A later history copy, model reply or process exit cannot qualify.
+  On the ordered channel, call `Root.Confirm` before forwarding the first
+  `UserPromptSubmit` to capture, because any recorded turn or observation
+  makes confirmation ineligible and a refused call is final for that launch.
+  Effectiveness remains a separate measurement.
+
+| Surface | Evidence from temporary exercises | Remaining limit |
+|---|---|---|
+| Codex CLI 0.180.0 | Local provider observed one combined block in the developer role before the tool. A deliberately late submit produced no block. | Trust the launch separately. Ordinary hook input cannot prove root origin. Withhold inline advice. |
+| Claude Code 2.1.358 | Local provider observed one wrapped block in user input before the tool. The late control produced no block. | Treat the host reminder as potentially privileged. The signed-in response cannot establish the first request. |
+| Codex Desktop | No independently observed first request in this exercise. | Project trust, native attribution, the first request and late control still need separate qualification. A bundled CLI run cannot substitute. |
+
+Both local transports also withheld unrelated advice. These observations
+cover synthetic inputs and a local provider. They do not qualify live use
+or establish benefit. See the [transport controls](transport.md).
+
+## Storage and rollback
+
+The additive `first_requests` and `prompt_lessons` tables extend the
+existing registry. The optional `attempt.prompt` summary reports local
+aliases, versions, selection, attempt and confirmation without lesson text.
+The irreversible dispatch fingerprint prevents a second reservation for
+the retained session. No model input, response or hook token is stored by
+delivery. Conversation capture requires its own permissions.
+
+Stop the isolated launcher to disable the path. Remove enrollment to
+invalidate access. Forgetting a lesson removes its links. Session retirement
+or checkout deletion removes the receipt and selections. They follow the
+registry budget and age limits and cannot be reconstructed from an event
+backup. Use the current version to forget test data before downgrading.
+Older clients do not display these summaries or budget for them.

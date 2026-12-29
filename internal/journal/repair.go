@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"unicode/utf8"
 
 	"github.com/JFusco/project-lore/internal/event"
@@ -98,7 +97,7 @@ func (c Checkout) PrepareRepair(ctx context.Context, p RepairPlan) (Repair, erro
 		}
 		// Exact checks retain the full target, goal and expected bytes. Layout
 		// has one immutable inventory and ignores human labels and filenames.
-		v.rule = c.rule("repair-exact-v1", hex.EncodeToString(check.condition))
+		v.rule = c.supervisedRule(q, check.condition, check.suite)
 		summary, reason := q.Goal, "The committed file differed from the expected content before the edit."
 		if check.suite {
 			var failed bool
@@ -106,7 +105,6 @@ func (c Checkout) PrepareRepair(ctx context.Context, p RepairPlan) (Repair, erro
 			if !failed {
 				return ErrCheck
 			}
-			v.rule = c.rule("repair-layout-v1", q.Prerequisite, hex.EncodeToString(check.condition[sha256.Size:]))
 			summary, reason = "Keep JSON formatting consistent", "The original JSON failed the layout suite. The check compares the data tokens, two-space indentation and final newline."
 		} else if bytes.Equal(v.before, []byte(q.Expected)) {
 			return ErrCheck
@@ -145,23 +143,7 @@ func (c Checkout) PrepareRepair(ctx context.Context, p RepairPlan) (Repair, erro
 		if trimErr != nil && trimErr != ErrExpired {
 			return trimErr
 		}
-		if err = c.revalidate(ctx); err != nil {
-			return err
-		}
-		if err = c.checkGrant(ctx, tx); err != nil {
-			if err == ErrDenied {
-				// Discard the selection and any evictions, then restore only
-				// the suspension that was rolled back with them.
-				if _, e := tx.ExecContext(ctx, "ROLLBACK TO selection"); e != nil {
-					return e
-				}
-				if e := suspendEnrollment(ctx, tx, c.checkout, c.generation); e != nil {
-					return e
-				}
-			}
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, "RELEASE selection"); err != nil {
+		if err = c.finishSelection(ctx, tx); err != nil {
 			return err
 		}
 		return trimErr

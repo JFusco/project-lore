@@ -50,8 +50,8 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 	if (!src.IsLive() && !(plan.desktop && src == desktopSource())) || c.generation == 0 || !c.options.Capture {
 		return Session{}, ErrDenied
 	}
-	// A previously accepted callback can have a full-length native key
-	// plus the hook prefix. Keep the normal limit for new allocations.
+	// A startup replay can have a full-length native key plus the hook
+	// prefix. Keep the normal limit for new allocations.
 	validDispatch := validKey(dispatch)
 	if !validDispatch && !plan.callbackStart || failure != nil && (!failure.Valid() || !utf8.ValidString(failure.Expected)) {
 		return Session{}, event.ErrInvalid
@@ -73,6 +73,15 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 				return available(err)
 			}
 		}
+		// A pending receiver cannot become a fresh root via a second
+		// capture hook while Continue is undecided or declined.
+		var held bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM first_requests f JOIN attempts a ON a.session=f.session WHERE f.dispatch=? AND a.dispatch<>f.dispatch)`, key).Scan(&held); err != nil {
+			return err
+		}
+		if held {
+			return ErrDenied
+		}
 		var original, prev int64
 		var lineage []byte
 		var disputed bool
@@ -80,21 +89,24 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		// A startup callback supplies no parent claim. Continue has already
-		// assigned this native dispatch to the receiver's established lineage.
-		if plan.callbackStart && prev != 0 && !disputed {
-			var accepted bool
-			err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM handoff_launches l
- JOIN attempts a ON a.session=l.session AND a.task=l.task
- JOIN sessions s ON s.id=l.session JOIN session_grants g ON g.session=s.id
- WHERE l.session=? AND l.decided=1 AND a.declined=0
- AND l.client=s.client AND s.client=? AND s.checkout=? AND s.revision=? AND g.generation=?
- AND s.source='live' AND s.version=1 AND NOT EXISTS(SELECT 1 FROM forgotten WHERE id=s.id))`,
-				s.id, src.Client, c.checkout, c.identity.Revision[:], c.generation).Scan(&accepted)
+		// A startup callback supplies no parent claim. Reuse the lineage
+		// assigned by Continue or the existing root with a prefixed long key.
+		if plan.callbackStart && s.id != 0 && !disputed && (prev != 0 || !validDispatch) {
+			var replay bool
+			err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM attempts a
+ JOIN sessions s ON s.id=a.session JOIN session_grants g ON g.session=s.id
+ WHERE a.session=? AND a.declined=0
+ AND s.client=? AND s.checkout=? AND s.revision=? AND g.generation=?
+ AND s.source='live' AND s.version=1 AND NOT EXISTS(SELECT 1 FROM forgotten WHERE id=s.id)
+ AND ((a.parent<>0 AND EXISTS(SELECT 1 FROM handoff_launches l
+       WHERE l.session=a.session AND l.task=a.task AND l.decided=1 AND l.client=s.client))
+   OR (a.parent=0 AND a.dispatch=? AND EXISTS(SELECT 1 FROM first_requests f
+       WHERE f.session=a.session AND f.dispatch=a.dispatch))))`,
+				s.id, src.Client, c.checkout, c.identity.Revision[:], c.generation, key).Scan(&replay)
 			if err != nil {
 				return err
 			}
-			if accepted {
+			if replay {
 				return c.revalidate(ctx)
 			}
 		}

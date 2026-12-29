@@ -28,6 +28,7 @@ These numbers identify review units independently of GitHub PR numbers. Start lo
 | [Selected history](seeding.md) | Preview, import and inspect local conversations in Sessions | Check project isolation, both review workflows, resumption, overlap, deletion and exclusion from live evidence. |
 | 21 · [Verify repairs](repairs.md) | Bind an isolated CLI edit to an exact file or a fixed layout suite | Verify one witnessed child. Reject unrelated targets, unresolved writers and replay. |
 | 22 · [Generate candidates](repairs.md#inspect-the-result) | Group distinct recoveries for an editable suggestion | Show sources and conflicting evidence. Withhold recall until a human approves the current draft. |
+| 23 · [First prompt](first-prompt.md) | Match one isolated request to current lessons and a possible handoff | Verify one bounded reply before action, explicit Continue, replay, revocation and independent receipt evidence per client. |
 
 ## Decisions to preserve
 
