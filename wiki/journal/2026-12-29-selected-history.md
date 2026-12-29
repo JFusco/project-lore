@@ -1,8 +1,8 @@
 ---
 topics: [seeding]
 plans: [2026-12-29-seed-selected-project-history-84901bd6c1.md]
-issue: 'https://github.com/JFusco/project-lore/issues/82'
-issues: ['https://github.com/JFusco/project-lore/issues/82']
+issue: 'https://github.com/jfusco/project-lore/issues/82'
+issues: ['https://github.com/jfusco/project-lore/issues/82']
 ---
 
 # Inspect selected history in Sessions
