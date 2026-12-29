@@ -18,6 +18,7 @@ import (
 
 const usage = `Usage: lore doctor|replay [--json]
        lore demo [--checks|--effectiveness [--stdin]] [--json]
+       lore seed --help
        lore capture --help
        lore desktop --help
        lore handoff --help
@@ -64,8 +65,11 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		return 2
 	case errors.Is(err, journal.ErrCheck):
 		fmt.Fprintln(diagnostics, "No matching completed write and failed baseline for this check.")
+	case errors.Is(err, journal.ErrSeed):
+		fmt.Fprintln(diagnostics, "Invalid or changed import selection. Check the export and preview it again.")
+		return 2
 	case errors.Is(err, journal.ErrLimit):
-		fmt.Fprintln(diagnostics, "Local proposal limit reached.")
+		fmt.Fprintln(diagnostics, "Local storage limit reached.")
 	case errors.Is(err, project.ErrArtifact):
 		fmt.Fprintln(diagnostics, "Cannot verify the committed file or direct revision link.")
 	case errors.Is(err, errInput):
@@ -125,6 +129,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "desktop" {
 		return desktopCommand(ctx, rest, out)
+	}
+	if cmd == "seed" {
+		return seedCommand(ctx, rest, out)
 	}
 	if cmd == "capture" {
 		return captureCommand(ctx, rest, in, out)

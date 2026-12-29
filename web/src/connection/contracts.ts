@@ -56,7 +56,7 @@ export type CheckLink = { group: number; case: number; call: number };
 export type ModelMessage = {
   kind: string;
   model?: string;
-  state: "available" | "missing" | "unsupported" | "withheld" | "omitted" | "redacted" | "truncated" | "disputed";
+  state: "available" | "partial" | "missing" | "unsupported" | "withheld" | "omitted" | "redacted" | "truncated" | "disputed";
   value?: DisplayValue;
 };
 export type ModelExchange = {
@@ -107,4 +107,37 @@ export type Receipt = {
     ))[];
   };
 };
-export type Page = { demo: boolean; more: boolean; sessions: Receipt[] };
+export type Page = { history?: SeedHistory; demo: boolean; more: boolean; sessions: Receipt[] };
+
+export type SeedBatch = {
+  id: number;
+  checkout: string;
+  revision: string;
+  source: string;
+  state: "preview" | "paused" | "complete";
+  days: number;
+  until: number;
+  content: boolean;
+  eligible: number;
+  excluded: number;
+  oversized: number;
+  unsupported: number;
+  bytes: number;
+  cursor: number;
+  added: number;
+};
+
+export type ImportedExchange = ModelExchange & {
+    batch: number;
+    at: number;
+    parent: string;
+    revision: string;
+    live?: number;
+    disputed?: boolean;
+    copies?: ImportedExchange[];
+};
+
+export type SeedHistory = {
+  batches: SeedBatch[];
+  records: ImportedExchange[];
+};

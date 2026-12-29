@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ImportedHistory } from "../session/ImportedHistory";
 import { ReviewPage } from "../review/ReviewPage";
 import type { CheckLink, Page } from "../connection/contracts";
 import { sessions, title, client, type Session } from "../session/session";
@@ -30,6 +31,7 @@ const labels = {
 };
 const size = 8;
 export function Browser({ data }: { data: Page }) {
+  const [imported, setImported] = useState(false);
   const [tab, setTab] = useState<Tab>("Sessions");
   const [review, openReview] = useState<
     Pick<CheckLink, "group"> & { case?: number }
@@ -62,6 +64,7 @@ export function Browser({ data }: { data: Page }) {
     requestAnimationFrame(() => document.querySelector("h1")?.focus());
   }
   function switchTab(t: Tab) {
+    setImported(false);
     setTab(t);
     openReview(undefined);
     change(initial);
@@ -84,6 +87,21 @@ export function Browser({ data }: { data: Page }) {
             }}
           />
         )}
+      </>
+    );
+  if (imported && data.history)
+    return (
+      <>
+        <Topbar tab="Sessions" demo={data.demo} onTab={switchTab} />
+        <ImportedHistory
+          history={data.history}
+          onBack={() => setImported(false)}
+          live={list.map((s) => s.id)}
+          onSession={(id) => {
+            setImported(false);
+            show(list.find((s) => s.id === id));
+          }}
+        />
       </>
     );
   const selected = list.find((s) => s.id === id);
@@ -174,6 +192,14 @@ export function Browser({ data }: { data: Page }) {
             <h1 tabIndex={-1}>
               {heading}
               <span id="count">{rows.length}</span>
+              {view === "sessions" && data.history && (
+                <button className="seed-action" onClick={() => setImported(true)}>
+                  Imported · {data.history.records.length}
+                  {data.history.batches.some((b) => b.state !== "complete")
+                    ? " · Preview"
+                    : data.history.records.length ? "" : " · Seed history"}
+                </button>
+              )}
             </h1>
           )}
           <Controls

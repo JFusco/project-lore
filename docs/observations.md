@@ -302,6 +302,10 @@ and hides both sides. Identical filtered deliveries are idempotent. A
 reviewer's response never advances a tool cursor, supplies a check, becomes
 an independent case or enters automatic lesson context.
 
+An otherwise identical redelivery naming `claude-sonnet-4-6` preserves a
+stored side whose model is `unknown`. Older writers used that value for
+Sonnet. The compatibility check keeps the original model and text.
+
 ### CLI receipts
 
 The [disposable pilot](enrollment.md#disposable-cli-pilot) accepts callbacks
@@ -374,3 +378,7 @@ failure count separately from observed turn and call counts. Missing exits
 stay unknown. No report proves passing checks or earns lesson credit.
 A pending recipient, emitted hook output, confirmed receipt, operator
 decision and actual effect are distinct facts.
+
+## Selected history
+
+[Imported conversations](seeding.md) have no observation sequence. Their cursor measures only the committed prefix of the selected input. A live link never changes the original evidence.
