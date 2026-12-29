@@ -1,4 +1,4 @@
-package repair
+package journal
 
 import (
 	"bufio"
@@ -12,7 +12,7 @@ import (
 
 // Accept one complete turn and a single qualified native edit. A shell,
 // generic exec wrapper, exit code or assistant assertion is never a write.
-func witness(client string, raw []byte, root, target string) bool {
+func (proof *NativeEdit) witness(client string, raw []byte, root, target string, accepts func(string) bool) bool {
 	if len(raw) > 4<<20 {
 		return false
 	}
@@ -25,7 +25,7 @@ func witness(client string, raw []byte, root, target string) bool {
 	header := stream.Object(scanner.Bytes())
 	if client == "claude-code" {
 		var a claude.Adapter
-		if id, _ := a.Header(header); id == "" {
+		if id, _ := a.Header(header); id == "" || !accepts(id) {
 			return false
 		}
 		calls := map[string]bool{}
@@ -45,12 +45,15 @@ func witness(client string, raw []byte, root, target string) bool {
 					return false
 				}
 				switch r.Kind {
+				case "hook.started", "hook.returned":
+					// Hook receipts describe context, with no evidence of an edit.
 				case "call.started":
 					_, dup := calls[item]
 					if dup || !matches(r.Ref.Target) || (r.Op != "read" && r.Op != "write") || (r.Op == "write" && wrote) {
 						return false
 					}
 					calls[item] = false
+					proof.operations = append(proof.operations, r.Op)
 					wrote = wrote || r.Op == "write"
 				case "call.returned":
 					if closed, found := calls[item]; !found || closed || r.Result != "ok" {
@@ -71,7 +74,7 @@ func witness(client string, raw []byte, root, target string) bool {
 		}
 		return wrote && done && scanner.Err() == nil
 	}
-	if client != "codex-cli" || header.Text("type") != "thread.started" || header.Text("thread_id") == "" {
+	if client != "codex-cli" || header.Text("type") != "thread.started" || header.Text("thread_id") == "" || !accepts(header.Text("thread_id")) {
 		return false
 	}
 	if !scanner.Scan() || stream.Object(scanner.Bytes()).Text("type") != "turn.started" {
@@ -129,6 +132,7 @@ func witness(client string, raw []byte, root, target string) bool {
 					if edit != id || item.Text("status") != "completed" {
 						return false
 					}
+					proof.operations = append(proof.operations, "write")
 					wrote = true
 				}
 			default:

@@ -134,6 +134,8 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
        +(SELECT COALESCE(sum(length(CAST(summary||reason||objection AS BLOB))),0) FROM proposals)
        +(SELECT count(*)*160 FROM repair_checks)
        +(SELECT count(*)*256 FROM first_requests)
+       +(SELECT count(*)*64 FROM applications)
+       +(SELECT count(*)*16 FROM receiver_gaps)
        +(SELECT COALESCE(sum(length(CAST(value AS BLOB))),0) FROM lessons)
        -? FROM sessions`, limit).Scan(&excess); err != nil {
 			return err

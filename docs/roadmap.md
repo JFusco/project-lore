@@ -29,6 +29,8 @@ These numbers identify review units independently of GitHub PR numbers. Start lo
 | 21 · [Verify repairs](repairs.md) | Bind an isolated CLI edit to an exact file or a fixed layout suite | Verify one witnessed child. Reject unrelated targets, unresolved writers and replay. |
 | 22 · [Generate candidates](repairs.md#inspect-the-result) | Group distinct recoveries for an editable suggestion | Show sources and conflicting evidence. Withhold recall until a human approves the current draft. |
 | 23 · [First prompt](first-prompt.md) | Match one isolated request to current lessons and a possible handoff | Verify one bounded reply before action, explicit Continue, replay, revocation and independent receipt evidence per client. |
+| 24 · [Later outcomes](standalone.md#inspect-one-later-task) | Compare a witnessed receiver edit with the precise approved rule and recheck the original condition | Withhold attribution on gaps, reject source overlap and withdraw only the contradicted version. |
+| 25 · [Standalone acceptance](standalone.md) | Rehearse the five checks and separate the live decision | Exercise both CLI directions, Desktop timing, negative controls, privacy and cleanup. A missing receiver keeps release on hold. |
 
 ## Decisions to preserve
 

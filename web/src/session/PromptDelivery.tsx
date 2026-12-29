@@ -34,7 +34,7 @@ export function PromptDelivery({ delivery }: { delivery: Delivery }) {
         ))}
         {attempted && <p className="text-bui-label text-bui-muted">
           {delivery.confirmed
-            ? "The first request contained this context once. Its effect has not been measured."
+            ? "The first request contained this context once. Check the later repair separately."
             : "The receiver might have missed this context. No exposure credit was given."}
         </p>}
       </div>

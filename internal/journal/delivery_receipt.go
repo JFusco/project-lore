@@ -58,10 +58,12 @@ type FirstRequest struct {
 }
 
 type Delivery struct {
+	rule               *PromptRule
 	binding            string
 	session            Session
 	native, turn, body [32]byte
 	versions           []int64
+	callbackTurn       []byte
 }
 
 func (d Delivery) SessionID() int64 { return d.session.id }
@@ -78,6 +80,7 @@ func (d Delivery) Confirm(ctx context.Context, p FirstRequest) error {
 		err := tx.QueryRowContext(ctx, `SELECT f.session FROM first_requests f JOIN attempts a ON a.session=f.session
  WHERE f.session=? AND f.state IN ('reference','context','offer','choose','recovery') AND f.confirmed=0
  AND a.declined=0 AND a.disputed=0 AND a.high=0 AND a.turn=0
+ AND NOT EXISTS(SELECT 1 FROM receiver_gaps WHERE session=f.session)
  AND NOT EXISTS(SELECT 1 FROM observations WHERE session=f.session)`, s.id).Scan(&id)
 		if err != nil {
 			return available(err)

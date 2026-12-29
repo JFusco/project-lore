@@ -34,8 +34,9 @@ func (s Session) attempt(ctx context.Context, tx *sql.Tx, entries []event.Entry)
 	}
 	var a Attempt
 	var last, high int64
-	err := tx.QueryRowContext(ctx, `SELECT a.task,a.attempt,a.parent,a.declined,a.turn,a.disputed,a.high FROM attempts a
- JOIN tasks t ON t.id=a.task WHERE a.session=? AND t.checkout=?`, s.id, s.parent.checkout).Scan(&a.Task, &a.ID, &a.Parent, &a.Declined, &last, &a.Disputed, &high)
+	err := tx.QueryRowContext(ctx, `SELECT a.task,a.attempt,a.parent,a.declined,a.turn,a.disputed,a.high,
+ EXISTS(SELECT 1 FROM receiver_gaps WHERE session=a.session) FROM attempts a
+ JOIN tasks t ON t.id=a.task WHERE a.session=? AND t.checkout=?`, s.id, s.parent.checkout).Scan(&a.Task, &a.ID, &a.Parent, &a.Declined, &last, &a.Disputed, &high, &a.Gap)
 	if err != nil {
 		return nil, available(err)
 	}
@@ -43,7 +44,7 @@ func (s Session) attempt(ctx context.Context, tx *sql.Tx, entries []event.Entry)
 	if err != nil {
 		return nil, err
 	}
-	a.Gap = high > int64(len(entries))
+	a.Gap = a.Gap || high > int64(len(entries))
 	if last > maxExchanges {
 		var callbacks bool
 		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM callback_positions WHERE session=?)", s.id).Scan(&callbacks); err != nil {

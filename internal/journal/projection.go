@@ -8,11 +8,13 @@ import (
 
 	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
+	"github.com/JFusco/project-lore/internal/stream"
 )
 
 // Reference exists only while writing. Agent is the parent tool-use ID.
 // Its local alias identifies a separate namespace, never an inferred call.
-type Reference struct{ Item, Agent, Target string }
+type Reference = stream.Reference
+
 type streamKeys struct {
 	call, agent, target, wait []byte
 	writeTarget, foldedWrite  []byte

@@ -166,6 +166,7 @@ func (r *Receiver) First(ctx context.Context, turn string, i Intent, p EnvelopeP
 		err := tx.QueryRowContext(ctx, `SELECT a.task FROM attempts a JOIN first_requests f ON f.session=a.session
  WHERE a.session=? AND a.dispatch=f.dispatch AND f.dispatch=? AND f.state='pending'
  AND a.parent=0 AND a.turn=0 AND a.high=0 AND a.disputed=0 AND a.declined=0
+ AND NOT EXISTS(SELECT 1 FROM receiver_gaps WHERE session=f.session)
  AND NOT EXISTS(SELECT 1 FROM observations WHERE session=a.session)`, s.id, r.dispatch).Scan(&own)
 		if err != nil {
 			return available(err)
@@ -217,6 +218,11 @@ func (r *Receiver) First(ctx context.Context, turn string, i Intent, p EnvelopeP
 	}
 	slices.Sort(sent)
 	d := Delivery{session: s, native: r.native, turn: sha256.Sum256([]byte(turn)), body: sha256.Sum256([]byte(text)), versions: sent, binding: secrets}
+	if len(i.Rules) == 1 && i.Resume == nil && len(sent) == 1 {
+		rule := i.Rules[0]
+		d.rule = &rule
+		d.callbackTurn = s.callbackKey(turn, "turn.started", "", "")
+	}
 	return text, d, nil
 }
 

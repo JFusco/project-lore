@@ -91,7 +91,13 @@ func (c Checkout) applicable(ctx context.Context, tx *sql.Tx, rules []PromptRule
 		}
 		// Include conflicts observed after the reviewed snapshot as well.
 		var conflict bool
-		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM cases WHERE proposal=? AND outcome IN ('failure_persisted','disputed'))`, lesson.Group).Scan(&conflict)
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(
+ SELECT 1 FROM cases WHERE proposal=? AND (
+  outcome='disputed' OR (outcome='failure_persisted' AND NOT EXISTS(
+   SELECT 1 FROM repair_checks WHERE evidence=cases.id AND origin='exposed' AND kind=?
+  ))
+ )
+)`, lesson.Group, JSONLayout).Scan(&conflict)
 		if err != nil {
 			return nil, err
 		}

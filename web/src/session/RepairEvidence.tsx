@@ -1,3 +1,4 @@
+import { ApplicationTrail } from "../shared/Application";
 import type { Receipt } from "../connection/contracts";
 import { Status } from "../shared/Cells";
 import { status, outcome } from "../review/review";
@@ -31,6 +32,7 @@ export function RepairEvidence({
             {repair.support} independent {repair.support === 1 ? "recovery" : "recoveries"}
           </span>
         </div>
+        {repair.application && <ApplicationTrail item={repair.application} />}
         <p className="mt-3">{repair.explanation}</p>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

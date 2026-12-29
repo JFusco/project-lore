@@ -38,15 +38,16 @@ type Launch struct {
 }
 
 type Root struct {
-	mu           sync.Mutex
-	closed       atomic.Bool
-	client, root string
-	expected     [32]byte
-	intent       journal.Intent
-	policy       journal.EnvelopePolicy
-	receiver     *journal.Receiver
-	session      [32]byte
-	receipt      journal.Delivery
+	mu             sync.Mutex
+	closed         atomic.Bool
+	actionBoundary atomic.Bool
+	client, root   string
+	expected       [32]byte
+	intent         journal.Intent
+	policy         journal.EnvelopePolicy
+	receiver       *journal.Receiver
+	session        [32]byte
+	receipt        journal.Delivery
 }
 
 func phrase(v string) string {
@@ -130,7 +131,7 @@ func Start(ctx context.Context, c journal.Checkout, l Launch, routes []Route, ra
 
 // CloseWindow is also called at the first tool boundary, timeout, Stop or
 // loss of the ordered channel. There is no asynchronous output queue.
-func (r *Root) CloseWindow() { r.closed.Store(true) }
+func (r *Root) CloseWindow() { r.actionBoundary.Store(true); r.closed.Store(true) }
 
 // Hook returns a single synchronous reply or silence. Forward errors as
 // silence to the client and keep diagnostics in the trusted controller.
@@ -214,4 +215,15 @@ func (r *Root) Confirm(ctx context.Context, p journal.FirstRequest) error {
 		return journal.ErrDenied
 	}
 	return r.receipt.Confirm(ctx, p)
+}
+
+// PrepareOutcome reserves the sole measured action on a confirmed root.
+// Call from the ordered transport before releasing any client tool.
+func (r *Root) PrepareOutcome(ctx context.Context, task string) (journal.Repair, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.closed.Load() || r.actionBoundary.Swap(true) {
+		return journal.Repair{}, journal.ErrDenied
+	}
+	return r.receipt.PrepareOutcome(ctx, task)
 }

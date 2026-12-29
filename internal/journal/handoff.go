@@ -73,7 +73,9 @@ func (c Checkout) SaveHandoff(ctx context.Context, session, expected int64, p Pr
 		s := Session{parent: c, id: session}
 		var task, current, high int64
 		var client string
-		err := tx.QueryRowContext(ctx, `SELECT a.task,s.client,COALESCE(h.generation,0),a.high
+		var missing bool
+		err := tx.QueryRowContext(ctx, `SELECT a.task,s.client,COALESCE(h.generation,0),a.high,
+ EXISTS(SELECT 1 FROM attempts peer JOIN receiver_gaps gap ON gap.session=peer.session WHERE peer.task=a.task)
  FROM attempts a JOIN sessions s ON s.id=a.session JOIN tasks t ON t.id=a.task
  JOIN session_grants g ON g.session=s.id LEFT JOIN handoff_heads h ON h.task=a.task
  WHERE s.id=? AND g.generation=? AND s.checkout=? AND s.revision=? AND t.checkout=s.checkout AND t.base=s.revision
@@ -82,7 +84,7 @@ func (c Checkout) SaveHandoff(ctx context.Context, session, expected int64, p Pr
  AND EXISTS(SELECT 1 FROM callback_positions WHERE session=s.id)
  AND NOT EXISTS(SELECT 1 FROM attempts child WHERE child.parent=a.attempt
  AND (child.declined=0 OR child.turn>0 OR child.disputed=1)
- AND NOT EXISTS(SELECT 1 FROM handoff_launches l WHERE l.session=child.session AND l.decided=0 AND child.turn=0 AND child.disputed=0))`, session, c.generation, c.checkout, c.identity.Revision[:]).Scan(&task, &client, &current, &high)
+ AND NOT EXISTS(SELECT 1 FROM handoff_launches l WHERE l.session=child.session AND l.decided=0 AND child.turn=0 AND child.disputed=0))`, session, c.generation, c.checkout, c.identity.Revision[:]).Scan(&task, &client, &current, &high, &missing)
 		if err != nil {
 			return available(err)
 		}
@@ -102,7 +104,8 @@ func (c Checkout) SaveHandoff(ctx context.Context, session, expected int64, p Pr
 		}
 		state := "recovery"
 		var digest []byte
-		if reconciled && cleanHandoffFacts(facts, high) {
+		// Unnumbered losses have no position that a later replay can fill.
+		if reconciled && !missing && cleanHandoffFacts(facts, high) {
 			clean, err := c.otherHandoffAttemptsClean(ctx, tx, task, session)
 			if err != nil {
 				return err

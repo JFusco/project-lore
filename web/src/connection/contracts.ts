@@ -70,8 +70,17 @@ export type ModelExchange = {
   request: ModelMessage;
   reply: ModelMessage;
 };
+export type Application = {
+  lesson: number;
+  version: number;
+  receiver: number;
+  action: "matched" | "different" | "unknown";
+  state: string;
+};
+
 export type Receipt = {
   repair?: {
+    application?: Application;
     group: number;
     case: number;
     check: "exact-v1" | "json-layout-v1";
