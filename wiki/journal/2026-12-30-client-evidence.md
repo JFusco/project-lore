@@ -1,6 +1,8 @@
 ---
 topics: [tool-coverage]
 plans: [2026-12-30-diagnose-first-request-evidence-across-clients-a4d82ec65a.md]
+issue: 'https://github.com/jfusco/project-lore/issues/99'
+issues: ['https://github.com/jfusco/project-lore/issues/99']
 ---
 # Distinguish prompt evidence from a later answer
 
