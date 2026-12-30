@@ -18,6 +18,7 @@ import (
 
 const usage = `Usage: lore doctor|replay [--json]
        lore demo [--checks|--effectiveness [--stdin]] [--json]
+       lore pilot freeze|tickets|score|compare --stdin --json
        lore seed --help
        lore capture --help
        lore desktop --help
@@ -52,6 +53,9 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 	case errors.Is(err, errUsage):
 		fmt.Fprintln(diagnostics, usage)
 		return 2
+	case errors.Is(err, errPilot):
+		fmt.Fprintln(diagnostics, errPilot)
+		return 2
 	case errors.Is(err, errComparison):
 		fmt.Fprintln(diagnostics, errComparison)
 		return 2
@@ -83,6 +87,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 		fmt.Fprintln(diagnostics, "Interrupted.")
 	case errors.Is(err, errHealthOutput):
 		fmt.Fprintln(diagnostics, errHealthOutput)
+	case errors.Is(err, errPilotOutput):
+		fmt.Fprintln(diagnostics, errPilotOutput)
 	case errors.Is(err, stream.ErrStream):
 		fmt.Fprintln(diagnostics, "Invalid or oversized client stream.")
 		return 2
@@ -129,6 +135,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "desktop" {
 		return desktopCommand(ctx, rest, in, out)
+	}
+	if cmd == "pilot" {
+		return pilotCommand(ctx, rest, in, out)
 	}
 	if cmd == "seed" {
 		return seedCommand(ctx, rest, out)

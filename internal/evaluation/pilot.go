@@ -35,15 +35,24 @@ type Pilot struct {
 	schedule [2 * PairCount]Assignment
 }
 
-func Register(p Protocol) (Pilot, error) {
+func (p Protocol) valid() bool {
 	if (p.Client != "codex-cli" && p.Client != "codex-desktop" && p.Client != "claude-code") || p.Lesson <= 0 || p.Version < 1 || p.Version > 64 || p.Manifest == ([32]byte{}) {
+		return false
+	}
+	for i, f := range p.Fixtures {
+		if f == ([32]byte{}) || slices.Contains(p.Fixtures[:i], f) {
+			return false
+		}
+	}
+	return true
+}
+
+func Register(p Protocol) (Pilot, error) {
+	if !p.valid() {
 		return Pilot{}, ErrProtocol
 	}
 	run := Pilot{protocol: p}
 	for i, f := range p.Fixtures {
-		if f == ([32]byte{}) || slices.Contains(p.Fixtures[:i], f) {
-			return Pilot{}, ErrProtocol
-		}
 		var coin [1]byte
 		rand.Read(coin[:])
 		for j := range 2 {
@@ -75,6 +84,7 @@ type Audit struct {
 	Ticket               [16]byte
 	Fixture, Manifest    [32]byte
 	Isolated, Observed   bool
+	Contaminated         bool
 	Retrieved, Delivered bool
 	Application          string // "matched" or "different" when independently established, otherwise "unknown" or empty.
 	Lesson               int64
@@ -128,7 +138,7 @@ func (p Pilot) Compare(scores []BlindScore, audits []Audit) (Comparison, error) 
 		}
 		a, b := logs[off], logs[on]
 		x, y := marks[off], marks[on]
-		treatmentInScope := b.Isolated && b.Manifest == proto.Manifest && b.Fixture == p.schedule[on].Fixture &&
+		treatmentInScope := b.Isolated && !b.Contaminated && b.Manifest == proto.Manifest && b.Fixture == p.schedule[on].Fixture &&
 			b.Lesson == proto.Lesson && b.Version == proto.Version
 		if treatmentInScope && b.Observed {
 			r.Retrieved.add(flag(b.Retrieved))
@@ -141,8 +151,14 @@ func (p Pilot) Compare(scores []BlindScore, audits []Audit) (Comparison, error) 
 				r.Used.add(flag(b.Application == "matched"))
 			}
 		}
-		if a.Retrieved || a.Delivered || a.Lesson != 0 || a.Version != 0 {
+		if b.Contaminated {
+			r.Exclusions["treatment_contamination"]++
+		}
+		if a.Contaminated || a.Retrieved || a.Delivered || a.Lesson != 0 || a.Version != 0 {
 			r.Exclusions["control_contamination"]++
+			continue
+		}
+		if b.Contaminated {
 			continue
 		}
 		if !a.Isolated || a.Manifest != proto.Manifest || a.Fixture != p.schedule[off].Fixture || !treatmentInScope {
