@@ -27,3 +27,8 @@ The [client diagnostic](../journal/2026-12-30-client-evidence.md) records
 hook order and denial attempts. Verify the original input, precise outbound
 context, tool execution and writer settlement independently. A caller-provided
 turn identifier alone cannot establish a human start.
+
+For [CLI capture](../journal/2026-12-30-cli-capture.md), compare startup,
+submission, tool notifications and Stop with reopened journal positions.
+Only a prompt may wait for a racing startup. No callback can substitute
+for permission or authorize a repeated action.

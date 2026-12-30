@@ -13,11 +13,11 @@ import (
 
 // CallbackBinding pins the command to an enrollment generation and client.
 // This is a stale-delivery guard, never proof of a human caller.
-func (c Checkout) CallbackBinding(ctx context.Context, src event.Source) (string, error) {
+func (c Checkout) CallbackBinding(ctx context.Context, root string, src event.Source) (string, error) {
 	if src != event.Live("codex-cli") && src != event.Live("claude-code") {
 		return "", ErrDenied
 	}
-	if err := c.AuthorizeCapture(ctx, c.root, false); err != nil {
+	if err := c.AuthorizeCapture(ctx, root, false); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(c.rule("callback-v1", src.Client, strconv.FormatInt(c.generation, 10))), nil
@@ -35,12 +35,12 @@ func (c Checkout) OpenCallback(ctx context.Context, src event.Source, key string
 	}
 	s := Session{parent: c, source: src}
 	err := c.access(ctx, func(tx *sql.Tx) error {
-		return available(tx.QueryRowContext(ctx, "SELECT session FROM attempts WHERE dispatch=?", c.dispatchKey(src, dispatch)).Scan(&s.id))
+		return available(s.lookupCallback(ctx, tx, dispatch))
 	})
 	if err != nil {
 		return Session{}, err
 	}
-	return c.Resume(ctx, src, s.id)
+	return s, nil
 }
 
 // Callback carries an ephemeral native identity and only the selected
@@ -58,32 +58,36 @@ func (s Session) RecordCallback(ctx context.Context, h Callback) error {
 		return ErrDenied
 	}
 	return s.access(ctx, func(tx *sql.Tx) error {
-		e, err := s.position(ctx, tx, h)
-		if err != nil {
-			return err
-		}
-		keys, err := s.liveKeys(e, h.Ref)
-		if err != nil {
-			return err
-		}
-		var added event.Entry
-		if err = s.recordTx(ctx, tx, e, keys, 0, content.Value{}, &added); err != nil {
-			return err
-		}
-		// One optional exchange per callback turn. Its display limit must
-		// never roll back an observation or block subsequent tool receipts.
-		if e.Turn > maxExchanges {
-			return nil
-		}
-		d := Dispatch{Client: s.source.Client, Workflow: "conversation", Role: "assistant", Stage: "conversation", Origin: "unknown"}
-		switch h.Kind {
-		case "turn.started":
-			return s.recordMessage(ctx, tx, e.Turn, "main", d, "request", "prompt", h.Model, h.Text)
-		case "turn.completed":
-			return s.recordMessage(ctx, tx, e.Turn, "main", d, "reply", "answer", h.Model, h.Text)
-		}
-		return nil
+		return s.recordCallback(ctx, tx, h)
 	})
+}
+
+func (s Session) recordCallback(ctx context.Context, tx *sql.Tx, h Callback) error {
+	e, err := s.position(ctx, tx, h)
+	if err != nil {
+		return err
+	}
+	keys, err := s.liveKeys(e, h.Ref)
+	if err != nil {
+		return err
+	}
+	var added event.Entry
+	if err = s.recordTx(ctx, tx, e, keys, 0, content.Value{}, &added); err != nil {
+		return err
+	}
+	// One optional exchange per callback turn. Its display limit must
+	// never roll back an observation or block subsequent tool receipts.
+	if e.Turn > maxExchanges {
+		return nil
+	}
+	d := Dispatch{Client: s.source.Client, Workflow: "conversation", Role: "assistant", Stage: "conversation", Origin: "unknown"}
+	switch h.Kind {
+	case "turn.started":
+		return s.recordMessage(ctx, tx, e.Turn, "main", d, "request", "prompt", h.Model, h.Text)
+	case "turn.completed":
+		return s.recordMessage(ctx, tx, e.Turn, "main", d, "reply", "answer", h.Model, h.Text)
+	}
+	return nil
 }
 
 func (s Session) callbackKey(turn, kind, agent, item string) []byte {

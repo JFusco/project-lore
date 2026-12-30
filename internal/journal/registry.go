@@ -86,7 +86,14 @@ func OpenRegistry(ctx context.Context, dir string) (*Registry, error) {
 		return nil, err
 	}
 	r := &Registry{j: j, now: time.Now, limit: 256 << 20}
-	if err = r.initialize(ctx, backup); err != nil {
+	if _, err = j.db.ExecContext(ctx, "PRAGMA busy_timeout="+openingWait(ctx)); err == nil {
+		err = r.initialize(ctx, backup)
+	}
+	if err == nil {
+		// A short open deadline does not change the normal writer policy.
+		_, err = j.db.ExecContext(ctx, "PRAGMA busy_timeout=5000")
+	}
+	if err != nil {
 		j.Close()
 		return nil, err
 	}

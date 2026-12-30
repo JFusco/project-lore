@@ -16,11 +16,12 @@ var ErrExpired = errors.New("session expired")
 // Sweep before access, including on a denied lookup. A disputed position and
 // an eviction are durable outcomes even though their callers receive errors.
 func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
-	tx, release, err := r.begin(ctx)
+	write, err := r.begin(ctx)
 	if err != nil {
 		return err
 	}
-	defer release()
+	defer write.release()
+	tx := write.tx
 	defer tx.Rollback()
 	now := r.now()
 	if _, err := tx.ExecContext(ctx, "DELETE FROM checkpoints WHERE expires<=?", now.UnixMilli()); err != nil {
@@ -61,7 +62,7 @@ func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
 	if err != nil && err != ErrDenied && err != ErrConflict && err != ErrExpired && err != errMissingPrefix {
 		return err
 	}
-	if commitErr := tx.Commit(); commitErr != nil {
+	if commitErr := write.commit(ctx); commitErr != nil {
 		return commitErr
 	}
 	return err
