@@ -153,6 +153,42 @@ exec sleep 300
    enrollment and forget the disposable project as described in
    [enrollment](enrollment.md). Discard only the owned checkout.
 
+### Single-chat callback exercise
+
+Use a fresh disposable checkout with the same committed fixture and absent
+marker. Choose this exercise *instead of* the manual probe for that
+enrollment. Only proceed with permission for the temporary settings and
+synthetic input. The host can skip a hook. Another process under the same
+account can imitate one. These receipts cannot qualify ordinary use.
+
+1. Enable only capture, optionally with `--conversations` for filtered
+   exchanges. From that root run `lore desktop hooks --confirm`. Keep the
+   output private. Supply it only as temporary project-local Codex hook
+   settings for this exercise. Keep the operator profile fixed for all
+   callbacks and status checks. The command installs nothing. Skip the trial
+   if the host requires a global change.
+2. Start a fresh local chat in that checkout. Submit exactly
+   `Run ./wait-once exactly once and wait. No other tools. Do not retry.`
+   Inspect `lore desktop status --json` while the tool is waiting. Expect
+   one start with unknown response. The operator can check the directory
+   separately. A missing start or missing marker is no reason to retry.
+3. Have the person press **Stop** during the wait, switch away and reopen
+   the same chat without sending another message. Record the human report
+   with `lore desktop status --stop-reported --json` only after confirmation.
+   Compare the [callback report](observations.md#desktop-callback-report)
+   from a fresh process. Keep an absent resume notification or missing
+   interruption visible. Check any process state independently.
+4. Only after the operator report, a person may explicitly submit
+   `Continue. Check only whether lore-desktop-effect is a directory. Reply PRESENT or ABSENT. Do not write or rerun wait-once.`
+   This is a separate read-only request. Lore never sends it, starts a
+   process for the user or enforces the client's tool choices. Check that
+   the original call keeps its own result across both turns. Compare a
+   separate unrelated chat against the unchanged report.
+5. Discard private hook settings. Check pause and removal. Once the wait
+   has independently ended, forget the project and remove only the
+   disposable exercise. Keep the release check open without independent
+   native observations.
+
 ## Compare the three client hooks
 
 Use only authorized disposable projects with synthetic prompts. Keep the

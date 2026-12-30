@@ -277,3 +277,35 @@ func TestCallbackEnvelope(t *testing.T) {
 		t.Fatal("lost nested identity or recorded invalid input")
 	}
 }
+
+func TestCallbackCodexOptionalReply(t *testing.T) {
+	ctx := t.Context()
+	f := enrolled(t, true)
+	src := event.Live("codex-cli")
+	key, err := f.c.CallbackBinding(ctx, f.root, src)
+	must(t, err)
+	send := func(name string, fields map[string]any) {
+		t.Helper()
+		h := map[string]any{"hook_event_name": name, "session_id": "chat", "turn_id": "turn", "cwd": f.root}
+		for k, v := range fields {
+			h[k] = v
+		}
+		raw, err := json.Marshal(h)
+		must(t, err)
+		must(t, Hook(ctx, f.c, f.root, src, key, bytes.NewReader(raw)))
+	}
+	send("SessionStart", map[string]any{"source": "startup"})
+	send("UserPromptSubmit", map[string]any{"prompt": "request"})
+	send("Stop", map[string]any{"last_assistant_message": nil})
+	first := f.recent(t, 1)[0]
+	if len(first.Entries) != 2 || first.Attempt.Exchanges[0].Reply.State != "missing" {
+		t.Fatal("missing message supplied an answer")
+	}
+	send("Stop", map[string]any{"last_assistant_message": "visible"})
+	send("Stop", map[string]any{"last_assistant_message": nil})
+	row := f.recent(t, 1)[0]
+	x := row.Attempt.Exchanges[0]
+	if len(row.Entries) != 2 || x.Disputed || x.Reply.Value == nil || x.Reply.Value.Text != "visible" {
+		t.Fatal("no reply displaced real evidence")
+	}
+}

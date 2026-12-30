@@ -18,7 +18,7 @@ func run() int {
 	defer stop()
 	// Share the hook budget with the interruptible pipe read. Leave the
 	// host time to collect the exit before its two-second command timeout.
-	if len(os.Args) >= 3 && os.Args[1] == "capture" && os.Args[2] == "hook" {
+	if len(os.Args) >= 3 && (os.Args[1] == "capture" || os.Args[1] == "desktop") && os.Args[2] == "hook" {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, 1800*time.Millisecond)
 		defer cancel()

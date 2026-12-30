@@ -157,8 +157,11 @@ lesson evidence, verified effects or authorization for another project.
   approved invocation. They include the executable location and a binding
   for this generation and client. Lore installs nothing. Regenerate old
   settings to apply the two-second timeout. Keep any earlier host deadline.
-  The hook stays silent on success and failure. The command wrapper lets
-  the client continue either way. Inspect Sessions for missing records.
+  The wrapper suppresses recorder output and lets the client continue
+  on success or failure. Only the [Codex Stop wrapper](https://learn.chatgpt.com/docs/hooks#stop)
+  returns an empty JSON object to the host. Regenerate older settings
+  for that response. It does not confirm storage. Inspect Sessions for
+  missing records.
   Discard the settings on pause, removal or rollback.
 - Review capture requires both `--capture` and `--conversations` at enrollment.
   In a private launcher, create a fresh v3 review-plan or review-implementation

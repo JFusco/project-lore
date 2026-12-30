@@ -59,7 +59,7 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 	key := c.dispatchKey(src, dispatch)
 	s := Session{parent: c, source: src}
 	if plan.desktop {
-		key = c.rule("desktop-probe-v1", strconv.FormatInt(c.generation, 10))
+		key = c.desktopKey()
 	}
 	access := c.access
 	if parent.id != 0 {
@@ -134,6 +134,17 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 				}
 				return ErrConflict
 			}
+			if plan.desktop && src == event.Live("codex-desktop") {
+				var unused bool
+				if err := tx.QueryRowContext(ctx, "SELECT original IS NULL FROM desktop_links WHERE session=?", s.id).Scan(&unused); err != nil {
+					return available(err)
+				}
+				if unused {
+					if err := c.checkDesktopBaseline(ctx); err != nil {
+						return err
+					}
+				}
+			}
 			return c.revalidate(ctx)
 		}
 		if plan.desktop {
@@ -157,6 +168,14 @@ func (c Checkout) reserveAttempt(ctx context.Context, src event.Source, dispatch
 		if plan.desktop {
 			if _, err := tx.ExecContext(ctx, "INSERT INTO desktop_probes(session) VALUES (?)", s.id); err != nil {
 				return err
+			}
+			if src == event.Live("codex-desktop") {
+				if _, err := tx.ExecContext(ctx, "INSERT INTO desktop_links(session) VALUES(?)", s.id); err != nil {
+					return err
+				}
+				if err := trim(ctx, tx, c.registry.limit, s.id); err != nil {
+					return err
+				}
 			}
 		}
 		return c.revalidate(ctx)

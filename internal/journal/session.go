@@ -61,7 +61,14 @@ func (s Session) create(ctx context.Context, tx *sql.Tx) error {
 
 func (c Checkout) Resume(ctx context.Context, src event.Source, id int64) (Session, error) {
 	s := Session{c, src, id}
-	if err := s.access(ctx, func(*sql.Tx) error { return nil }); err != nil {
+	// A linked Desktop exercise has its own binder. A local alias alone
+	// must never expose another writer for that exercise.
+	if err := s.access(ctx, func(tx *sql.Tx) error {
+		if src == event.Live("codex-desktop") {
+			return authorized(ctx, tx, "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM desktop_links WHERE session=?)", []any{id}, func(*sql.Tx) error { return nil })
+		}
+		return nil
+	}); err != nil {
 		return Session{}, err
 	}
 	return s, nil

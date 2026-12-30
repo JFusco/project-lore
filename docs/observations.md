@@ -254,7 +254,7 @@ Only [explicit review](review.md) can authorize advice. No agent is started.
 ## Task journal
 
 The internal live v1 contract distinguishes Codex CLI, Claude Code and
-Codex Desktop from imports and fixtures. Desktop has no capture adapter.
+Codex Desktop from imports and fixtures. Desktop has a separate disposable callback exercise.
 All examples and tests use disposable data. The [enrollment](enrollment.md)
 must authorize capture at the current checkout, revision and generation.
 
@@ -390,6 +390,43 @@ A probe is a separate, non-recording source. Its optional
 `attempt.desktop` in Sessions contains the four flags. There are no
 fabricated turns, model exchanges, calls, verifications or lesson credit.
 The event schema and the synthetic demo are unchanged.
+
+## Desktop callback report
+
+The [callback exercise](transport.md#single-chat-callback-exercise)
+occupies the same one-per-enrollment slot as the manual probe. It uses
+live v1 observations. Neither mode can adopt the other. The first fresh
+startup claims the session. Only the exact original synthetic submission
+can bind the first turn. A submission can briefly wait for startup under
+the [CLI limits](#cli-receipts). An unrelated first request closes this
+exercise. A second turn requires a recorded human Stop report and the
+exact Continue request. Another chat cannot take over. Neither callback
+input nor the private settings authenticate the user.
+
+`lore desktop status --json` checks the marker. Version 1 includes local
+`task` and `session` numbers, the four [marker flags](#manual-desktop-recovery),
+and `origin`, `author` and `exit` set to `unknown`. The callback fields are
+independent of those flags.
+
+- `bound`, `resume_callback` and `continue_callback` report accepted input.
+  Reopening the app need not produce a resume callback. A callback alone
+  cannot prove a human reopened it.
+- `closed` seals the exercise after an unexpected submission. A late
+  return on a known turn can still arrive. The trace pairs returns by
+  original turn and call. A missing start leaves a gap.
+- `tool_starts`, `tool_returns`, `interruptions` and `stops` count distinct
+  observed callbacks. A Stop callback can lack a final message. It does
+  not mean a person pressed Stop. The `trace` snapshot shows unresolved
+  outcomes. Neither a response nor a marker settles a process.
+
+The additive schema 3 table `desktop_links` keeps one session row with
+scoped digests and flags. It is charged to retention, deleted with the
+session and never restored from a recovery image. No chat lookup, native
+identifier, transcript, command or tool output is required for status.
+Display text follows the separate conversations grant. Before downgrading,
+stop the pilot, remove its settings and forget the disposable project.
+Earlier binaries lack the binding checks. Existing manual probes and the
+event schema are unchanged.
 
 ## Handoff evidence
 
