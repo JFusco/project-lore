@@ -1,6 +1,8 @@
 ---
 topics: [independent-checks]
 plans: [2026-12-30-trace-a-memory-back-to-its-evidence-d341e89512.md]
+issue: 'https://github.com/jfusco/project-lore/issues/112'
+issues: ['https://github.com/jfusco/project-lore/issues/112']
 ---
 
 # Follow a lesson back to its evidence
