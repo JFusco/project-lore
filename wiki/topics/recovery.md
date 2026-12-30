@@ -58,3 +58,8 @@ settle the original writer. Never repeat the action to fill a gap.
 a missing start even when the counts agree. A delayed start can resolve
 that gap only on the same owner and call. Receipt order alone cannot tell
 when the process began.
+
+[Capture lock waits](../journal/2026-12-30-capture-deadlines.md) share
+the callback deadline. Short writes wait for readers before mutation.
+After a lost response, check the stored observation before drawing any
+conclusion about the write.
