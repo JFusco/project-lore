@@ -53,63 +53,14 @@ func workspace(ctx context.Context, root string, id Identity, change *FileChange
 	return first, nil
 }
 
-type inventoryDiagnostics struct{ seen bool }
-
-func (d *inventoryDiagnostics) Write(p []byte) (int, error) {
-	d.seen = d.seen || len(p) > 0
-	return len(p), nil
-}
-
-func inventory(ctx context.Context, root string, args ...string) ([]byte, error) {
-	cmd := gitCommand(ctx, root, append([]string{"-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"}, args...)...)
-	var diagnostics inventoryDiagnostics
-	cmd.Stderr = &diagnostics
-	out, err := cmd.StdoutPipe()
-	if err != nil || cmd.Start() != nil {
-		return nil, ErrArtifact
-	}
-	data, err := io.ReadAll(io.LimitReader(out, maxInventory+1))
-	out.Close()
-	// Git may omit paths with a warning and still exit successfully.
-	if cmd.Wait() != nil || err != nil || diagnostics.seen || len(data) > maxInventory {
-		return nil, ErrArtifact
-	}
-	return data, nil
-}
-
 func sample(ctx context.Context, root string, id Identity, change *FileChange) (result [32]byte, err error) {
 	current, err := Inspect(ctx, root)
 	if err != nil || current != id {
 		return result, ErrArtifact
 	}
-	anchor, err := InspectAnchor(ctx, root)
+	files, err := readInventory(ctx, root)
 	if err != nil {
 		return result, err
-	}
-	index, err := inventory(ctx, root, "ls-files", "-z", "--stage")
-	if err != nil {
-		return result, err
-	}
-	// ls-files can show identical entries for intent-to-add and staged empty
-	// files. Include both path and status so an edit to an existing file
-	// cannot be mistaken for its deletion. With renames disabled, each
-	// entry has two NUL-terminated fields.
-	staged, err := inventory(ctx, root, "diff", "--cached", "--name-status", "-z",
-		"--no-renames", "--no-ext-diff", "--no-textconv", "--ita-invisible-in-index", "HEAD", "--")
-	if err != nil || bytes.Count(staged, []byte{0}) > 2*maxPaths {
-		return result, ErrArtifact
-	}
-	untracked, err := inventory(ctx, root, "ls-files", "-z", "--others", "--exclude-standard")
-	if err != nil {
-		return result, err
-	}
-	// Never read ignored content or skip a possible input silently.
-	ignored, err := inventory(ctx, root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
-	if err != nil || len(ignored) != 0 {
-		return result, ErrArtifact
-	}
-	if bytes.Count(index, []byte{0})+bytes.Count(untracked, []byte{0}) > maxPaths {
-		return result, ErrArtifact
 	}
 	dir, err := os.OpenRoot(root)
 	if err != nil {
@@ -118,20 +69,20 @@ func sample(ctx context.Context, root string, id Identity, change *FileChange) (
 	defer dir.Close()
 	h := sha256.New()
 	h.Write(id.Revision[:])
-	h.Write(anchor.Branch[:])
+	h.Write(files.branch[:])
 	put := func(b []byte) {
 		h.Write(binary.BigEndian.AppendUint64(nil, uint64(len(b))))
 		h.Write(b)
 	}
-	put(index)
-	put(staged)
-	put(untracked)
+	put(files.index)
+	put(files.staged)
+	put(files.untracked)
 	found := false
 	remaining := int64(maxWorkspace)
 	for _, list := range []struct {
 		raw     []byte
 		tracked bool
-	}{{index, true}, {untracked, false}} {
+	}{{files.index, true}, {files.untracked, false}} {
 		for entry := range bytes.SplitSeq(list.raw, []byte{0}) {
 			if len(entry) == 0 {
 				continue

@@ -2,6 +2,7 @@ package journal
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -320,6 +321,56 @@ func TestHandoffReconciliationAfterExpiry(t *testing.T) {
 	must(t, err)
 	if fresh.Generation != offer.Generation+1 || fresh.State != "offer" || fresh.Progress == nil {
 		t.Fatal(fresh)
+	}
+}
+
+// A hook must check for drift on every repeat, even after a silent
+// recheck. Eight serial inventory reads at this latency exceed two seconds.
+func TestHandoffSlowRecheck(t *testing.T) {
+	c, _, l, token := prepared(t)
+	ctx := t.Context()
+	offer, err := c.Deliver(ctx, l.Client, token, "receiver", true)
+	must(t, err)
+	if !strings.Contains(offer, "status offer") {
+		t.Fatal("missing initial offer")
+	}
+
+	git, err := exec.LookPath("git")
+	must(t, err)
+	bin := t.TempDir()
+	script := `#!/bin/sh
+case " $* " in
+  *" ls-files "*|*" diff "*) sleep 0.30 ;;
+esac
+exec '` + strings.ReplaceAll(git, "'", "'\\''") + `' "$@"
+`
+	must(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0700))
+	path := os.Getenv("PATH")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+path)
+	window, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	reply, err := c.Deliver(window, l.Client, token, "receiver", false)
+	must(t, err)
+	if window.Err() != nil || reply != "" {
+		t.Fatalf("repeat must be silent within the hook deadline: %v", window.Err())
+	}
+
+	t.Setenv("PATH", path)
+	file := filepath.Join(c.root, "late")
+	must(t, os.WriteFile(file, []byte("late"), 0600))
+	reply, err = c.Deliver(ctx, l.Client, token, "receiver", false)
+	must(t, err)
+	if !strings.Contains(reply, "recovery") || strings.Contains(reply, repair.Goal) {
+		t.Fatal("missing recovery warning or stale progress")
+	}
+	must(t, os.Remove(file))
+	reply, err = c.Deliver(ctx, l.Client, token, "receiver", false)
+	must(t, err)
+	if reply != "" {
+		t.Fatal("repeated warning")
+	}
+	if _, err := c.DecideHandoff(ctx, l, true); !errors.Is(err, ErrDenied) {
+		t.Fatal("accepted stale handoff", err)
 	}
 }
 
