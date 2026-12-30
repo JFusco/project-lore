@@ -43,3 +43,25 @@ Follow a checked write to its case and back. Compare approval, rejection
 and replacement with CLI results. Change the evidence from the CLI while
 the dialog is open and ensure the stale submission cannot save. Keep the
 demo read-only. Run these checks with external requests blocked.
+
+## Memory graph
+
+Open **Memory graph** in the local app. Choose a lesson or draft to inspect
+the cases, review and current record. Choose **Tool calls** for observations
+in a recent session. Each view shows up to two paths at once. Select a node
+with the keyboard or pointer to see its details and neighbors. Open the
+original review or session to inspect its full evidence.
+
+The moving dots show relationships among retained records. They do not
+indicate a running process, a causal relationship or a new approval. A
+dashed link indicates a held path, such as an unresolved result or evidence
+outside the reviewed version. The graph starts paused with reduced motion.
+Supervised repairs can show a change without a tool identity. The governing
+domain remains unassigned because the journal has no ownership field.
+
+The `memory/` components use the same recent sessions and review detail as
+the rest of the app. They issue no writes. In the synthetic demo, compare
+the two JSON layout examples. Verify pause and play, a missing result with
+no moving dot beyond the gap, and a tool with an unknown exit. Switching
+examples or losing approval must clear the old record. Run
+`node --test web/tests/memory.test.mjs` for version and support checks.

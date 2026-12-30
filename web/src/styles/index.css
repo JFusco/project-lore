@@ -9,4 +9,5 @@
 @import "./compact.css" layer(components);
 @import "../events/drawer/drawer.css" layer(components);
 @import "../session/session.css" layer(components);
+@import "../memory/graph.css" layer(components);
 @source "../**/*.{ts,tsx}";

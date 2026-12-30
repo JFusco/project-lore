@@ -3,14 +3,14 @@ import { readLocal } from "../connection/local";
 import type { Draft, Detail } from "./review";
 
 type View = { items: Draft[]; detail?: Detail };
+type State = { request: { id?: number }; view?: View | null };
 
 // Keep selection stable as imports arrive. A missing selection must never
 // transfer an open decision to the next item in the list.
-export function useReview(demo: boolean, initial?: number) {
-  const [selection, select] = useState(initial);
-  const [view, setView] = useState<View | null>();
-  const [revision, advance] = useState(0);
+export function useReview(demo: boolean, initial?: number, preferPending = true) {
+  const [{ request, view }, setState] = useState<State>({ request: { id: initial } });
   useEffect(() => {
+    const selection = request.id;
     const controller = new AbortController();
     const { signal } = controller;
     let timer: number | undefined;
@@ -21,7 +21,7 @@ export function useReview(demo: boolean, initial?: number) {
         ).json();
         const id =
           selection ??
-          items.find((item) => item.state === "pending")?.id ??
+          (preferPending ? items.find((item) => item.state === "pending")?.id : undefined) ??
           items[0]?.id;
         const detail: Detail | undefined =
           id && items.some((d) => d.id === id)
@@ -29,14 +29,16 @@ export function useReview(demo: boolean, initial?: number) {
             : undefined;
         if (signal.aborted) return;
         if (detail && detail.id !== id) throw Error();
-        if (selection === undefined && id !== undefined) select(id);
-        setView({
-          items: items.map((item) => (item.id === detail?.id ? detail : item)),
-          detail,
-        });
+        setState((current) => current.request === request ? {
+          request: selection === undefined && id !== undefined ? { id } : request,
+          view: {
+            items: items.map((item) => (item.id === detail?.id ? detail : item)),
+            detail,
+          },
+        } : current);
       } catch {
         if (signal.aborted) return;
-        setView(null);
+        setState((current) => current.request === request ? { request, view: null } : current);
       }
       if (!demo) timer = window.setTimeout(refresh, 4000);
     }
@@ -45,14 +47,17 @@ export function useReview(demo: boolean, initial?: number) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [selection, revision, demo]);
+  }, [request, demo, preferPending]);
   return {
     view,
-    selection,
-    select,
-    reload: () => {
-      setView(undefined);
-      advance((n) => n + 1);
+    selection: request.id,
+    select: (id: number) => {
+      // A fresh request identity also invalidates earlier reads when returning to the same draft.
+      setState((current) => current.request.id === id ? current : {
+        request: { id },
+        view: current.view && { items: current.view.items },
+      });
     },
+    reload: () => setState((current) => ({ request: { id: current.request.id } })),
   };
 }
