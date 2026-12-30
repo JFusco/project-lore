@@ -59,3 +59,10 @@ Synthetic outcomes cannot justify a change to saved advice on their own.
 [Concrete checkout calls](../journal/2026-12-28-go-calls.md) compare the
 published UI relationships with a Go call inventory. Failure to load a
 package leaves coverage unresolved.
+
+## Trace a record
+
+The [Memory graph](../journal/2026-12-30-memory-graph.md) shows membership
+in the last review separately from current support. A tool reply alone
+cannot establish a successful repair. Pausing motion leaves every label
+and the selected record available.

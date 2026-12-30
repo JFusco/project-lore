@@ -18,6 +18,10 @@
     display: none;
   }
 }
+@media (max-width: 940px) {
+  .bar { gap: 14px; }
+  nav button { padding-inline: 9px; }
+}
 @media (max-width: 790px) {
   main {
     padding-top: 24px;
@@ -92,7 +96,7 @@
     height: 21px;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 790px) {
   .bar,
   main {
     width: 92%;
@@ -116,13 +120,19 @@
     font-size: 12px;
   }
   nav {
+    overflow-x: auto;
     order: 2;
     width: 100%;
     margin-top: 6px;
   }
   nav button {
-    padding-inline: 4px;
-    flex: 1;
+    padding-inline: 2px;
+    flex: 1 0 auto;
+    font-size: clamp(12px, 3.3vw, 14px);
+    min-height: 44px;
+  }
+  nav button:focus-visible {
+    outline-offset: -3px;
   }
   h1 {
     font-size: 22px;

@@ -7,6 +7,7 @@ import (
 
 	"github.com/JFusco/project-lore/internal/content"
 	"github.com/JFusco/project-lore/internal/event"
+	"github.com/JFusco/project-lore/internal/journal"
 )
 
 // Demo uses only bounded synthetic observations. Never open the registry or
@@ -69,6 +70,11 @@ func Demo(desktop []byte) (App, error) {
 	add(113, cli, "Verify package exports", 1, 2*time.Hour, command("ok"))
 	add(112, desk, "Wait for a background write", 0, 25*time.Hour, stop[:10])
 	add(111, cli, "Run the import check", 2, 27*time.Hour, command("failed"))
+	add(103, "claude-code", "Repair the price conversion", 0, 30*time.Hour, []event.Event{
+		{Kind: "turn.started"}, {Kind: "call.started", Call: 3, Op: "write", Target: 1},
+		{Kind: "call.returned", Call: 3, Owner: 1, Result: "ok"}, {Kind: "turn.completed"},
+	})
+	page.Sessions[len(page.Sessions)-1].Links = []journal.CheckLink{{Group: 21, Case: 41, Call: 3}}
 	return App{recent: func(context.Context) (Page, error) { return page, nil }, examples: demoDrafts()}, nil
 }
 

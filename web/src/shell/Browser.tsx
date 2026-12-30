@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { ImportedHistory } from "../session/ImportedHistory";
+import { MemoryGraph } from "../memory/MemoryGraph";
 import { ReviewPage } from "../review/ReviewPage";
 import type { CheckLink, Page } from "../connection/contracts";
 import { sessions, title, client, type Session } from "../session/session";
@@ -71,11 +72,19 @@ export function Browser({ data }: { data: Page }) {
     change(initial);
     show();
   }
-  if (tab === "Health" || tab === "Review")
+  if (tab === "Health" || tab === "Review" || tab === "Memory graph")
     return (
       <>
         <Topbar tab={tab} demo={data.demo} onTab={switchTab} />
-        {tab === "Health" ? (
+        {tab === "Memory graph" ? (
+          <MemoryGraph demo={data.demo} sessions={list} onReview={(group, evidence) => {
+            switchTab("Review");
+            openReview({ group, case: evidence });
+          }} onSession={(s) => {
+            switchTab("Sessions");
+            show(s);
+          }} />
+        ) : tab === "Health" ? (
           <ToolingHealth />
         ) : (
           <ReviewPage

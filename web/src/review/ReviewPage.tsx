@@ -24,6 +24,7 @@ export function ReviewPage({ demo, link, sessions, onSession }: Props) {
   }
   const items = view?.items ?? [];
   const detail = view?.detail;
+  const listed = items.some((item) => item.id === selection);
   const linkedCase = link && selection === link.group ? link.case : undefined;
   const pending = items.filter((d) => d.state === "pending");
   const others = items.filter((d) => d.state !== "pending");
@@ -46,7 +47,7 @@ export function ReviewPage({ demo, link, sessions, onSession }: Props) {
             {message}
           </p>
         )}
-        {view && link && selection === link.group && !view.detail && (
+        {view && link && selection === link.group && !listed && (
           <p role="alert" className="mb-4 text-bui-label">
             The linked draft is missing from this checkout. Review the original
             check before proceeding.
@@ -135,7 +136,7 @@ export function ReviewPage({ demo, link, sessions, onSession }: Props) {
                 />
               ) : (
                 <p role="status">
-                  {items.some((d) => d.id === selection)
+                  {listed
                     ? "Loading evidence…"
                     : "This draft is no longer available. Choose another."}
                 </p>

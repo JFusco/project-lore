@@ -1,5 +1,5 @@
 import { LockKeyhole, Radio } from "lucide-react";
-const tabs = ["Sessions", "Events", "Review", "Health"] as const;
+const tabs = ["Sessions", "Events", "Memory graph", "Review", "Health"] as const;
 export type Tab = (typeof tabs)[number];
 export function Topbar({
   tab,
@@ -26,7 +26,7 @@ export function Topbar({
           {tabs.map((t) => (
             <button
               key={t}
-              id={t.toLowerCase()}
+              id={t.toLowerCase().replace(" ", "-")}
               aria-current={t === tab ? "page" : undefined}
               onClick={() => onTab(t)}
             >
