@@ -58,6 +58,7 @@ type FirstRequest struct {
 }
 
 type Delivery struct {
+	layout             *LayoutVersion
 	rule               *PromptRule
 	binding            string
 	session            Session
@@ -84,6 +85,9 @@ func (d Delivery) Confirm(ctx context.Context, p FirstRequest) error {
  AND NOT EXISTS(SELECT 1 FROM observations WHERE session=f.session)`, s.id).Scan(&id)
 		if err != nil {
 			return available(err)
+		}
+		if err = d.recheckLayout(ctx, tx); err != nil {
+			return err
 		}
 		// A deleted or withdrawn version cannot be confirmed from a stale response.
 		status, err := s.promptStatus(ctx, tx)

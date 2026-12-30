@@ -32,7 +32,7 @@ func (v Decision) Valid() bool {
 		return false
 	}
 	token, err := hex.DecodeString(v.Review)
-	return err == nil && len(token) == sha256.Size && ValidProposalText(v.Text) && strings.TrimSpace(v.Text) != ""
+	return err == nil && len(token) == sha256.Size && ValidProposalText(v.Text) && visibleReview(v.Text) && strings.TrimSpace(v.Text) != ""
 }
 
 func (c Checkout) reviewable(ctx context.Context, tx *sql.Tx, d Draft) (Draft, error) {
@@ -49,7 +49,7 @@ func (c Checkout) reviewable(ctx context.Context, tx *sql.Tx, d Draft) (Draft, e
 					return Draft{}, err
 				}
 			}
-			if !eligible {
+			if !eligible || !visibleReview(latest.Topic, latest.Advice) {
 				latest.Advice = ""
 			}
 		}
@@ -86,7 +86,7 @@ func (c Checkout) Decide(ctx context.Context, group int64, v Decision) (Lesson, 
 		if err != nil {
 			return err
 		}
-		if d.Review == "" {
+		if d.Review == "" || (v.Action != "reject" && !visibleReview(d.Summary, d.Reason, d.Objection, d.Suggestion)) {
 			return ErrReview
 		}
 		if v.Review != d.Review {

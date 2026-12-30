@@ -54,7 +54,7 @@ func (c Checkout) active(ctx context.Context, tx *sql.Tx, id int64) (Lesson, err
 	if err != nil {
 		return Lesson{}, err
 	}
-	if !eligible {
+	if !eligible || !visibleReview(l.Topic, l.Advice) {
 		return Lesson{}, ErrDenied
 	}
 	return l, nil

@@ -19,3 +19,7 @@ evidence for exposure. An offer never authorizes continuation.
 task and a frozen check. A handoff or re-opened source cannot qualify.
 Measure the edit and outcome separately. Require an independent witness
 before granting exposure credit to any client.
+
+The [reviewed layout channel](../journal/2026-12-30-reviewed-layout.md)
+keeps new-task delivery separate from continuation. A matching answer
+cannot establish the contents or order of the first model request.

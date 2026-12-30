@@ -11,7 +11,7 @@ const rows = [
   ['Lesson effectiveness', ['TestPilot', 'TestLaterApplication', 'TestRootOutcome', 'TestWitness', 'TestWitnessID', 'TestWitnessNotice', 'TestRun', 'TestLateAttribution', 'TestVerificationOnce', 'TestVerificationControls'], 'independent matched tasks on every receiver'],
   ['Automatic capture', ['TestReviewPairing', 'TestReviewPlanResearch', 'TestLiveStopRestart', 'TestDesktopDriftAcrossReopen', 'TestSeedOverlappingLive', 'TestEnrollmentLifecycle', 'TestForgottenDataCannotReturnFromBackup'], 'ordinary prompts, exchanges, Stop, reopen and removal per host'],
   ['Automatic handoffs', ['TestReceiverHandoff', 'TestHandoffDecisions', 'TestHandoffContinueRevalidates', 'TestHandoffReconciliation'], 'automatic offers, explicit Continue and no replay in all directions'],
-  ['Automatic injection', ['TestRoot', 'TestFirstRequest', 'TestDeliveryGates', 'TestPromptCurrentFiles'], 'one exact context in the original request per host'],
+  ['Automatic injection', ['TestRoot', 'TestFirstRequest', 'TestDeliveryGates', 'TestPromptCurrentFiles', 'TestPinnedLayout', 'TestVisibleDecision', 'TestPriorInvisibleReview'], 'one exact context in the original request per host'],
 ];
 
 function candidate() {

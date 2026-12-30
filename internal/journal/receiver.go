@@ -153,7 +153,14 @@ func (r *Receiver) checkpoint(ctx context.Context, tx *sql.Tx, p *Progress) (*Ha
 // First consumes the one window before doing I/O. The caller serializes
 // lifecycle events and never forwards the result after losing that window.
 func (r *Receiver) First(ctx context.Context, turn string, i Intent, p EnvelopePolicy) (string, Delivery, error) {
+	return r.first(ctx, turn, i, p, nil)
+}
+
+func (r *Receiver) first(ctx context.Context, turn string, i Intent, p EnvelopePolicy, layout *LayoutVersion) (string, Delivery, error) {
 	if r == nil || !r.used.CompareAndSwap(false, true) || !validKey(turn) {
+		return "", Delivery{}, ErrDenied
+	}
+	if layout != nil && (i.Resume != nil || len(i.Rules) != 1 || i.Rules[0].Check != JSONLayout) {
 		return "", Delivery{}, ErrDenied
 	}
 	s := r.session
@@ -181,8 +188,14 @@ func (r *Receiver) First(ctx context.Context, turn string, i Intent, p EnvelopeP
 				return err
 			}
 		}
+		if layout != nil && !layout.matches(selected) {
+			selected = nil
+		}
 		var state string
 		text, state, sent = renderEnvelope(s.id, h, choose, selected, p)
+		if layout != nil && len(sent) != 1 {
+			text = ""
+		}
 		if text == "" {
 			state = "empty"
 		}
@@ -217,7 +230,7 @@ func (r *Receiver) First(ctx context.Context, turn string, i Intent, p EnvelopeP
 		return "", Delivery{}, err
 	}
 	slices.Sort(sent)
-	d := Delivery{session: s, native: r.native, turn: sha256.Sum256([]byte(turn)), body: sha256.Sum256([]byte(text)), versions: sent, binding: secrets}
+	d := Delivery{layout: layout, session: s, native: r.native, turn: sha256.Sum256([]byte(turn)), body: sha256.Sum256([]byte(text)), versions: sent, binding: secrets}
 	if len(i.Rules) == 1 && i.Resume == nil && len(sent) == 1 {
 		rule := i.Rules[0]
 		d.rule = &rule
