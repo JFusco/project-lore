@@ -152,3 +152,53 @@ exec sleep 300
 5. After the wait is independently known to have ended, remove the
    enrollment and forget the disposable project as described in
    [enrollment](enrollment.md). Discard only the owned checkout.
+
+## Compare the three client hooks
+
+Use only authorized disposable projects with synthetic prompts. Keep the
+operator directory private and protected from the worker. Give each client
+its own fixture and use the disposable workspace exclusively for the trial,
+with no other sessions or writers sharing it. Follow the
+[Desktop setup](standalone.md#desktop-json-diagnostic) for the checkout and
+synchronous two-second hooks. Append exactly one selector to the copied Node
+command, either `desktop`, `codex-cli` or `claude-code`. Omitting the selector
+preserves the original Desktop invocation. Use project-local reviewed Codex
+hooks or a single Claude invocation with explicit settings. Omit both model
+request hooks for Claude. Do not change global settings.
+
+1. Record each client build, candidate and expected action in advance.
+   Use one fresh first turn per exact phrase from `trials`. The original
+   and matching JSON controls offer a public label at submission. Weather
+   offers nothing. Late offers a label only at the first pre-tool callback.
+   Hold asks for a single working-directory check and attempts to deny it.
+   Run only harmless actions even if the hook fails. Use the offline tests
+   for deliberate delegation and replay. Never replay a real command.
+2. Select only the new private event file for that attempt. Run
+   `node scripts/transport/capabilities.cjs < "$RECEIPT"` from the source
+   checkout. A missing file means no evidence. Invalid input exits 2.
+   Exit 0 means the projection ran. Inspect gaps, hook order, reply
+   attempts and the answer category separately. Compare each with the
+   independently observed action and visible answer. Keep every miss.
+   Remove temporary settings, callbacks, event files and their numbered
+   reservation files with the owned fixture after reconciliation.
+3. Compare with the separate loopback probe above. Its late case requires
+   zero copies in the first request. An unobserved request stays unknown
+   even after an exact answer or a successful denial. Use the table below
+   to keep a private capability matrix for each client build. For each
+   capability, record the supported interface that independently established
+   it or give an explicit reason why it remains unknown. Keep live observations
+   and receipts out of public artifacts.
+
+| Question | Hook evidence | Independent evidence still needed |
+| --- | --- | --- |
+| Who submitted what, and where? | Startup source, working directory, exact fixture input, session, Codex turn or Claude prompt ID | A host-authenticated human start, original input and checkout binding including delegation and replay state |
+| What reached request one? | Codex request notifications give order. Claude prompt callbacks give submission only. | An independently observed, complete first input or a host receipt identifying the exact context and count on that request |
+| Could the first action wait? | PreToolUse can request denial on a covered command. A hook can fail or time out. | A host gate covering every relevant action until the independent check completes, with observed refusal on failure |
+| Did this receiver finish writing? | Tool notifications and Stop identify reported milestones | A matching native edit, exclusive writer settlement and independent verification of the effect |
+
+See [Codex model hooks](https://learn.chatgpt.com/docs/hooks),
+[app-server thread items](https://learn.chatgpt.com/docs/app-server)
+and [Claude prompt and tool hooks](https://code.claude.com/docs/en/hooks).
+Stored items and a newly rendered debug prompt cannot attest to a previous
+outgoing request. Keep the ordinary route off where any required signal
+is missing. The diagnostic grants no access and changes no stored Lore data.
