@@ -28,3 +28,7 @@ The [automatic handoff decision](../journal/2026-12-30-confirmed-handoff.md)
 requires independent confirmation before operator Continue. An interrupted
 edit stays in recovery until the planned effect and writer settlement
 are checked separately.
+
+[Repeated callback checks](../journal/2026-12-30-handoff-rechecks.md)
+keep the original deadline. A repeat can still surface one recovery
+warning. Always check current work before accepting an offer.

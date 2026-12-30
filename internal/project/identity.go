@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 )
 
 var ErrCheckout = errors.New("cannot verify checkout")
@@ -44,6 +45,9 @@ func key(path string) (string, error) {
 func gitCommand(ctx context.Context, root string, args ...string) *exec.Cmd {
 	args = append([]string{"--no-replace-objects", "--literal-pathspecs", "-C", root}, args...)
 	cmd := exec.CommandContext(ctx, "git", args...)
+	// A descendant holding a diagnostic or output pipe open must not
+	// strand a checkout check after cancellation or Git exit.
+	cmd.WaitDelay = 100 * time.Millisecond
 	cmd.Env = []string{
 		"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0",

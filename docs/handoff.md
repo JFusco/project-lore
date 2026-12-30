@@ -103,8 +103,14 @@ A checkpoint expires after one hour or loses access earlier with its grant
 or source. A local scan covers HEAD, branch or detached state, staged entries,
 tracked deletions, working bytes, modes and nonignored untracked bytes.
 Only digests survive. Limits are 1,024 entries, 16 MiB of contents, 1 MiB
-per Git inventory and three seconds per double scan. Ignored inputs, links,
-submodules, conflicts or uncertain coverage prevent an offer. Two matching
+per Git inventory and three seconds per double scan. The root hook's
+two-second deadline also covers these checks. Each sample verifies
+the physical checkout and revision first. It reads the branch, index,
+staged changes, untracked files and ignored paths concurrently, then
+checks the file contents. The second sample starts after the first ends.
+A warning, overflow or output pipe that stays open past the cleanup
+allowance invalidates the inventory. Ignored inputs, links, submodules,
+conflicts or uncertain coverage prevent an offer. Two matching
 samples cannot exclude a future write or a change reversed between scans.
 Observed drift stays invalid until fresh reconciliation.
 
