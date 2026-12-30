@@ -1,6 +1,8 @@
 ---
 topics: [handoff]
 plans: [2026-12-30-bind-one-reviewed-json-layout-version-to-a-new-task-88739cbc2b.md]
+issue: 'https://github.com/jfusco/project-lore/issues/117'
+issues: ['https://github.com/jfusco/project-lore/issues/117']
 ---
 
 # Pin one reviewed layout lesson before action
