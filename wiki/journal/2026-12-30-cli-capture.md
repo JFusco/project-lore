@@ -1,6 +1,8 @@
 ---
 topics: [tool-coverage]
 plans: [2026-12-30-bound-project-cli-callback-work-52ceb48e13.md]
+issue: 'https://github.com/jfusco/project-lore/issues/102'
+issues: ['https://github.com/jfusco/project-lore/issues/102']
 ---
 # Keep a racing prompt with its CLI session
 
