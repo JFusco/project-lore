@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/JFusco/project-lore/internal/trace"
 )
@@ -57,6 +58,7 @@ func printTrace(w io.Writer, label string, s *trace.Snapshot) {
 			fmt.Fprintf(w, "  %s calls=%d\n", c.Operation, *c.Calls)
 		}
 	}
+	printReturnIssues(w, s)
 	for _, c := range s.Calls {
 		fmt.Fprintf(w, "  T%d/C%d  %s", c.Turn, c.ID, c.Operation)
 		if c.Agent != 0 {
@@ -90,5 +92,12 @@ func printTrace(w io.Writer, label string, s *trace.Snapshot) {
 			fmt.Fprint(w, "  DISPUTED")
 		}
 		fmt.Fprintln(w)
+	}
+}
+
+func printReturnIssues(w io.Writer, s *trace.Snapshot) {
+	for _, issue := range s.ReturnIssues {
+		fmt.Fprintf(w, "  T%d/C%d  return #%d on T%d · %s\n",
+			issue.Owner, issue.Call, issue.Seq, issue.Turn, strings.ReplaceAll(issue.Reason, "_", " "))
 	}
 }

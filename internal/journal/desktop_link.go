@@ -102,7 +102,7 @@ func (c Checkout) RecordDesktop(ctx context.Context, token string, h DesktopSign
 	if !validKey(h.Native) || h.Ref.Agent != "" || h.Ref.WaitFor != "" {
 		return ErrDenied
 	}
-	return awaitStartup(ctx, h.Kind == "turn.started", func(missing *bool) error {
+	return awaitCallback(ctx, func(missing *error) error {
 		return c.withDesktopLink(ctx, func(s Session, tx *sql.Tx) error {
 			if token != s.desktopToken() {
 				return ErrDenied
@@ -120,7 +120,10 @@ func (c Checkout) RecordDesktop(ctx context.Context, token string, h DesktopSign
 				return s.desktopStart(ctx, tx, h, id, native == nil, original != nil)
 			}
 			if native == nil {
-				*missing = true
+				if h.Kind != "turn.started" {
+					return ErrDenied
+				}
+				*missing = ErrDenied
 				return nil
 			}
 			if !validKey(h.Turn) {

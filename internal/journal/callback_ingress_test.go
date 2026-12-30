@@ -161,3 +161,129 @@ func TestCallbackReader(t *testing.T) {
 		t.Fatal("partial or missing callback after reopening")
 	}
 }
+
+func TestRacingTool(t *testing.T) {
+	for _, client := range []string{"claude-code", "codex-cli"} {
+		t.Run(client, func(t *testing.T) {
+			ctx := t.Context()
+			root, store := fixtureRepo(t), dir(t)
+			r := registry(t, store)
+			c, err := r.Enroll(ctx, root, Options{Capture: true, Conversations: true})
+			must(t, err)
+			src := event.Live(client)
+			s, err := c.OpenCallback(ctx, src, "sample", true)
+			must(t, err)
+			prompt := Callback{Kind: "turn.started", Turn: "target"}
+			other := prompt
+			other.Turn = "other"
+			must(t, c.AcceptCallback(ctx, src, "sample", other))
+			ref := LiveRef{Reference: Reference{Item: "shared"}}
+			start := Callback{Turn: prompt.Turn, Kind: "call.started", Op: "shell", Ref: ref}
+			result := Callback{Turn: prompt.Turn, Kind: "call.returned", Result: "ok", Ref: ref}
+			pending := make(chan error, 2)
+			for _, h := range []Callback{start, result} {
+				go func() { pending <- c.AcceptCallback(ctx, src, "sample", h) }()
+			}
+			select {
+			case err := <-pending:
+				t.Fatalf("tool finished before its prompt: %v", err)
+			case <-time.After(100 * time.Millisecond):
+			}
+			must(t, c.AcceptCallback(ctx, src, "sample", prompt))
+			must(t, <-pending)
+			must(t, <-pending)
+			must(t, c.AcceptCallback(ctx, src, "sample", start))
+			must(t, c.AcceptCallback(ctx, src, "sample", result))
+			must(t, r.Close())
+			r = registry(t, store)
+			c, err = r.Resolve(ctx, root)
+			must(t, err)
+			reopened, err := c.OpenCallback(ctx, src, "sample", false)
+			must(t, err)
+			rows, err := reopened.Read(ctx)
+			must(t, err)
+			if reopened.ID() != s.ID() || len(rows) != 4 || rows[1].Event.Kind != "turn.started" ||
+				rows[2].Event.Turn != 2 || rows[3].Event.Turn != 2 || rows[2].Event.Call == 0 ||
+				rows[2].Event.Call != rows[3].Event.Call || rows[2].Event.Kind == rows[3].Event.Kind {
+				t.Fatal("lost, duplicated or misattributed receipt", rows)
+			}
+		})
+	}
+}
+
+func TestRacingToolRefusal(t *testing.T) {
+	ctx := t.Context()
+	root := fixtureRepo(t)
+	r := registry(t, dir(t))
+	c, err := r.Enroll(ctx, root, Options{Capture: true})
+	must(t, err)
+	src := event.Live("claude-code")
+	h := Callback{Turn: "absent", Kind: "call.started", Op: "shell", Ref: LiveRef{Reference: Reference{Item: "a"}}}
+	if err := c.AcceptCallback(ctx, src, "sample", h); !errors.Is(err, ErrDenied) {
+		t.Fatal("tool without startup", err)
+	}
+	s, err := c.OpenCallback(ctx, src, "sample", true)
+	must(t, err)
+	if err := c.AcceptCallback(ctx, src, "sample", h); !errors.Is(err, ErrGap) {
+		t.Fatal("missing turn", err)
+	}
+	short, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	if err := c.AcceptCallback(short, src, "sample", h); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("did not respect caller deadline", err)
+	}
+	rows, err := s.Read(ctx)
+	must(t, err)
+	if len(rows) != 0 {
+		t.Fatal("fabricated a turn", rows)
+	}
+	pending := make(chan error, 1)
+	go func() { pending <- c.AcceptCallback(ctx, src, "sample", h) }()
+	time.Sleep(100 * time.Millisecond)
+	must(t, r.Disable(ctx, root, false))
+	if err := <-pending; !errors.Is(err, ErrDenied) {
+		t.Fatal("ignored suspension", err)
+	}
+}
+
+func TestRacingToolCannotMoveSessions(t *testing.T) {
+	ctx := t.Context()
+	r := registry(t, dir(t))
+	c, err := r.Enroll(ctx, fixtureRepo(t), Options{Capture: true})
+	must(t, err)
+	src := event.Live("codex-cli")
+	s, err := c.OpenCallback(ctx, src, "sample", true)
+	must(t, err)
+	h := Callback{Turn: "target", Kind: "call.returned", Result: "ok", Ref: LiveRef{Reference: Reference{Item: "old"}}}
+	pending := make(chan error, 1)
+	go func() { pending <- c.AcceptCallback(ctx, src, "sample", h) }()
+	time.Sleep(100 * time.Millisecond)
+	must(t, s.Forget(ctx))
+	replacement, err := c.OpenCallback(ctx, src, "sample", true)
+	must(t, err)
+	must(t, c.AcceptCallback(ctx, src, "sample", Callback{Kind: "turn.started", Turn: "target"}))
+	if err := <-pending; !errors.Is(err, ErrDenied) {
+		t.Fatal("in-flight result survived deletion", err)
+	}
+	rows, err := replacement.Read(ctx)
+	must(t, err)
+	if len(rows) != 1 || rows[0].Event.Kind != "turn.started" {
+		t.Fatal("adopted a stale result", rows)
+	}
+}
+
+func TestRacingToolCannotWaitThroughReceiver(t *testing.T) {
+	ctx := t.Context()
+	r := registry(t, dir(t))
+	c, err := r.Enroll(ctx, fixtureRepo(t), Options{Capture: true, Injection: true})
+	must(t, err)
+	receiver, err := c.StartReceiver(ctx, "claude-code", "sample")
+	must(t, err)
+	h := Callback{Turn: "target", Kind: "call.started", Op: "shell", Ref: LiveRef{Reference: Reference{Item: "a"}}}
+	if err := c.AcceptCallback(ctx, event.Live("claude-code"), "sample", h); !errors.Is(err, ErrGap) {
+		t.Fatal(err)
+	}
+	if _, _, err := receiver.First(ctx, "target", Intent{}, inline); err == nil {
+		t.Fatal("early tool did not block delivery")
+	}
+}

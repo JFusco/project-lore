@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -86,7 +87,22 @@ func desktopCommand(ctx context.Context, args []string, in io.Reader, out io.Wri
 		if machine {
 			return json.NewEncoder(out).Encode(report)
 		}
-		_, err = fmt.Fprintf(out, "Desktop exercise · Task %s · Bound %t · Resume callback %t · Continue callback %t · Closed %t\nStarted %d · Returns %d · Interruptions %d · Stop callbacks %d · Stop reported %t · %s\nOrigin, author and exit unknown. Do not repeat the write.\n", strconv.FormatInt(report.Task, 36), report.Bound, report.Resumed, report.Continued, report.Closed, report.Starts, report.Returns, report.Interruptions, report.Stops, report.StopReported, report.Status())
+		var b bytes.Buffer
+		fmt.Fprintf(&b, "Desktop exercise · Task %s · Bound %t · Resume callback %t · Continue callback %t · Closed %t\n",
+			strconv.FormatInt(report.Task, 36), report.Bound, report.Resumed, report.Continued, report.Closed)
+		fmt.Fprintf(&b, "Started %d · Returns %d · Interruptions %d · Stop callbacks %d · Stop reported %t · %s\n",
+			report.Starts, report.Returns, report.Interruptions, report.Stops, report.StopReported, report.Status())
+		fmt.Fprintf(&b, "Gaps %d · Conflicts %d\n", report.Trace.Gaps, report.Trace.Conflicts)
+		for _, call := range report.Trace.Calls {
+			if call.Disputed {
+				fmt.Fprintf(&b, "  T%d/C%d  disputed call\n", call.Turn, call.ID)
+			} else if call.Response == "unknown" {
+				fmt.Fprintf(&b, "  T%d/C%d  no return observed\n", call.Turn, call.ID)
+			}
+		}
+		printReturnIssues(&b, &report.Trace)
+		fmt.Fprintln(&b, "Origin, author and exit unknown. Do not repeat the write.")
+		_, err = io.Copy(out, &b)
 		return err
 	}
 	var a *journal.Attempt

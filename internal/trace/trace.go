@@ -28,15 +28,26 @@ type Call struct {
 	startSeq                       int64
 }
 
+// ReturnIssue describes receipt order and identity only. It never supplies
+// an outcome, a new call, or the time at which a tool ran.
+type ReturnIssue struct {
+	Seq    int64  `json:"seq"`
+	Turn   int64  `json:"turn"`
+	Owner  int64  `json:"owner"`
+	Call   int64  `json:"call"`
+	Reason string `json:"reason"`
+}
+
 type Snapshot struct {
-	Coverage        []Coverage `json:"coverage,omitempty"`
-	Cursor          int64      `json:"cursor"`
-	Turns           []Turn     `json:"turns"`
-	Calls           []Call     `json:"calls"`
-	Disconnects     int        `json:"disconnects"`
-	Gaps            int        `json:"gaps"`
-	Conflicts       int        `json:"conflicts"`
-	UnresolvedCalls int        `json:"unresolved_calls"`
+	ReturnIssues    []ReturnIssue `json:"return_issues,omitempty"`
+	Coverage        []Coverage    `json:"coverage,omitempty"`
+	Cursor          int64         `json:"cursor"`
+	Turns           []Turn        `json:"turns"`
+	Calls           []Call        `json:"calls"`
+	Disconnects     int           `json:"disconnects"`
+	Gaps            int           `json:"gaps"`
+	Conflicts       int           `json:"conflicts"`
+	UnresolvedCalls int           `json:"unresolved_calls"`
 }
 
 type key struct{ turn, id int64 }
@@ -91,6 +102,28 @@ func Build(entries []event.Entry) Snapshot {
 	}
 	for _, r := range entries {
 		e := r.Event
+		if e.Kind == "call.returned" {
+			ref := key{e.Owner, e.Call}
+			ci, found := calls[ref]
+			_, hasOwner := turns[e.Owner]
+			_, observed := turns[e.Turn]
+			var reason string
+			switch {
+			case r.Conflicted:
+				reason = "disputed_return"
+			case !hasOwner || !observed:
+				reason = "missing_turn"
+			case !found:
+				reason = "missing_start"
+			case ambiguous[ref]:
+				reason = "disputed_start"
+			case s.Calls[ci].startSeq > e.Seq:
+				reason = "start_received_later"
+			}
+			if reason != "" {
+				s.ReturnIssues = append(s.ReturnIssues, ReturnIssue{e.Seq, e.Turn, e.Owner, e.Call, reason})
+			}
+		}
 		if r.Conflicted {
 			// Use the stored identities to flag uncertainty. Ignore disputed outcomes.
 			switch e.Kind {

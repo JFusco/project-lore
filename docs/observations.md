@@ -327,8 +327,13 @@ and cannot add live support for the same operation.
 The capture command budgets 1.8 seconds for opening the registry,
 reading stdin and recording a callback. A prompt arriving before startup
 can wait up to 750 ms within that budget for the same enrollment, client
-and session. Only a missing dispatch permits another lookup. Each wait
-releases the writer lock. No prompt creates a session. A timeout, missing
+and session. In a capture-only CLI enrollment (optionally with conversations),
+a tool start, return or denial can also wait up to 750 ms for its exact
+submission after startup. Each lookup requires the same local session,
+checkout, grant and native turn. The wait releases the writer lock.
+A missing session cannot be allocated by a tool or a prompt. A receiver
+or a Desktop tool never waits for a prompt. The deadline does not extend
+and an uncertain commit cannot trigger a retry. A timeout, missing
 turn or failed commit leaves the observation unconfirmed. Reopen the
 journal to reconcile matching positions before treating it as missing.
 Never rerun the underlying command to fill a gap.
@@ -418,6 +423,20 @@ independent of those flags.
   observed callbacks. A Stop callback can lack a final message. It does
   not mean a person pressed Stop. The `trace` snapshot shows unresolved
   outcomes. Neither a response nor a marker settles a process.
+
+Equal totals can hide two different calls. Plain status names calls without
+an observed return, disputed calls, and individual return issues. Trace
+snapshots can include an optional `return_issues` array in receipt order.
+Each item gives the return position `seq`, observation `turn`, original
+`owner`, local `call` and one `reason`. A disputed receipt takes precedence
+(`disputed_return`), then an unavailable turn (`missing_turn`), an absent
+or ambiguous start (`missing_start` or `disputed_start`), then a start
+received after its return (`start_received_later`). A matching start
+can resolve a missing-start gap while preserving the observed order.
+An ordinary late return after its start needs no warning. These diagnostics
+describe storage order only. They create no action or evidence of execution.
+They are derived on read, so older readers can omit them. No event,
+storage, deletion or recovery format changes.
 
 The additive schema 3 table `desktop_links` keeps one session row with
 scoped digests and flags. It is charged to retention, deleted with the
