@@ -22,3 +22,8 @@ Transport qualification in `docs/transport.md` separates a prompt hook
 from its first outgoing request. Correlate the tool call with its child RPC
 and returned proof before claiming a pair. Installed CLI loopback results
 leave Desktop and live exposure unknown. See the [experiment](../journal/2026-12-28-transport.md).
+
+The [client diagnostic](../journal/2026-12-30-client-evidence.md) records
+hook order and denial attempts. Verify the original input, precise outbound
+context, tool execution and writer settlement independently. A caller-provided
+turn identifier alone cannot establish a human start.
