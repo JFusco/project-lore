@@ -148,11 +148,16 @@ func (c Checkout) DecideHandoff(ctx context.Context, l Launch, accept bool) (Ses
 	err := c.access(ctx, func(tx *sql.Tx) error {
 		var key []byte
 		var delivered string
-		err := tx.QueryRowContext(ctx, `SELECT l.session,l.receiver,l.delivered FROM handoff_launches l
+		// A manually prepared launch has no first-request row. On an
+		// automatic route, reserving the reply does not prove delivery.
+		var witnessed bool
+		err := tx.QueryRowContext(ctx, `SELECT l.session,l.receiver,l.delivered,
+ (f.session IS NULL OR (f.state='offer' AND f.dispatch=l.receiver AND f.confirmed=1))
+ FROM handoff_launches l LEFT JOIN first_requests f ON f.session=l.session
  JOIN attempts a ON a.session=l.session AND a.task=l.task AND a.dispatch=l.binding
  AND a.turn=0 AND a.declined=0 AND a.disputed=0 AND l.decided=0
  WHERE l.task=? AND l.generation=? AND l.client=? AND l.receiver IS NOT NULL
- AND NOT EXISTS(SELECT 1 FROM attempts WHERE dispatch=l.receiver)`, l.Task, l.Generation, l.Client).Scan(&s.id, &key, &delivered)
+ AND NOT EXISTS(SELECT 1 FROM attempts WHERE dispatch=l.receiver)`, l.Task, l.Generation, l.Client).Scan(&s.id, &key, &delivered, &witnessed)
 		if err != nil {
 			return available(err)
 		}
@@ -161,7 +166,7 @@ func (c Checkout) DecideHandoff(ctx context.Context, l Launch, accept bool) (Ses
 			return err
 		}
 		if h.Generation != l.Generation || h.Source == l.Client || h.State == "consumed" ||
-			accept && (h.State != "offer" || delivered != "offer") {
+			accept && (!witnessed || h.State != "offer" || delivered != "offer") {
 			return ErrDenied
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE handoff_launches SET decided=1 WHERE session=?", s.id); err != nil {

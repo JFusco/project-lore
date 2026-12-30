@@ -23,3 +23,8 @@ before granting exposure credit to any client.
 The [reviewed layout channel](../journal/2026-12-30-reviewed-layout.md)
 keeps new-task delivery separate from continuation. A matching answer
 cannot establish the contents or order of the first model request.
+
+The [automatic handoff decision](../journal/2026-12-30-confirmed-handoff.md)
+requires independent confirmation before operator Continue. An interrupted
+edit stays in recovery until the planned effect and writer settlement
+are checked separately.

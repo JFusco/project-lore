@@ -65,6 +65,10 @@ func (c Checkout) checkHandoff(ctx context.Context, tx *sql.Tx) error {
 // SaveHandoff requires an operator-selected callback session. The generation
 // predicate and immutable insert commit in the same immediate transaction.
 func (c Checkout) SaveHandoff(ctx context.Context, session, expected int64, p Progress, reconciled bool) (Handoff, error) {
+	return c.saveHandoff(ctx, session, expected, p, reconciled, nil)
+}
+
+func (c Checkout) saveHandoff(ctx context.Context, session, expected int64, p Progress, reconciled bool, terminal *terminalProof) (Handoff, error) {
 	if !c.handoffEnabled() || !p.Valid() || expected < 0 || session <= 0 {
 		return Handoff{}, ErrDenied
 	}
@@ -94,6 +98,20 @@ func (c Checkout) SaveHandoff(ctx context.Context, session, expected int64, p Pr
 		if current != expected {
 			return ErrStale
 		}
+		if terminal != nil && terminal.recovering {
+			var pending bool
+			err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM handoff_heads h JOIN checkpoints k
+ ON h.task=k.task AND h.generation=k.generation WHERE h.task=? AND k.session=? AND k.grant_id=?
+ AND h.consumed=0 AND k.state='recovery' AND k.expires>?
+ AND NOT EXISTS(SELECT 1 FROM handoff_launches l WHERE l.task=h.task AND l.generation=h.generation))`,
+				task, session, c.generation, c.registry.now().UnixMilli()).Scan(&pending)
+			if err != nil {
+				return err
+			}
+			if !pending {
+				return ErrStale
+			}
+		}
 		s.source = event.Live(client)
 		facts, err := s.handoffFacts(ctx, tx)
 		if err != nil {
@@ -102,16 +120,23 @@ func (c Checkout) SaveHandoff(ctx context.Context, session, expected int64, p Pr
 		if len(facts.Turns) == 0 {
 			return ErrDenied
 		}
+		eligible := cleanHandoffFacts(facts, high)
+		if terminal != nil {
+			eligible, err = terminal.eligible(ctx, tx, s, facts, high)
+			if err != nil {
+				return err
+			}
+		}
 		state := "recovery"
 		var digest []byte
 		// Unnumbered losses have no position that a later replay can fill.
-		if reconciled && !missing && cleanHandoffFacts(facts, high) {
+		if reconciled && !missing && eligible {
 			clean, err := c.otherHandoffAttemptsClean(ctx, tx, task, session)
 			if err != nil {
 				return err
 			}
 			if clean {
-				if stamp, err := project.Workspace(ctx, c.root, c.identity); err == nil {
+				if stamp, err := project.Workspace(ctx, c.root, c.identity); err == nil && (terminal == nil || terminal.Workspace == stamp) {
 					digest = stamp[:]
 					state = "offer"
 				}
@@ -149,6 +174,9 @@ func (c Checkout) SaveHandoff(ctx context.Context, session, expected int64, p Pr
 		if err != nil {
 			return errors.Join(ErrStale, err)
 		}
+		if terminal != nil && terminal.recovering && c.registry.now().UnixMilli() >= terminal.expires {
+			return ErrStale
+		}
 		return nil
 	})
 	if err != nil {
@@ -177,6 +205,14 @@ func cleanHandoffFacts(facts trace.Snapshot, high int64) bool {
 }
 
 func (c Checkout) otherHandoffAttemptsClean(ctx context.Context, tx *sql.Tx, task, selected int64) (bool, error) {
+	// A missing parent leaves the task history incomplete after deletion.
+	var missingParent bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM attempts child
+ WHERE child.task=? AND child.parent<>0 AND NOT EXISTS(
+ SELECT 1 FROM attempts parent WHERE parent.task=child.task AND parent.attempt=child.parent))`, task).Scan(&missingParent)
+	if err != nil || missingParent {
+		return false, err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT a.session,s.client,a.high,a.disputed
  FROM attempts a JOIN sessions s ON s.id=a.session
  WHERE a.task=? AND a.session<>? AND (a.disputed=1 OR a.high>0 OR s.size>0)`, task, selected)

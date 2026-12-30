@@ -15,6 +15,7 @@ import (
 	"github.com/JFusco/project-lore/internal/event"
 	"github.com/JFusco/project-lore/internal/evidence"
 	"github.com/JFusco/project-lore/internal/journal"
+	"github.com/JFusco/project-lore/internal/project"
 	"github.com/JFusco/project-lore/internal/repair"
 )
 
@@ -80,11 +81,35 @@ func TestRoot(t *testing.T) {
 		}
 		s, err := c.OpenCallback(ctx, event.Live(other), "sender", true)
 		must(err)
-		for _, kind := range []string{"turn.started", "turn.completed"} {
-			must(s.RecordCallback(ctx, journal.Callback{Kind: kind, Turn: "sender-turn"}))
-		}
-		_, err = c.SaveHandoff(ctx, s.ID(), 0, journal.Progress{Goal: "repair", Focus: "validation", Failures: 2}, true)
+		progress := journal.Progress{Goal: "repair", Focus: "validation", Failures: 2}
+		path := filepath.Join(root, other)
+		must(os.WriteFile(path, nil, 0600))
+		change := project.FileChange{Path: other, After: "two failures\n"}
+		sender, err := s.StartHandoff(ctx, journal.Callback{Kind: "turn.started", Turn: "sender-turn"}, progress, &change)
 		must(err)
+		ref := journal.LiveRef{Reference: journal.Reference{Item: "append", Target: other}}
+		must(s.RecordCallback(ctx, journal.Callback{Kind: "call.started", Turn: "sender-turn", Op: "write", Ref: ref}))
+		pending, err := sender.Finish(ctx, journal.Callback{Kind: "turn.interrupted", Turn: "sender-turn"}, journal.Settlement{})
+		must(err)
+		if pending.State != "recovery" || pending.Progress != nil {
+			t.Fatal("interrupted work offered")
+		}
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+		must(err)
+		_, err = f.WriteString("two failures\n")
+		must(err)
+		must(f.Close())
+		ref.Target = ""
+		must(s.RecordCallback(ctx, journal.Callback{Kind: "call.returned", Turn: "sender-turn", Result: "ok", Ref: ref}))
+		id, err := project.Inspect(ctx, root)
+		must(err)
+		stamp, err := project.Workspace(ctx, root, id)
+		must(err)
+		checkpoint, err := sender.Reconcile(ctx, journal.Settlement{WriteItem: "append", WritersSettled: true, Observations: 4, Workspace: stamp})
+		must(err)
+		if checkpoint.Task != pending.Task || checkpoint.Generation != 2 || checkpoint.State != "offer" || checkpoint.Progress == nil || *checkpoint.Progress != progress {
+			t.Fatal(checkpoint)
+		}
 		l := Launch{Client: client, Root: root, Prompt: prompt, Policy: journal.EnvelopePolicy{Limit: 1000, Inline: true}}
 		start := func(id string) []byte { return raw(id, "SessionStart", "source", "startup") }
 		submit := func(id string, attrs ...string) []byte {
@@ -163,6 +188,10 @@ func TestRoot(t *testing.T) {
 			t.Fatal("wrong offer")
 		}
 		proof := journal.FirstRequest{Client: client, Native: "new", Turn: "first", Context: h.AdditionalContext, BeforeAction: true, Number: 1, Copies: 1, PromptDigest: observed}
+		decision := journal.Launch{Task: checkpoint.Task, Generation: checkpoint.Generation, Client: client}
+		if _, err := c.DecideHandoff(ctx, decision, true); !errors.Is(err, journal.ErrDenied) {
+			t.Fatal("unconfirmed", err)
+		}
 		must(r.Confirm(ctx, proof))
 		if err = r.Confirm(ctx, proof); err == nil {
 			t.Fatal("proof replay")
@@ -174,6 +203,53 @@ func TestRoot(t *testing.T) {
 				t.Fatal("repeated delivery")
 			}
 		}
+		if _, err := c.OpenCallback(ctx, event.Live(client), "new", false); !errors.Is(err, journal.ErrDenied) {
+			t.Fatal("bound before Continue", err)
+		}
+		continued, err := c.DecideHandoff(ctx, decision, true)
+		must(err)
+		if _, err := c.DecideHandoff(ctx, decision, true); err == nil {
+			t.Fatal("repeated decision")
+		}
+		bound, err := c.OpenCallback(ctx, event.Live(client), "new", false)
+		must(err)
+		if continued.ID() != bound.ID() || bound.ID() != r.receipt.SessionID() {
+			t.Fatal("different attempt")
+		}
+		must(bound.RecordCallback(ctx, journal.Callback{Kind: "turn.started", Turn: "continue"}))
+		read := journal.LiveRef{Reference: journal.Reference{Item: "check", Target: other}}
+		must(bound.RecordCallback(ctx, journal.Callback{Kind: "call.started", Turn: "continue", Op: "read", Ref: read}))
+		contents, err := os.ReadFile(path)
+		must(err)
+		if string(contents) != "two failures\n" {
+			t.Fatal("lost or repeated effect")
+		}
+		read.Target = ""
+		must(bound.RecordCallback(ctx, journal.Callback{Kind: "call.returned", Turn: "continue", Result: "ok", Ref: read}))
+		must(bound.RecordCallback(ctx, journal.Callback{Kind: "turn.completed", Turn: "continue"}))
+		sources, err := c.HandoffSources(ctx)
+		must(err)
+		found := false
+		for _, source := range sources {
+			if source.Session == bound.ID() && source.Task == checkpoint.Task {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("continuation lost task identity")
+		}
+		checkRecovery := func(when string) {
+			t.Helper()
+			next, err := c.SaveHandoff(ctx, bound.ID(), checkpoint.Generation, progress, true)
+			if err != nil || next.State != "recovery" || next.Progress != nil || next.Generation != checkpoint.Generation {
+				t.Fatalf("%s to %s %s forgetting sender: got state %q, generation %d, progress %v, error %v",
+					other, client, when, next.State, next.Generation, next.Progress, err)
+			}
+		}
+		checkRecovery("before")
+		must(s.Forget(ctx))
+		checkRecovery("after")
+		t.Logf("%s to %s, two reported failures, one append, confirmed offer, explicit Continue, one read", other, client)
 	}
 }
 
