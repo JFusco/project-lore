@@ -254,7 +254,14 @@ func TestRootOutcome(t *testing.T) {
 	const prompt = "Check the JSON layout."
 	l := Launch{Client: "codex-cli", Root: root, IsolatedRoot: true, SyntheticFixture: true, Prompt: prompt, Policy: journal.EnvelopePolicy{Inline: true, Limit: 1000}}
 	routes := []Route{{Phrase: prompt, Intent: journal.Intent{Rules: []journal.PromptRule{{Check: journal.JSONLayout, Condition: q}}}}}
+	exerciseLayout(t, c, l, routes, lesson)
 	for _, id := range []string{"late", "wrong", "qualified"} {
+		if id == "qualified" {
+			channel := witnessedLayout(lesson)
+			l.Layout = &channel
+			l.SyntheticFixture = false
+			l.Policy.Inline = false
+		}
 		raw := func(name string, more ...string) []byte {
 			f := map[string]string{"cwd": root, "session_id": id, "hook_event_name": name}
 			for i := 0; i < len(more); i += 2 {

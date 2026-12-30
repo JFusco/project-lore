@@ -47,6 +47,7 @@ const LayoutAdvice = "When formatting JSON, preserve the values and key order. U
 const PreserveEnding = "Reindent JSON with two spaces per level, preserving all data tokens and existing trailing whitespace. Recheck the layout."
 
 type applicationPlan struct {
+	pinned           *Delivery
 	receiver         Session
 	lesson           int64
 	expected, native [32]byte
@@ -61,11 +62,20 @@ func (d Delivery) PrepareOutcome(ctx context.Context, task string) (Repair, erro
 		return Repair{}, ErrReview
 	}
 	p := RepairPlan{Client: d.session.source.Client, Task: task, Condition: d.rule.Condition, Check: d.rule.Check, Origin: "exposed"}
-	return d.session.parent.prepareRepair(ctx, p, &applicationPlan{receiver: d.session, lesson: d.versions[0], native: d.native, callbackTurn: d.callbackTurn})
+	plan := &applicationPlan{receiver: d.session, lesson: d.versions[0], native: d.native, callbackTurn: d.callbackTurn}
+	if d.layout != nil {
+		plan.pinned = &d
+	}
+	return d.session.parent.prepareRepair(ctx, p, plan)
 }
 
 func (a *applicationPlan) bind(ctx context.Context, tx *sql.Tx, v Verification, group int64) error {
 	c := v.base
+	if a.pinned != nil {
+		if err := a.pinned.recheckLayout(ctx, tx); err != nil {
+			return err
+		}
+	}
 	l, err := c.active(ctx, tx, a.lesson)
 	if err != nil && err != ErrDenied {
 		return err

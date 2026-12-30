@@ -49,7 +49,8 @@ can assert origin or confirm a receipt.
    verified conservative byte bound below 1,500 receiver tokens in total.
    Fall back to a short reference if whole advice cannot fit or the host
    could elevate it. Suppress even the reference when no safe bound exists.
-   Inline text is for controlled synthetic exercises only.
+   Free-form inline text is for controlled synthetic exercises only.
+   See the restricted layout channel below for the fixed vocabulary.
 6. Give startup and each hook at most two seconds each, with an earlier host
    deadline taking precedence. Allow a brief concurrent writer to finish
    within the remaining budget. Fence tool dispatch. Close the window on
@@ -100,3 +101,38 @@ or checkout deletion removes the receipt and selections. They follow the
 registry budget and age limits and cannot be reconstructed from an event
 backup. Use the current version to forget test data before downgrading.
 Older clients do not display these summaries or budget for them.
+
+## Restrict delivery to an exact layout version
+
+The [layout channel](../internal/delivery/layout.go) is an integration point
+for an independently supervised operator. No ordinary client adapter
+qualifies. The operator must witness a new human task and exclusive supplier,
+hold all actions, inspect the actual first request and witness the writer.
+A true field reports an external guarantee. It cannot establish one. Never
+populate these fields from hook input, prompt content or a model response.
+
+Set the launch's layout channel to one approved ID and revision, with
+fixture mode off. Register one full phrase and one JSON layout condition.
+Use a dedicated minimal startup object with the exact event name, checkout,
+session and startup source. At submit use the event name, checkout, session,
+prompt and client turn key. Unknown fields, partial event shapes, compact,
+resume, fork, replay or delegation cannot supply this version.
+
+Lore checks the failing target and prerequisite and matches the pinned
+supervised approval to one of the two exact [layout transformations](../internal/journal/application.go).
+No other wording can be sent on this channel. When the version changes or
+the serialized advice cannot fit, send nothing. Never substitute a shorter
+reference. The ordinary two-second deadline and any earlier host limit
+still apply. Verify one copy independently with the ordered action gate
+closed, then reserve the original receiver's action. Selection, confirmation
+and reservation each check eligibility. Do not retry an uncertain write.
+The channel does not combine a new task with a continuation.
+
+New decisions reject default-ignorable characters, variation selectors and
+the braille blank in addition to existing single-line restrictions. This
+rule adapts Beacon's hidden-text checks under its [MIT license](../internal/journal/BEACON-LICENSE).
+Existing records are not rewritten. Hidden advice is withheld from retrieval
+and may still be suspended or forgotten. Replacement requires a fresh review.
+No storage migration is necessary. Disable the channel before rollback.
+Remove or replace affected earlier approvals before using a version without
+the visibility guard.

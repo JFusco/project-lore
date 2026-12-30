@@ -64,7 +64,7 @@ func (c Checkout) indexLessons(ctx context.Context, tx *sql.Tx) error {
 		if err != nil {
 			return err
 		}
-		if !eligible {
+		if !eligible || !visibleReview(topic, advice) {
 			continue
 		}
 		if _, err := insert.ExecContext(ctx, id, strings.Join(searchWords(topic), " "), strings.Join(searchWords(advice), " ")); err != nil {

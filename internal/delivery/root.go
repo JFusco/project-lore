@@ -34,6 +34,7 @@ type Launch struct {
 	// Current CLI hosts can elevate arbitrary context to instructions.
 	// Only a synthetic test launch may inline a controlled fixture.
 	SyntheticFixture bool
+	Layout           *LayoutChannel
 	Policy           journal.EnvelopePolicy
 }
 
@@ -45,6 +46,7 @@ type Root struct {
 	expected       [32]byte
 	intent         journal.Intent
 	policy         journal.EnvelopePolicy
+	layout         *journal.LayoutVersion
 	receiver       *journal.Receiver
 	session        [32]byte
 	receipt        journal.Delivery
@@ -119,6 +121,14 @@ func Start(ctx context.Context, c journal.Checkout, l Launch, routes []Route, ra
 	if err != nil {
 		return nil, err
 	}
+	var layout *journal.LayoutVersion
+	if l.Layout != nil {
+		if l.SyntheticFixture || !original(f, id, "") || !l.Layout.ready(intent) || l.Policy.Limit <= 0 {
+			return nil, journal.ErrDenied
+		}
+		v := l.Layout.Version
+		layout = &v
+	}
 	if err = c.AuthorizeCapture(ctx, l.Root, false); err != nil {
 		return nil, err
 	}
@@ -126,7 +136,7 @@ func Start(ctx context.Context, c journal.Checkout, l Launch, routes []Route, ra
 	if err != nil {
 		return nil, err
 	}
-	return &Root{client: l.Client, root: l.Root, expected: sha256.Sum256([]byte(l.Prompt)), intent: intent, policy: l.Policy, receiver: r, session: sha256.Sum256([]byte(id))}, nil
+	return &Root{layout: layout, client: l.Client, root: l.Root, expected: sha256.Sum256([]byte(l.Prompt)), intent: intent, policy: l.Policy, receiver: r, session: sha256.Sum256([]byte(id))}, nil
 }
 
 // CloseWindow is also called at the first tool boundary, timeout, Stop or
@@ -166,6 +176,10 @@ func (r *Root) Hook(ctx context.Context, raw []byte) ([]byte, error) {
 		r.CloseWindow()
 		return nil, journal.ErrDenied
 	}
+	if r.layout != nil && (name != "UserPromptSubmit" || !original(f, id, turn)) {
+		r.CloseWindow()
+		return nil, journal.ErrDenied
+	}
 	var text string
 	var err error
 	if name == "SessionStart" || r.receipt.SessionID() != 0 {
@@ -187,7 +201,11 @@ func (r *Root) Hook(ctx context.Context, raw []byte) ([]byte, error) {
 		if sha256.Sum256([]byte(prompt)) != r.expected {
 			return nil, journal.ErrDenied
 		}
-		text, r.receipt, err = r.receiver.First(ctx, f.Bounded(turn, 256), r.intent, r.policy)
+		if r.layout != nil {
+			text, r.receipt, err = r.receiver.FirstLayout(ctx, f.Bounded(turn, 256), r.intent.Rules[0], *r.layout, r.policy.Limit)
+		} else {
+			text, r.receipt, err = r.receiver.First(ctx, f.Bounded(turn, 256), r.intent, r.policy)
+		}
 		if r.closed.Load() {
 			return nil, journal.ErrStale
 		}
@@ -198,7 +216,12 @@ func (r *Root) Hook(ctx context.Context, raw []byte) ([]byte, error) {
 	if ctx.Err() != nil || len(text) > min(1152, r.policy.Limit) {
 		return nil, journal.ErrStale
 	}
-	return json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": name, "additionalContext": text}})
+	reply, err := json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": name, "additionalContext": text}})
+	if ctx.Err() != nil || (r.layout != nil && r.closed.Load()) {
+		r.CloseWindow()
+		return nil, journal.ErrStale
+	}
+	return reply, err
 }
 
 // Confirm is for the independent request observer only. The operator
