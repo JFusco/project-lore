@@ -137,6 +137,7 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
        +(SELECT count(*)*256 FROM first_requests)
        +(SELECT count(*)*64 FROM applications)
        +(SELECT count(*)*16 FROM receiver_gaps)
+       +(SELECT count(*)*128 FROM desktop_links)
        +(SELECT COALESCE(sum(length(CAST(value AS BLOB))),0) FROM lessons)
        -? FROM sessions`, limit).Scan(&excess); err != nil {
 			return err
@@ -147,6 +148,7 @@ func trim(ctx context.Context, tx *sql.Tx, limit, current int64) error {
 		var id int64
 		if err := tx.QueryRowContext(ctx, `SELECT id FROM sessions s WHERE size>0
     OR EXISTS(SELECT 1 FROM first_requests WHERE session=s.id)
+    OR EXISTS(SELECT 1 FROM desktop_links WHERE session=s.id)
     OR EXISTS(SELECT 1 FROM cases x JOIN repair_checks r ON r.evidence=x.id WHERE x.session=s.id)
     ORDER BY created,id LIMIT 1`).Scan(&id); err != nil {
 			return err

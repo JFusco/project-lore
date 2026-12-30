@@ -47,3 +47,9 @@ For a change of CLI, follow the [selected handoff](./handoff.md) rules before co
 The [repair controller](../journal/2026-12-29-supervised-repairs.md) requires an approved failing base, a native target match and the trusted writer's own commit. Spend the direct child check once. Keep persistent failures separate from recoveries. A fresh grant can show case summaries without reopening a previous session.
 
 For the JSON layout rule, preserve all data tokens and the same prerequisite while allowing different targets across tasks. Assign repeated changes to their first occurrence before matching tasks to failing bases. Handed-off or advice-exposed attempts cannot supply independent support. Only a reviewed version can be recalled.
+
+The [single-chat exercise](../journal/2026-12-30-desktop-callbacks.md)
+can associate a callback with a local task without a pasted chat ID.
+Keep a reported Stop, an interruption callback, a resume notification
+and an observed directory separate. Even a matching late return cannot
+settle the original writer. Never repeat the action to fill a gap.

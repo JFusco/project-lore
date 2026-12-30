@@ -9,28 +9,44 @@ import (
 	"io"
 	"strconv"
 
+	"github.com/JFusco/project-lore/internal/capture"
 	"github.com/JFusco/project-lore/internal/journal"
 )
 
 const desktopUsage = `Usage: lore desktop arm [--json]
        lore desktop recover --session ID [--stop-reported] [--json]
-One manual exercise per capture enrollment in a disposable checkout.
+       lore desktop hooks --confirm
+       lore desktop hook --binding KEY
+       lore desktop status [--stop-reported] [--json]
+One manual or callback exercise per capture enrollment in a disposable checkout.
+Hooks prints private settings for the fixed test. It installs nothing.
+Status checks the marker and reports callback evidence without a chat ID.
 Arm records the absent marker. Recover checks it without repeating work.
 Use --stop-reported only after a person pressed Stop in this exercise.
 Automatic Desktop capture, continuation and context delivery are off.`
 
-func desktopCommand(ctx context.Context, args []string, out io.Writer) (err error) {
+func desktopCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) (err error) {
 	if len(args) == 0 || len(args) == 1 && help(args[0]) {
 		_, err = fmt.Fprintln(out, desktopUsage)
 		return err
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	machine := fs.Bool("json", false, "emit result")
+	var machine, confirm bool
+	var binding string
+	if args[0] != "hooks" && args[0] != "hook" {
+		fs.BoolVar(&machine, "json", false, "emit result")
+	}
 	var session int64
 	var stop bool
 	switch args[0] {
 	case "arm":
+	case "hooks":
+		fs.BoolVar(&confirm, "confirm", false, "enable disposable observation")
+	case "hook":
+		fs.StringVar(&binding, "binding", "", "private exercise binding")
+	case "status":
+		fs.BoolVar(&stop, "stop-reported", false, "operator report")
 	case "recover":
 		fs.Int64Var(&session, "session", 0, "local session")
 		fs.BoolVar(&stop, "stop-reported", false, "operator report")
@@ -41,7 +57,7 @@ func desktopCommand(ctx context.Context, args []string, out io.Writer) (err erro
 		_, err = fmt.Fprintln(out, desktopUsage)
 		return err
 	}
-	if err != nil || fs.NArg() != 0 || args[0] == "recover" && session <= 0 {
+	if err != nil || fs.NArg() != 0 || args[0] == "recover" && session <= 0 || args[0] == "hooks" && !confirm || args[0] == "hook" && len(binding) != 64 {
 		return errUsage
 	}
 	r, root, err := openRegistry(ctx, false)
@@ -53,6 +69,26 @@ func desktopCommand(ctx context.Context, args []string, out io.Writer) (err erro
 	if err != nil {
 		return err
 	}
+	switch args[0] {
+	case "hooks":
+		key, err := c.ArmDesktopLink(ctx)
+		if err != nil {
+			return err
+		}
+		return writeHookSettings(out, "desktop hook", key, false)
+	case "hook":
+		return capture.DesktopHook(ctx, c, root, binding, in)
+	case "status":
+		report, err := c.DesktopStatus(ctx, stop)
+		if err != nil {
+			return err
+		}
+		if machine {
+			return json.NewEncoder(out).Encode(report)
+		}
+		_, err = fmt.Fprintf(out, "Desktop exercise · Task %s · Bound %t · Resume callback %t · Continue callback %t · Closed %t\nStarted %d · Returns %d · Interruptions %d · Stop callbacks %d · Stop reported %t · %s\nOrigin, author and exit unknown. Do not repeat the write.\n", strconv.FormatInt(report.Task, 36), report.Bound, report.Resumed, report.Continued, report.Closed, report.Starts, report.Returns, report.Interruptions, report.Stops, report.StopReported, report.Status())
+		return err
+	}
 	var a *journal.Attempt
 	if args[0] == "arm" {
 		session, a, err = c.ArmDesktop(ctx)
@@ -62,7 +98,7 @@ func desktopCommand(ctx context.Context, args []string, out io.Writer) (err erro
 	if err != nil {
 		return err
 	}
-	if *machine {
+	if machine {
 		return json.NewEncoder(out).Encode(struct {
 			Version int   `json:"version"`
 			Session int64 `json:"session"`

@@ -27,15 +27,13 @@ func (c Checkout) AcceptCallback(ctx context.Context, src event.Source, key stri
 		return ErrDenied
 	}
 	s := Session{parent: c, source: src}
-	deadline := time.Now().Add(750 * time.Millisecond)
-	for pause := 20 * time.Millisecond; ; pause = min(pause*2, 100*time.Millisecond) {
-		var missing bool
-		err := c.access(ctx, func(tx *sql.Tx) error {
+	return awaitStartup(ctx, h.Kind == "turn.started", func(missing *bool) error {
+		return c.access(ctx, func(tx *sql.Tx) error {
 			err := s.lookupCallback(ctx, tx, "hook:"+key)
 			if errors.Is(err, sql.ErrNoRows) {
 				// Commit any expiry sweep even on a dispatch miss. Decide
 				// whether to wait only after a successful commit.
-				missing = true
+				*missing = true
 				return nil
 			}
 			if err != nil {
@@ -43,10 +41,20 @@ func (c Checkout) AcceptCallback(ctx context.Context, src event.Source, key stri
 			}
 			return s.recordCallback(ctx, tx, h)
 		})
+	})
+}
+
+// Retry only the lookup of a missing startup. No receipt was written.
+// Return immediately on denial, a commit failure or an uncertain outcome.
+func awaitStartup(ctx context.Context, submit bool, lookup func(*bool) error) error {
+	deadline := time.Now().Add(750 * time.Millisecond)
+	for pause := 20 * time.Millisecond; ; pause = min(pause*2, 100*time.Millisecond) {
+		var missing bool
+		err := lookup(&missing)
 		if err != nil || !missing {
 			return err
 		}
-		if h.Kind != "turn.started" || time.Now().Add(pause).After(deadline) {
+		if !submit || time.Now().Add(pause).After(deadline) {
 			return ErrDenied
 		}
 		select {

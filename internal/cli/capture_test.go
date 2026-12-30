@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -31,6 +32,9 @@ func TestCaptureApproval(t *testing.T) {
 				t.Fatal("missing callback", name)
 			}
 			item := settings.Hooks[name][0].Hooks[0]
+			if name == "Stop" && client == "codex-cli" {
+				checkCodexStop(t, item.Command, " capture hook ")
+			}
 			if !strings.Contains(item.Command, " capture hook --client "+client+" --binding ") || item.Timeout > 2 || item.Timeout <= 0 {
 				t.Fatal("unexpected hook")
 			}
@@ -40,4 +44,20 @@ func TestCaptureApproval(t *testing.T) {
 	}
 	invoke(t, 0, nil, "enrollment", "pause")
 	invoke(t, 1, nil, "capture", "hooks", "--client", "codex-cli")
+}
+
+// Check the generated host response even when the recorder is unavailable.
+// Substitute a shell builtin for the test executable to avoid recursion.
+func checkCodexStop(t *testing.T, command, marker string) {
+	t.Helper()
+	_, args, ok := strings.Cut(command, marker)
+	if !ok {
+		t.Fatal("missing stop hook")
+	}
+	for _, sub := range []string{"true", "false"} {
+		out, err := exec.CommandContext(t.Context(), "/bin/sh", "-c", sub+marker+args).CombinedOutput()
+		if err != nil || strings.TrimSpace(string(out)) != "{}" {
+			t.Fatal("Codex Stop needs a neutral JSON object")
+		}
+	}
 }

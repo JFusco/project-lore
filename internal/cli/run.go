@@ -128,7 +128,7 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 		return handoffCommand(ctx, rest, in, out)
 	}
 	if cmd == "desktop" {
-		return desktopCommand(ctx, rest, out)
+		return desktopCommand(ctx, rest, in, out)
 	}
 	if cmd == "seed" {
 		return seedCommand(ctx, rest, out)

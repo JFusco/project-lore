@@ -76,6 +76,10 @@ func hookSettings(ctx context.Context, c journal.Checkout, root string, src even
 	if err != nil {
 		return err
 	}
+	return writeHookSettings(out, "capture hook --client "+src.Client, key, src.Client == "claude-code")
+}
+
+func writeHookSettings(out io.Writer, action, key string, claude bool) error {
 	executable, err := os.Executable()
 	if err != nil {
 		return err
@@ -84,14 +88,20 @@ func hookSettings(ctx context.Context, c journal.Checkout, root string, src even
 		return journal.ErrDenied
 	}
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
-	command := quote(executable) + " capture hook --client " + src.Client + " --binding " + key + " >/dev/null 2>&1 || :"
+	command := quote(executable) + " " + action + " --binding " + key + " >/dev/null 2>&1 || :"
 	names := []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Interrupt"}
-	if src.Client == "claude-code" {
+	if claude {
 		names = append(names, "PostToolUseFailure", "PermissionDenied", "StopFailure")
 	}
 	hooks := map[string]any{}
 	for _, name := range names {
-		hooks[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command, "timeout": 2}}}}
+		script := command
+		// Codex expects JSON from Stop even when there is no last message.
+		// The neutral object neither continues the turn nor attests storage.
+		if name == "Stop" && !claude {
+			script += "; printf '%s\\n' '{}'"
+		}
+		hooks[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": script, "timeout": 2}}}}
 	}
 	return json.NewEncoder(out).Encode(map[string]any{"hooks": hooks})
 }

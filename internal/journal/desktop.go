@@ -66,40 +66,45 @@ func (c Checkout) RecoverDesktop(ctx context.Context, id int64, stopReported boo
 }
 
 func (s Session) desktop(ctx context.Context, recoverMarker, stopReported bool) (*Attempt, error) {
-	c := s.parent
 	var result *Attempt
 	err := s.withGrant(ctx, func(tx *sql.Tx) error {
-		a, err := s.desktopAttempt(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if recoverMarker {
-			present, unexpected, err := project.DesktopMarker(ctx, c.root, c.identity)
-			if err != nil {
-				return err
-			}
-			d := a.Desktop
-			previous := *d
-			d.Checked = true
-			d.Disputed = d.Disputed || unexpected || (d.Drift && !present)
-			d.Drift = d.Drift || present
-			d.StopReported = d.StopReported || stopReported
-			if *d != previous {
-				if err := s.markActivity(ctx, tx); err != nil {
-					return err
-				}
-				if _, err := tx.ExecContext(ctx, "UPDATE desktop_probes SET checked=1,drift=?,disputed=?,stop_reported=? WHERE session=?", d.Drift, d.Disputed, d.StopReported, s.id); err != nil {
-					return err
-				}
-			}
-		}
-		result = a
-		return c.revalidate(ctx)
+		var err error
+		result, err = s.desktopTx(ctx, tx, recoverMarker, stopReported)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return result, nil
+}
+
+func (s Session) desktopTx(ctx context.Context, tx *sql.Tx, recoverMarker, stopReported bool) (*Attempt, error) {
+	c := s.parent
+	a, err := s.desktopAttempt(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if recoverMarker {
+		present, unexpected, err := project.DesktopMarker(ctx, c.root, c.identity)
+		if err != nil {
+			return nil, err
+		}
+		d := a.Desktop
+		previous := *d
+		d.Checked = true
+		d.Disputed = d.Disputed || unexpected || (d.Drift && !present)
+		d.Drift = d.Drift || present
+		d.StopReported = d.StopReported || stopReported
+		if *d != previous {
+			if err := s.markActivity(ctx, tx); err != nil {
+				return nil, err
+			}
+			if _, err := tx.ExecContext(ctx, "UPDATE desktop_probes SET checked=1,drift=?,disputed=?,stop_reported=? WHERE session=?", d.Drift, d.Disputed, d.StopReported, s.id); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return a, c.revalidate(ctx)
 }
 
 func (s Session) desktopAttempt(ctx context.Context, tx *sql.Tx) (*Attempt, error) {

@@ -39,20 +39,9 @@ func Hook(ctx context.Context, c journal.Checkout, project string, src event.Sou
 	if err != nil || binding != expected {
 		return journal.ErrDenied
 	}
-	const limit = 1 << 20
-	raw, err := io.ReadAll(io.LimitReader(in, limit+1))
+	h, err := readHook(in, project)
 	if err != nil {
 		return err
-	}
-	if len(raw) > limit {
-		return event.ErrInvalid
-	}
-	h, err := decodeHook(raw)
-	if err != nil {
-		return err
-	}
-	if h.Session == "" || h.CWD != project {
-		return event.ErrInvalid
 	}
 	if h.Name == "SessionStart" {
 		if h.Agent != "" || h.AgentType != "" || h.Source != "startup" && h.Source != "resume" {
@@ -66,6 +55,25 @@ func Hook(ctx context.Context, c journal.Checkout, project string, src event.Sou
 		return err
 	}
 	return c.AcceptCallback(ctx, src, h.Session, record)
+}
+
+func readHook(in io.Reader, project string) (hook, error) {
+	const limit = 1 << 20
+	raw, err := io.ReadAll(io.LimitReader(in, limit+1))
+	if err != nil {
+		return hook{}, err
+	}
+	if len(raw) > limit {
+		return hook{}, event.ErrInvalid
+	}
+	h, err := decodeHook(raw)
+	if err != nil {
+		return hook{}, err
+	}
+	if h.Session == "" || h.CWD != project {
+		return hook{}, event.ErrInvalid
+	}
+	return h, nil
 }
 
 // Read exact keys. A case-insensitive struct decode could collapse two
@@ -118,7 +126,7 @@ func decodeHook(raw []byte) (hook, error) {
 
 func (h hook) project(src event.Source) (journal.Callback, error) {
 	var e journal.Callback
-	if src == event.Live("codex-cli") && h.PromptID == "" {
+	if (src == event.Live("codex-cli") || src == event.Live("codex-desktop")) && h.PromptID == "" {
 		e.Turn = h.Turn
 	}
 	if src == event.Live("claude-code") && h.Turn == "" {
