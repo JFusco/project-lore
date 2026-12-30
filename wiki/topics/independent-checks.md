@@ -66,3 +66,7 @@ The [Memory graph](../journal/2026-12-30-memory-graph.md) shows membership
 in the last review separately from current support. A tool reply alone
 cannot establish a successful repair. Pausing motion leaves every label
 and the selected record available.
+
+The [private comparison](../journal/2026-12-30-private-comparison.md)
+keeps one fixed assignment per receiver and scores opaque tickets before
+joining delivery evidence. Never pool receiver outcomes.

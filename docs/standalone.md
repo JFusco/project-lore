@@ -91,7 +91,8 @@ ordinary Desktop routes disabled until independently qualified.
 
 ## Freeze the comparison before assignment
 
-The [pilot](../internal/evaluation/pilot.go) is an operator API. Require
+Use the [private comparison commands](pilot.md) with the existing
+[paired evaluator](../internal/evaluation/pilot.go). Require
 separate consent and isolation for every client before starting. Freeze the
 revision, receiver build, one approved version, family, limits, detectors,
 scope and ten distinct held-out fixtures per receiver. Retain the manifest
