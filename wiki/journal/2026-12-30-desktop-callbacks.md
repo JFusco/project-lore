@@ -1,6 +1,8 @@
 ---
 topics: [recovery]
 plans: [2026-12-30-recover-a-single-disposable-desktop-exercise-0a73d9733b.md]
+issue: 'https://github.com/jfusco/project-lore/issues/107'
+issues: ['https://github.com/jfusco/project-lore/issues/107']
 ---
 
 # Keep a disposable Desktop task through interruption
