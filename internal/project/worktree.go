@@ -21,13 +21,32 @@ const (
 // Workspace fingerprints the logical index and actual bytes, never Git's
 // cached clean flags. Incomplete coverage cannot authorize continuation.
 func Workspace(ctx context.Context, root string, id Identity) ([32]byte, error) {
+	return workspace(ctx, root, id, nil)
+}
+
+// FileChange is an operator-selected replacement of one regular file.
+// The prediction never writes to the working tree.
+type FileChange struct {
+	Path, Before, After string
+}
+
+// ExpectedWorkspace requires the exact original bytes in both scans and
+// predicts the fingerprint after only the preselected edit.
+func ExpectedWorkspace(ctx context.Context, root string, id Identity, change FileChange) ([32]byte, error) {
+	if !ArtifactPath(change.Path) || len(change.Before) > MaxArtifact || len(change.After) > MaxArtifact || change.Before == change.After {
+		return [32]byte{}, ErrArtifact
+	}
+	return workspace(ctx, root, id, &change)
+}
+
+func workspace(ctx context.Context, root string, id Identity, change *FileChange) ([32]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	first, err := sample(ctx, root, id)
+	first, err := sample(ctx, root, id, change)
 	if err != nil {
 		return [32]byte{}, err
 	}
-	second, err := sample(ctx, root, id)
+	second, err := sample(ctx, root, id, change)
 	if err != nil || first != second {
 		return [32]byte{}, ErrArtifact
 	}
@@ -58,7 +77,7 @@ func inventory(ctx context.Context, root string, args ...string) ([]byte, error)
 	return data, nil
 }
 
-func sample(ctx context.Context, root string, id Identity) (result [32]byte, err error) {
+func sample(ctx context.Context, root string, id Identity, change *FileChange) (result [32]byte, err error) {
 	current, err := Inspect(ctx, root)
 	if err != nil || current != id {
 		return result, ErrArtifact
@@ -107,6 +126,7 @@ func sample(ctx context.Context, root string, id Identity) (result [32]byte, err
 	put(index)
 	put(staged)
 	put(untracked)
+	found := false
 	remaining := int64(maxWorkspace)
 	for _, list := range []struct {
 		raw     []byte
@@ -137,9 +157,19 @@ func sample(ctx context.Context, root string, id Identity) (result [32]byte, err
 			}
 			h.Write([]byte{1})
 			h.Write(binary.BigEndian.AppendUint32(nil, uint32(info.Mode())))
+			if change != nil && change.Path == string(entry) {
+				if found || string(body) != change.Before {
+					return result, ErrArtifact
+				}
+				body = []byte(change.After)
+				found = true
+			}
 			put(body)
 			remaining -= info.Size()
 		}
+	}
+	if change != nil && !found {
+		return result, ErrArtifact
 	}
 	copy(result[:], h.Sum(nil))
 	return result, nil

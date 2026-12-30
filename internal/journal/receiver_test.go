@@ -229,7 +229,12 @@ func TestReceiverHandoff(t *testing.T) {
 			t.Fatal("premature receiver")
 		}
 	}
-	receiver, err := c.DecideHandoff(ctx, Launch{h.Task, h.Generation, client}, true)
+	l := Launch{h.Task, h.Generation, client}
+	if _, err := c.DecideHandoff(ctx, l, true); !errors.Is(err, ErrDenied) {
+		t.Fatal("prepared offer allowed Continue without first-request confirmation", err)
+	}
+	must(t, d.Confirm(ctx, FirstRequest{Client: client, Native: "receiver", Turn: "request", Number: 1, Copies: 1, BeforeAction: true, Context: text}))
+	receiver, err := c.DecideHandoff(ctx, l, true)
 	must(t, err)
 	bound, err := c.OpenCallback(ctx, event.Live(client), "receiver", true)
 	must(t, err)

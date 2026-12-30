@@ -7,6 +7,37 @@ delegated, automated, review and Desktop launches off. Hook fields alone
 cannot identify human intent. A launcher that cannot isolate one fresh
 root must omit these settings and use manual preview.
 
+## Supervise one automatic checkpoint
+
+In a trusted isolated CLI controller, bind the original enrolled callback
+with [Session.StartHandoff](../internal/journal/sender.go) before work.
+Supply a fixed goal, focus and existing failure count. For one planned
+write, preselect an existing regular file, its original bytes and the
+expected replacement. Lore predicts the complete workspace fingerprint
+without editing the file. The plan stays in memory.
+
+Record the ordered tool callbacks and pass the terminal callback once to
+Sender.Finish. Capture commits first. A checkpoint failure never calls for
+repeating work. Independently count the original observations, establish
+that all writers have settled and sample the workspace. When an edit is
+planned, identify the actual write item independently. Only one root write
+and its matching successful response qualify. An interrupted turn first
+produces recovery. After its late result, Sender.Reconcile can advance that
+unused, unexpired checkpoint once with the independent evidence. A missing
+result, wrong target, extra change or unknown writer leaves recovery in
+place. The trace preserves the original interruption and the callback's
+limits. Further transfers through that interrupted history remain blocked.
+
+Use the [first prompt](first-prompt.md) to discover one eligible task.
+Hold tools through independent first-request confirmation **and** the
+operator decision. Automatic Continue now requires an exact confirmed
+offer. The operator can decline an unconfirmed offer. A reference, hook
+reply, prompt containing “Continue” or an answer cannot authorize work.
+Use a fresh read to inspect the next step after explicit Continue.
+These in-process controls do not enable ordinary hosts. No schema change
+is required. Retire pending offers before rollback because earlier
+binaries do not enforce the extra confirmation.
+
 ## Prepare a checkpoint
 
 1. In the exact clean fixture root enable capture and handoff together
