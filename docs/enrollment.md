@@ -155,8 +155,11 @@ lesson evidence, verified effects or authorization for another project.
   or `lore capture hooks --client claude-code` from the enabled checkout
   root. Treat the generated settings as private. Supply them only to the
   approved invocation. They include the executable location and a binding
-  for this generation and client. Lore installs nothing. Callbacks are
-  bounded, silent and best effort. Inspect Sessions for missing records.
+  for this generation and client. Lore installs nothing. Regenerate old
+  settings to apply the two-second timeout. Keep any earlier host deadline.
+  The hook stays silent on success and failure. The command wrapper lets
+  the client continue either way. Inspect Sessions for missing records.
+  Discard the settings on pause, removal or rollback.
 - Review capture requires both `--capture` and `--conversations` at enrollment.
   In a private launcher, create a fresh v3 review-plan or review-implementation
   run with owner-only directories and files outside the checkout. Start

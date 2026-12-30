@@ -76,16 +76,21 @@ func (s Session) access(ctx context.Context, fn func(*sql.Tx) error) error {
 
 // withGrant also covers operator probes which have no event producer.
 func (s Session) withGrant(ctx context.Context, fn func(*sql.Tx) error) error {
-	c := s.parent
-	return c.access(ctx, func(tx *sql.Tx) error {
-		if c.generation != 0 {
-			if err := authorized(ctx, tx, "SELECT 1 FROM session_grants WHERE session=? AND generation=?", []any{s.id, c.generation}, func(*sql.Tx) error { return nil }); err != nil {
-				return err
-			}
-		}
-		return authorized(ctx, tx, `SELECT 1 FROM sessions WHERE id=? AND checkout=? AND revision=? AND client=? AND source=? AND version=? AND id NOT IN (SELECT id FROM forgotten)`,
-			[]any{s.id, c.checkout, c.identity.Revision[:], s.source.Client, s.source.Transport, s.source.Version}, fn)
+	return s.parent.access(ctx, func(tx *sql.Tx) error {
+		return s.withSession(ctx, tx, fn)
 	})
+}
+
+// withSession requires an active checkout access transaction.
+func (s Session) withSession(ctx context.Context, tx *sql.Tx, fn func(*sql.Tx) error) error {
+	c := s.parent
+	if c.generation != 0 {
+		if err := authorized(ctx, tx, "SELECT 1 FROM session_grants WHERE session=? AND generation=?", []any{s.id, c.generation}, func(*sql.Tx) error { return nil }); err != nil {
+			return err
+		}
+	}
+	return authorized(ctx, tx, `SELECT 1 FROM sessions WHERE id=? AND checkout=? AND revision=? AND client=? AND source=? AND version=? AND id NOT IN (SELECT id FROM forgotten)`,
+		[]any{s.id, c.checkout, c.identity.Revision[:], s.source.Client, s.source.Transport, s.source.Version}, fn)
 }
 
 func (s Session) checkObservationSize(ctx context.Context, tx *sql.Tx) error {

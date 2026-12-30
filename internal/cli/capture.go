@@ -65,14 +65,14 @@ func captureCommand(ctx context.Context, args []string, in io.Reader, out io.Wri
 	case "review":
 		return capture.Review(ctx, c, root, dir, func() error { _, err := fmt.Fprintln(out, "Ready for this review."); return err })
 	case "hooks":
-		return hookSettings(ctx, c, src, out)
+		return hookSettings(ctx, c, root, src, out)
 	default:
 		return capture.Hook(ctx, c, root, src, binding, in)
 	}
 }
 
-func hookSettings(ctx context.Context, c journal.Checkout, src event.Source, out io.Writer) error {
-	key, err := c.CallbackBinding(ctx, src)
+func hookSettings(ctx context.Context, c journal.Checkout, root string, src event.Source, out io.Writer) error {
+	key, err := c.CallbackBinding(ctx, root, src)
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func hookSettings(ctx context.Context, c journal.Checkout, src event.Source, out
 	}
 	hooks := map[string]any{}
 	for _, name := range names {
-		hooks[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command, "timeout": 3}}}}
+		hooks[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command, "timeout": 2}}}}
 	}
 	return json.NewEncoder(out).Encode(map[string]any{"hooks": hooks})
 }

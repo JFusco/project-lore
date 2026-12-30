@@ -324,6 +324,23 @@ Child activity stays on the task. Parentage beyond supplied identities is
 unknown. Only callbacks feed this producer. Imported streams stay separate
 and cannot add live support for the same operation.
 
+The capture command budgets 1.8 seconds for opening the registry,
+reading stdin and recording a callback. A prompt arriving before startup
+can wait up to 750 ms within that budget for the same enrollment, client
+and session. Only a missing dispatch permits another lookup. Each wait
+releases the writer lock. No prompt creates a session. A timeout, missing
+turn or failed commit leaves the observation unconfirmed. Reopen the
+journal to reconcile matching positions before treating it as missing.
+Never rerun the underlying command to fill a gap.
+
+Compare the independently expected events with callback arrivals, hook
+exits and reopened observations separately. A successful startup can leave
+an empty session. A complete one-tool turn normally adds four positions
+for submission, tool start, return and Stop. Duplicate envelope keys, repeated tool
+error flags, replay markers, lossy identifiers and unsupported parent
+identities are refused. Redelivery of the same valid callback still
+uses its original position.
+
 Prompt submission can carry automated text and always has unknown origin.
 Stop supplies only the final visible answer. A refusal can remain visible
 as text. An explicit denial differs from a missing callback. A pre-tool

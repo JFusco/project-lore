@@ -31,7 +31,7 @@ func TestCaptureApproval(t *testing.T) {
 				t.Fatal("missing callback", name)
 			}
 			item := settings.Hooks[name][0].Hooks[0]
-			if !strings.Contains(item.Command, " capture hook --client "+client+" --binding ") || item.Timeout > 3 || item.Timeout <= 0 {
+			if !strings.Contains(item.Command, " capture hook --client "+client+" --binding ") || item.Timeout > 2 || item.Timeout <= 0 {
 				t.Fatal("unexpected hook")
 			}
 		}

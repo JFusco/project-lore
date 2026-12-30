@@ -60,12 +60,25 @@ func privateFile(dir, name string) (string, error) {
 	return path, nil
 }
 
+// SQLite lock waits can outlive the calling context. Use the time left
+// at each phase of opening a managed store and reserve time for cleanup.
+func openingWait(ctx context.Context) string {
+	if deadline, ok := ctx.Deadline(); ok {
+		return lockWait(deadline, 5000)
+	}
+	return "5000"
+}
+
 func openJournal(ctx context.Context, dir, name string) (*Journal, error) {
 	path, err := privateFile(dir, name)
 	if err != nil {
 		return nil, err
 	}
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=synchronous(FULL)"}
+	wait := "5000"
+	if name == "registry.sqlite" {
+		wait = openingWait(ctx)
+	}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "_txlock=immediate&_pragma=busy_timeout(" + wait + ")&_pragma=synchronous(FULL)"}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err

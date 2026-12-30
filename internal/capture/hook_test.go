@@ -75,7 +75,7 @@ func TestCallbackRecovery(t *testing.T) {
 			ctx := t.Context()
 			f := enrolled(t, true)
 			src := event.Live(client)
-			key, err := f.c.CallbackBinding(ctx, src)
+			key, err := f.c.CallbackBinding(ctx, f.root, src)
 			must(t, err)
 			submit := func(name, turn string, extras ...string) error {
 				h := map[string]string{"session_id": "private-session", "hook_event_name": name, "cwd": f.root, "tool_input": "private-command"}
@@ -150,7 +150,7 @@ func TestNestedCallbacks(t *testing.T) {
 	f := enrolled(t, true)
 	ctx := t.Context()
 	src := event.Live("claude-code")
-	key, err := f.c.CallbackBinding(ctx, src)
+	key, err := f.c.CallbackBinding(ctx, f.root, src)
 	must(t, err)
 	send := func(h hook) {
 		t.Helper()
@@ -200,7 +200,80 @@ func TestNestedCallbacks(t *testing.T) {
 	if len(x) != 1 || x[0].Request.State != "redacted" || x[0].Reply.Value.Text != "I cannot do that." {
 		t.Fatal("lost refusal or disclosed input")
 	}
-	if _, err = f.c.CallbackBinding(ctx, event.Live("other-cli")); !errors.Is(err, journal.ErrDenied) {
+	if _, err = f.c.CallbackBinding(ctx, f.root, event.Live("other-cli")); !errors.Is(err, journal.ErrDenied) {
 		t.Fatal("unqualified client")
+	}
+}
+
+func TestCallbackIdentity(t *testing.T) {
+	f := enrolled(t, true)
+	src := event.Live("codex-cli")
+	ctx := t.Context()
+	binding, err := f.c.CallbackBinding(ctx, f.root, src)
+	must(t, err)
+	for _, extra := range []string{
+		`"isReplay":true`, `"is_replay":true`, `"agent_type":"child"`, `"parent_tool_use_id":"child"`,
+		`"session_id":"other"`, `"tool_use_id":"tool"`,
+	} {
+		raw := `{"hook_event_name":"SessionStart","source":"startup","session_id":"session","cwd":"` + f.root + `",` + extra + `}`
+		if Hook(ctx, f.c, f.root, src, binding, strings.NewReader(raw)) == nil {
+			t.Fatal("admitted ambiguous startup")
+		}
+	}
+	f.recent(t, 0)
+	if _, err := f.c.CallbackBinding(ctx, f.store, src); !errors.Is(err, journal.ErrDenied) {
+		t.Fatal("binding accepted outside project")
+	}
+}
+
+func TestCallbackEnvelope(t *testing.T) {
+	f := enrolled(t, true)
+	ctx := t.Context()
+	src := event.Live("claude-code")
+	binding, err := f.c.CallbackBinding(ctx, f.root, src)
+	must(t, err)
+	send := func(fields string) error {
+		raw := `{"cwd":"` + f.root + `",` + fields + `}`
+		return Hook(ctx, f.c, f.root, src, binding, strings.NewReader(raw))
+	}
+	const start = `"hook_event_name":"SessionStart","source":"startup","session_id":`
+	if send(start+`"\ud800"`) == nil || send(start+`"s","AGENT_ID":"child"`) == nil {
+		t.Fatal("ambiguous startup")
+	}
+	f.recent(t, 0)
+	must(t, send(start+`"\ud83d\udce6"`))
+	const session = `"session_id":"📦",`
+	const turn = session + `"prompt_id":"turn",`
+	if send(session+`"hook_event_name":"UserPromptSubmit","prompt_id":"\udfff"`) == nil {
+		t.Fatal("lossy turn")
+	}
+	must(t, send(turn+`"hook_event_name":"UserPromptSubmit","prompt":"request"`))
+	for _, name := range []string{`"mcp__sample__\ud800"`, `"mcp__sample__\udfff"`} {
+		if send(turn+`"hook_event_name":"PreToolUse","tool_name":`+name+`,"tool_use_id":"lossy"`) == nil {
+			t.Fatal("lossy tool identifier")
+		}
+	}
+	const pre = turn + `"hook_event_name":"PreToolUse","tool_name":"Bash",`
+	for _, bad := range []string{`"tool_use_id":"\ud800"`, `"tool_use_id":"a","agent_id":"\udfff"`, `"tool_use_id":"a","agent_id":"child","parent_tool_use_id":"extra"`} {
+		if send(pre+bad) == nil {
+			t.Fatal("invalid tool identity")
+		}
+	}
+	for range 2 {
+		must(t, send(pre+`"tool_use_id":"a"`))
+		must(t, send(pre+`"tool_use_id":"a","agent_id":"child"`))
+	}
+	const post = turn + `"hook_event_name":"PostToolUse","tool_use_id":"a","tool_name":"Bash","tool_response":`
+	for _, bad := range []string{`{"isError":true,"isError":false}`, `{"is_error":true,"is_error":false}`, `{"isError":false,"is_error":true}`, `{"is_error":false,"isError":true}`, `{"is_error":false,"isError":false}`} {
+		if send(post+bad) == nil {
+			t.Fatal("ambiguous tool result")
+		}
+	}
+	must(t, send(post+`{"isError":true}`))
+	must(t, send(turn+`"hook_event_name":"PostToolUse","tool_use_id":"a","agent_id":"child","tool_name":"Bash","tool_response":{"is_error":false,"nested":{"isError":true}}`))
+	row := f.recent(t, 1)[0]
+	calls := trace.Build(row.Entries).Calls
+	if len(row.Entries) != 5 || len(calls) != 2 || calls[1].Response != "ok" || calls[0].Response != "error" || calls[1].Agent == 0 {
+		t.Fatal("lost nested identity or recorded invalid input")
 	}
 }
