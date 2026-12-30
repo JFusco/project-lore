@@ -338,6 +338,17 @@ turn or failed commit leaves the observation unconfirmed. Reopen the
 journal to reconcile matching positions before treating it as missing.
 Never rerun the underlying command to fill a gap.
 
+The registry checks elapsed time between short lock attempts. It reserves
+a quarter of the remaining window for scheduling and cleanup, bounded
+to 25–450 ms. A lock released near the deadline may therefore be too late.
+Only a plain SQLite lock conflict can trigger another lock attempt.
+A short managed write acquires exclusive access to the registry and
+recovery file before changing either. This can briefly delay readers.
+A cancellation while waiting leaves no mutation to undo. Ordinary writes
+retain their usual locking policy. No mutation or commit runs again.
+A process pause or disk sync can still delay exit. An expired host timer
+alone cannot establish whether an in-flight commit succeeded.
+
 Compare the independently expected events with callback arrivals, hook
 exits and reopened observations separately. A successful startup can leave
 an empty session. A complete one-tool turn normally adds four positions

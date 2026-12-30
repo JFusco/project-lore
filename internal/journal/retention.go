@@ -62,7 +62,11 @@ func (r *Registry) update(ctx context.Context, fn func(*sql.Tx) error) error {
 	if err != nil && err != ErrDenied && err != ErrConflict && err != ErrExpired && err != errMissingPrefix {
 		return err
 	}
-	if commitErr := write.commit(ctx); commitErr != nil {
+	if commitErr := tx.Commit(); commitErr != nil {
+		// The driver never sees Commit if database/sql already rolled back.
+		if ctxErr := ctx.Err(); write.bounded && commitErr == sql.ErrTxDone && ctxErr != nil {
+			return ctxErr
+		}
 		return commitErr
 	}
 	return err

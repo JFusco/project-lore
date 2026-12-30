@@ -86,12 +86,8 @@ func OpenRegistry(ctx context.Context, dir string) (*Registry, error) {
 		return nil, err
 	}
 	r := &Registry{j: j, now: time.Now, limit: 256 << 20}
-	if _, err = j.db.ExecContext(ctx, "PRAGMA busy_timeout="+openingWait(ctx)); err == nil {
-		err = r.initialize(ctx, backup)
-	}
-	if err == nil {
-		// A short open deadline does not change the normal writer policy.
-		_, err = j.db.ExecContext(ctx, "PRAGMA busy_timeout=5000")
+	if err = r.initialize(ctx, backup); err == nil {
+		err = r.sweepRecovery(ctx)
 	}
 	if err != nil {
 		j.Close()
@@ -102,11 +98,21 @@ func OpenRegistry(ctx context.Context, dir string) (*Registry, error) {
 
 func (r *Registry) initialize(ctx context.Context, backup string) error {
 	db := r.j.db
-	if _, err := db.ExecContext(ctx, "ATTACH DATABASE ? AS recovery", backup); err != nil {
+	// The recovery file may be busy independently of the main file. Only
+	// retry a blocked attachment or a single setup query, never a batch.
+	if err := waitForLock(ctx, ordinaryWait, func() error {
+		_, err := db.ExecContext(ctx, "ATTACH DATABASE ? AS recovery", backup)
+		return err
+	}); err != nil {
 		return err
 	}
+	pragma := func(query string, dest any) error {
+		return waitForLock(ctx, ordinaryWait, func() error {
+			return db.QueryRowContext(ctx, query).Scan(dest)
+		})
+	}
 	var version int
-	if err := db.QueryRowContext(ctx, "PRAGMA recovery.user_version").Scan(&version); err != nil {
+	if err := pragma("PRAGMA recovery.user_version", &version); err != nil {
 		return err
 	}
 	if version != 0 {
@@ -114,13 +120,28 @@ func (r *Registry) initialize(ctx context.Context, backup string) error {
 	}
 	for _, query := range []string{"PRAGMA main.journal_mode=DELETE", "PRAGMA recovery.journal_mode=DELETE"} {
 		var mode string
-		if err := db.QueryRowContext(ctx, query).Scan(&mode); err != nil || mode != "delete" {
+		if err := pragma(query, &mode); err != nil || mode != "delete" {
 			return ErrPrivate
 		}
 	}
-	if _, err := db.ExecContext(ctx, "PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF;"+registryDDL+evidenceDDL+lessonDDL+enrollmentDDL+taskDDL+callbackDDL+desktopDDL+desktopLinkDDL+handoffDDL+seedDDL+repairDDL+deliveryDDL+applicationDDL); err != nil {
+	if _, err := db.ExecContext(ctx, "PRAGMA temp_store=MEMORY; PRAGMA secure_delete=ON; PRAGMA recovery.synchronous=FULL; PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000"); err != nil {
 		return err
 	}
+	// Create the schema in a single transaction, with the same wait policy
+	// as the subsequent recovery sweep. Never replay a partial DDL batch.
+	write, err := r.begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer write.release()
+	defer write.tx.Rollback()
+	if _, err := write.tx.ExecContext(ctx, registryDDL+evidenceDDL+lessonDDL+enrollmentDDL+taskDDL+callbackDDL+desktopDDL+desktopLinkDDL+handoffDDL+seedDDL+repairDDL+deliveryDDL+applicationDDL); err != nil {
+		return err
+	}
+	return write.tx.Commit()
+}
+
+func (r *Registry) sweepRecovery(ctx context.Context) error {
 	return r.update(ctx, func(tx *sql.Tx) error {
 		// An old recovery file cannot supply its own grants or deletion history.
 		_, err := tx.ExecContext(ctx, `DELETE FROM recovery.snapshot WHERE session IN (SELECT id FROM forgotten)

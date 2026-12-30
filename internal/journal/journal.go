@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/JFusco/project-lore/internal/event"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 var (
@@ -60,32 +60,29 @@ func privateFile(dir, name string) (string, error) {
 	return path, nil
 }
 
-// SQLite lock waits can outlive the calling context. Use the time left
-// at each phase of opening a managed store and reserve time for cleanup.
-func openingWait(ctx context.Context) string {
-	if deadline, ok := ctx.Deadline(); ok {
-		return lockWait(deadline, 5000)
-	}
-	return "5000"
-}
-
 func openJournal(ctx context.Context, dir, name string) (*Journal, error) {
 	path, err := privateFile(dir, name)
 	if err != nil {
 		return nil, err
 	}
 	wait := "5000"
-	if name == "registry.sqlite" {
-		wait = openingWait(ctx)
+	managed := name == "registry.sqlite"
+	if managed && shortWait(ctx) {
+		wait = "0"
+		ctx = context.WithValue(ctx, lockLimit{}, ordinaryWait)
 	}
 	u := url.URL{Scheme: "file", Path: path, RawQuery: "_txlock=immediate&_pragma=busy_timeout(" + wait + ")&_pragma=synchronous(FULL)"}
-	db, err := sql.Open("sqlite", u.String())
+	connector, err := sqlite.NewConnector(u.String())
 	if err != nil {
 		return nil, err
 	}
+	if managed {
+		connector = registryConnector{connector}
+	}
+	db := sql.OpenDB(connector)
 	db.SetMaxOpenConns(1)
 	j := &Journal{db}
-	if err = j.init(ctx, name == "registry.sqlite"); err != nil {
+	if err = j.init(ctx, managed); err != nil {
 		db.Close()
 		return nil, err
 	}
