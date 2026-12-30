@@ -94,6 +94,13 @@ func (s Session) callbackKey(turn, kind, agent, item string) []byte {
 	return s.parent.rule("callback-position-v1", strconv.FormatInt(s.id, 10), turn, kind, agent, item)
 }
 
+func (s Session) callbackTurn(ctx context.Context, tx *sql.Tx, turn string) (int64, error) {
+	var owner int64
+	err := tx.QueryRowContext(ctx, "SELECT turn FROM callback_positions WHERE session=? AND identifier=?",
+		s.id, s.callbackKey(turn, "turn.started", "", "")).Scan(&owner)
+	return owner, err
+}
+
 func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Event, error) {
 	e := event.Event{Version: 1, Kind: h.Kind, Op: h.Op, Result: h.Result}
 	switch h.Kind {
@@ -137,9 +144,8 @@ func (s Session) position(ctx context.Context, tx *sql.Tx, h Callback) (event.Ev
 		e.Seq = next
 	}
 	var owner int64
-	lookup := `SELECT turn FROM callback_positions WHERE session=? AND identifier=?`
 	if h.Kind != "turn.started" {
-		err := tx.QueryRowContext(ctx, lookup, s.id, key("turn.started", "", "")).Scan(&owner)
+		owner, err = s.callbackTurn(ctx, tx, h.Turn)
 		if errors.Is(err, sql.ErrNoRows) {
 			return e, s.missingCallback(ctx, tx)
 		}

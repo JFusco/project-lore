@@ -215,3 +215,34 @@ func TestDisputedTurnStartNeedsIndependentStart(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestReturnIssues(t *testing.T) {
+	second := event.Event{Kind: "turn.started", Turn: 2}
+	late := returned
+	late.Turn = 2
+	reused := call
+	reused.Turn = 2
+	rows := journalEntries(start, second, reused, late)
+	s := Build(rows)
+	if len(s.ReturnIssues) != 1 || s.ReturnIssues[0] != (ReturnIssue{4, 2, 1, 1, "missing_start"}) ||
+		s.Gaps != 1 || len(s.Calls) != 1 || s.Calls[0].Response != "unknown" {
+		t.Fatal(s)
+	}
+	rows = journalEntries(start, second, reused, late, call)
+	s = Build(rows)
+	if len(s.ReturnIssues) != 1 || s.ReturnIssues[0] != (ReturnIssue{4, 2, 1, 1, "start_received_later"}) ||
+		s.Gaps != 0 || s.Calls[1].Response != "ok" || s.Calls[1].Process != "unknown" || s.Calls[0].Response != "unknown" {
+		t.Fatal(s)
+	}
+	if s := project(start, call, second, late); len(s.ReturnIssues) != 0 {
+		t.Fatal("ordinary late return flagged", s)
+	}
+	for pos, reason := range map[int]string{0: "missing_turn", 1: "missing_turn", 3: "disputed_return", 4: "disputed_start"} {
+		bad := append([]event.Entry(nil), rows...)
+		bad[pos].Conflicted = true
+		s := Build(bad)
+		if len(s.ReturnIssues) != 1 || s.ReturnIssues[0].Reason != reason || s.Calls[1].Response != "unknown" || s.Conflicts != 1 {
+			t.Fatal(pos, s)
+		}
+	}
+}

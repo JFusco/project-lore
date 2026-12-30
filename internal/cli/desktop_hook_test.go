@@ -158,3 +158,57 @@ func TestDesktopCallbackRecovery(t *testing.T) {
 	invoke(t, 1, nil, "desktop", "status")
 	send(1, "Stop", first)
 }
+
+func TestDesktopReturnIdentity(t *testing.T) {
+	checkout(t)
+	requireOK(t, os.WriteFile("lore-desktop-probe", []byte("disposable-v1\n"), 0600))
+	gitStep(t, "add", "--", "lore-desktop-probe")
+	gitStep(t, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "exercise")
+	invoke(t, 0, nil, "enrollment", "enable", "--capture", "--confirm")
+	settings := invoke(t, 0, nil, "desktop", "hooks", "--confirm")
+	key := regexp.MustCompile(` desktop hook --binding ([a-f0-9]{64}) `).FindStringSubmatch(settings)[1]
+	root, err := os.Getwd()
+	requireOK(t, err)
+	send := func(name, item string) {
+		t.Helper()
+		fields := map[string]string{"session_id": "DEMO_SECRET_chat", "hook_event_name": name, "cwd": root}
+		if name == "SessionStart" {
+			fields["source"] = "startup"
+		} else {
+			fields["turn_id"] = "DEMO_SECRET_turn"
+		}
+		if name == "UserPromptSubmit" {
+			fields["prompt"] = journal.DesktopRequest
+		}
+		if item != "" {
+			fields["tool_name"], fields["tool_use_id"] = "shell", item
+		}
+		if name == "PostToolUse" {
+			fields["tool_response"] = "DEMO_SECRET_content"
+		}
+		raw, err := json.Marshal(fields)
+		requireOK(t, err)
+		invoke(t, 0, strings.NewReader(string(raw)), "desktop", "hook", "--binding", key)
+	}
+	send("SessionStart", "")
+	send("UserPromptSubmit", "")
+	send("PreToolUse", "DEMO_SECRET_A")
+	send("PostToolUse", "DEMO_SECRET_B")
+	send("PostToolUse", "DEMO_SECRET_B")
+	for _, reason := range []string{"missing_start", "start_received_later"} {
+		if reason == "start_received_later" {
+			send("PreToolUse", "DEMO_SECRET_B")
+		}
+		var d journal.DesktopReport
+		requireOK(t, json.Unmarshal([]byte(invoke(t, 0, nil, "desktop", "status", "--json")), &d))
+		if d.Returns != 1 || len(d.Trace.ReturnIssues) != 1 || d.Trace.ReturnIssues[0].Reason != reason ||
+			d.Trace.ReturnIssues[0].Seq != 3 || d.Trace.Calls[0].ID == d.Trace.ReturnIssues[0].Call ||
+			d.Trace.Calls[0].Response != "unknown" || d.Exit != "unknown" {
+			t.Fatal(d)
+		}
+		plain := invoke(t, 0, nil, "desktop", "status")
+		if !strings.Contains(plain, "no return observed") || !strings.Contains(plain, strings.ReplaceAll(reason, "_", " ")) {
+			t.Fatal(plain)
+		}
+	}
+}

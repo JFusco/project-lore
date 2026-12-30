@@ -53,3 +53,8 @@ can associate a callback with a local task without a pasted chat ID.
 Keep a reported Stop, an interruption callback, a resume notification
 and an observed directory separate. Even a matching late return cannot
 settle the original writer. Never repeat the action to fill a gap.
+
+[Tool receipt order](../journal/2026-12-30-tool-capture.md) can reveal
+a missing start even when the counts agree. A delayed start can resolve
+that gap only on the same owner and call. Receipt order alone cannot tell
+when the process began.
