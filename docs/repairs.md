@@ -4,27 +4,29 @@ The operator integration is a local Go API in `internal/repair`. It is off by de
 
 ## Check a later edit locally
 
-On macOS or Linux, use a trusted installation of Claude Code with Git and
+On macOS or Linux, use a trusted installation of Codex CLI or Claude Code with Git and
 `/usr/bin/curl`. Meet the [temporary profile prerequisites](first-prompt.md#check-an-installed-cli-locally)
 first. The operator needs a private temporary directory outside any project.
 Use a host without managed hooks, external provider overrides or untrusted
 executables. There is no operating-system sandbox against a hostile client.
 
 ```sh
+lore learn --local --client codex-cli --json
 lore learn --local --client claude-code --json
 ```
 
-This command has permission to create disposable synthetic bases, run the
-fixed checks and launch isolated client processes for this exercise only.
+Choose one client per exercise. The command creates disposable bases, runs the
+fixed checks and launches isolated client processes for this exercise only.
 It uses a fresh registry and a new profile for each turn. A local script
 supplies the tool requests. No account, API key or existing checkout is
 needed. Standard repository tests substitute a synthetic child process.
 
 1. The operator commits compact JSON arrays containing 1 and 2 on separate
-   failing bases. Each Claude Code process gets one read and one write on a
-   private copy of `sample.json`. The operator compares the native stream,
-   actual file and process settlement, publishes the witnessed bytes against
-   the original parent and rechecks that child once.
+   failing bases. Each Codex CLI process applies one patch to a private copy
+   of `sample.json`. Each Claude Code process gets one read and one write.
+   The operator compares the native stream with the file on disk, checks
+   that the worker stopped, publishes the witnessed bytes against the
+   original parent and rechecks that child once.
 2. On a fresh third base, inspect the two verified recoveries and exact
    pending rule on stderr. Type the complete approval line shown there to
    approve version 1 for the new task. Any other answer or end of input
@@ -32,13 +34,32 @@ needed. Standard repository tests substitute a synthetic child process.
 3. The third input contains 3. The [connection](first-prompt.md#check-an-installed-cli-locally)
    inspects the original request before the first tool. Lore reserves the
    outcome for the same session and approved version, then releases its
-   first read. The worker has no shell or delegation tool. Its native tool
-   identifiers must match both permissions. A missing result, second write,
-   failed exit or remaining process group prevents success.
+   first tool. The script offers no shell or delegation step. A missing
+   permission, mismatched result, second write, failed exit or remaining
+   process group prevents success.
 4. The operator verifies the committed edit once. A fresh fourth base lets
    it inspect the receipt without reopening any checked child. Success
    requires an exact match, a recovered layout and the same two independent
    sources. The exposed task cannot vote for its own lesson.
+
+### Codex CLI evidence
+
+The temporary profile requests write access only to `work/sample.json`,
+disables shell tools and uses the bundled patch tool description with a
+loopback provider. The command uses invocation-only hook trust for the
+generated hooks. A client that lacks these capabilities cannot complete
+the exercise. Never switch to a broader sandbox to make it pass.
+
+The provider receives the actual first request. The third task must carry
+one exact approved block in developer input. Lore pairs the patch with
+its pre-tool and post-tool hooks by session, turn, call ID, target and
+patch text. The next provider request must return the same input followed
+by that call and its exact result. The native file-change item has its own
+ID. Both halves of that item must agree on the update and absolute target.
+A clean exit alone earns no credit. The controller also checks the final
+bytes and verifies the resulting commit.
+
+### Results and limits
 
 A successful invocation writes one version 1 JSON result in `local_script`
 mode or a short summary without `--json`. An unverified exercise exits 1

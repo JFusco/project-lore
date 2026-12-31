@@ -87,3 +87,8 @@ check. Its case is marked exposed. It cannot add a third independent source.
 
 The [learning loop map](../journal/2026-12-31-learning-map.md) explains
 how to trace the reservation and the closing of the delivery window.
+
+The [Codex CLI exercise](../journal/2026-12-31-codex-learning.md)
+checks the patch call, both hooks, the returned result, a single native
+file update and committed bytes. A local script chooses the edit.
+This path cannot establish the effect of advice on a model.

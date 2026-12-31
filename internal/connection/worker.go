@@ -80,8 +80,11 @@ func delegated(f stream.Fields) bool {
 // Check this preamble separately. WitnessEdit still receives the entire
 // turn starting at init, including all tool results and the final result.
 func (t *turn) nativeTurn(dir, native string) []byte {
-	const lineLimit = 1 << 20
 	raw := t.output.buf.Bytes()
+	if t.patch != nil {
+		return t.patch.nativeTurn(raw, native)
+	}
+	const lineLimit = 1 << 20
 	start, rest, ok := bytes.Cut(raw, []byte("\n"))
 	if !ok || len(start) >= lineLimit || native == "" {
 		return nil

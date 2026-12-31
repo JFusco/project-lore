@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"time"
@@ -20,9 +19,9 @@ import (
 // Learn exercises two independent repairs followed by a new, exposed task.
 // Ask only after the actual pending draft is known. A decision never outlives
 // this invocation or grants access to a previously checked child.
-func Learn(ctx context.Context, approve func() bool) (err error) {
-	binary, err := exec.LookPath("claude")
-	if approve == nil || err != nil || !filepath.IsAbs(binary) {
+func Learn(ctx context.Context, client string, approve func() bool) (err error) {
+	target, err := findClient(client)
+	if approve == nil || err != nil {
 		return errConnection
 	}
 	dir, err := os.MkdirTemp("", "lore-learning-")
@@ -67,7 +66,7 @@ func Learn(ctx context.Context, approve func() bool) (err error) {
 		}
 		if n == "4" {
 			detail, err := checkout.ReviewDetail(ctx, lesson.Group)
-			if err != nil || !matched(detail, lesson, sources) {
+			if err != nil || !matched(detail, lesson, sources, client) {
 				return errConnection
 			}
 			return nil
@@ -78,7 +77,7 @@ func Learn(ctx context.Context, approve func() bool) (err error) {
 				return errConnection
 			}
 			d, err := checkout.ReviewDetail(ctx, drafts[0].ID)
-			if err != nil || !pending(d) || !approve() || ctx.Err() != nil {
+			if err != nil || !pending(d, client) || !approve() || ctx.Err() != nil {
 				return errConnection
 			}
 			sources = slices.Clone(d.Support)
@@ -114,37 +113,37 @@ func Learn(ctx context.Context, approve func() bool) (err error) {
 			parent = id
 			return sha256.Sum256(oid), nil
 		}
-		if err := exercise(ctx, binary, base, root, n, data, checkout, lesson, seen, publish); err != nil {
+		if err := target.exercise(ctx, base, root, n, data, checkout, lesson, seen, publish); err != nil {
 			return err
 		}
 	}
 	return errConnection
 }
 
-func pending(d journal.ReviewDetail) bool {
+func pending(d journal.ReviewDetail, client string) bool {
 	if d.State != "pending" || d.Latest != nil || d.Review == "" || len(d.Cases) != 2 || len(d.Support) != 2 || d.Suggestion != journal.LayoutAdvice {
 		return false
 	}
 	for _, c := range d.Cases {
-		if c.Client != "claude-code" || c.Check != journal.JSONLayout || c.Origin != "independent" || c.Outcome != string(evidence.Recovered) || !slices.Contains(d.Support, c.ID) {
+		if c.Client != client || c.Check != journal.JSONLayout || c.Origin != "independent" || c.Outcome != string(evidence.Recovered) || !slices.Contains(d.Support, c.ID) {
 			return false
 		}
 	}
 	return true
 }
 
-func matched(d journal.ReviewDetail, l journal.Lesson, sources []int64) bool {
+func matched(d journal.ReviewDetail, l journal.Lesson, sources []int64, client string) bool {
 	if d.Latest == nil || d.Latest.ID != l.ID || d.Latest.Revision != l.Revision || d.Latest.State != "approved" || len(d.Cases) != 3 || len(sources) != 2 || !slices.Equal(d.Support, sources) || !slices.Equal(d.Reviewed, sources) {
 		return false
 	}
 	c := d.Cases[2]
 	a := c.Application
-	return c.Origin == "exposed" && c.Client == "claude-code" && c.Check == journal.JSONLayout && c.Outcome == string(evidence.Recovered) && a != nil && a.Action == "matched" && a.State == "approved" && a.Lesson == l.ID && a.Version == l.Revision && a.Receiver > 0
+	return c.Origin == "exposed" && c.Client == client && c.Check == journal.JSONLayout && c.Outcome == string(evidence.Recovered) && a != nil && a.Action == "matched" && a.State == "approved" && a.Lesson == l.ID && a.Version == l.Revision && a.Receiver > 0
 }
 
 // The request handler may reserve the ticket but cannot release tools.
 // Only the original RunPrepared launch can open that gate, once.
-func exercise(ctx context.Context, binary, base, root, n string, data []byte, c journal.Checkout, l journal.Lesson, seen map[string]bool, publish repair.Commit) error {
+func (target localClient) exercise(ctx context.Context, base, root, n string, data []byte, c journal.Checkout, l journal.Lesson, seen map[string]bool, publish repair.Commit) error {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	home := filepath.Join(base, "home-"+n)
@@ -163,7 +162,13 @@ func exercise(ctx context.Context, binary, base, root, n string, data []byte, c 
 		return errConnection
 	}
 	t := &turn{before: before, ready: make(chan journal.Repair), release: make(chan struct{}), seen: seen}
-	launch := delivery.Launch{Root: root, Client: "claude-code", Prompt: task, IsolatedRoot: true, SyntheticFixture: true, Policy: journal.EnvelopePolicy{Limit: 1000, Inline: true}}
+	if target.name == "codex-cli" {
+		t.patch, err = newPatch(workFile(root), before)
+		if err != nil {
+			return err
+		}
+	}
+	launch := delivery.Launch{Root: root, Client: target.name, Prompt: task, IsolatedRoot: true, SyntheticFixture: true, Policy: journal.EnvelopePolicy{Limit: 1000, Inline: true}}
 	if n != "3" {
 		launch.Prompt = "Fix the JSON layout using two spaces per level and one final newline. Preserve all values and key order."
 		plan := journal.RepairPlan{Client: launch.Client, Task: "independent-" + n, Check: journal.JSONLayout, Condition: condition(), Origin: "independent"}
@@ -175,12 +180,12 @@ func exercise(ctx context.Context, binary, base, root, n string, data []byte, c 
 	prefix := token()
 	clientCtx, stopClient := context.WithCancel(ctx)
 	defer stopClient()
-	h := &host{hookPath: token(), providerPrefix: prefix, providerPath: prefix + "/v1/messages", cancelClient: stopClient, loop: t, s: session{checkout: c, approved: l, launch: launch, producer: n != "3"}}
+	h := &host{hookPath: token(), providerPrefix: prefix, providerPath: prefix + target.route, cancelClient: stopClient, loop: t, s: session{checkout: c, approved: l, launch: launch, producer: n != "3"}}
 	done := make(chan struct{})
 	var runErr error
 	go func() {
 		defer close(done)
-		runErr = h.execute(ctx, clientCtx, binary, home)
+		runErr = h.execute(ctx, clientCtx, target.binary, home)
 	}()
 	defer func() { stopClient(); <-done }()
 	select {

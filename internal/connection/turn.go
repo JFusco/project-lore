@@ -24,6 +24,7 @@ const (
 
 type turn struct {
 	step            stage
+	patch           *codexPatch
 	before, written []byte
 	output          nativeOutput
 	seen            map[string]bool
@@ -67,10 +68,16 @@ func (t *turn) admit(ctx context.Context, s *session, raw []byte) error {
 func (t *turn) hook(ctx context.Context, s *session, raw []byte) ([]byte, error) {
 	f := stream.Object(raw)
 	switch f.Text("hook_event_name") {
-	case "PreToolUse":
+	case "PreToolUse", "PostToolUse":
+		if t.patch != nil {
+			return t.patch.hook(t, s, f)
+		}
+		if f.Text("hook_event_name") != "PreToolUse" {
+			return nil, errConnection
+		}
 		return t.permission(s, f)
 	case "Stop":
-		if t.step != finished {
+		if t.step != finished || t.patch != nil && (string(f["stop_hook_active"]) != "false" || f.Text("last_assistant_message") != "done") {
 			return nil, errConnection
 		}
 	}
@@ -164,6 +171,10 @@ func (t *turn) provider(ctx context.Context, s *session, w http.ResponseWriter, 
 		if err := t.admit(ctx, s, raw); err != nil {
 			return err
 		}
+		if t.patch != nil {
+			t.step = writeTool
+			return t.patch.issue(w, raw)
+		}
 		t.readID = "toolu_read"
 		return toolReply(w, t.readID, "Read", workFile(s.launch.Root), "")
 	case readResult:
@@ -178,7 +189,11 @@ func (t *turn) provider(ctx context.Context, s *session, w http.ResponseWriter, 
 		t.writeID = "toolu_write"
 		return toolReply(w, t.writeID, "Write", workFile(s.launch.Root), formatted.String()+"\n")
 	case writeResult:
-		if !returned(raw, t.writeID, t.readID) {
+		if t.patch != nil {
+			if !t.patch.returned(raw) {
+				return errConnection
+			}
+		} else if !returned(raw, t.writeID, t.readID) {
 			return errConnection
 		}
 		t.step = finished
