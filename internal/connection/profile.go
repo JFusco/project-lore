@@ -16,7 +16,11 @@ func command(ctx context.Context, binary, home string, l delivery.Launch, hook, 
 	// except a loopback URL formed only from a port and a random hex token.
 	relay := "/usr/bin/curl -q --silent --fail --noproxy '*' --max-time 1.85 --data-binary @- " + hook
 	hooks := map[string]any{}
-	for _, name := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "Stop"} {
+	events := []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "Stop"}
+	if editing && l.Client == "codex-cli" {
+		events = append(events, "PostToolUse")
+	}
+	for _, name := range events {
 		command := relay
 		if editing && name == "PreToolUse" {
 			command += " || exit 2"
@@ -45,11 +49,33 @@ func command(ctx context.Context, binary, home string, l delivery.Launch, hook, 
 		if err := os.Mkdir(dir, 0700); err != nil {
 			return nil, err
 		}
-		config := `model="gpt-5.4"
-model_provider="sample"
+		// The editing profile uses bundled freeform patch metadata. The
+		// provider remains local and the shell is disabled.
+		profile := `model="gpt-5.4"
 sandbox_mode="read-only"
 [features]
-apps=false
+`
+		args = []string{"exec", "--ephemeral", "--no-read-memories", "--no-subagents", "--web-search", "disabled"}
+		if editing {
+			profile = `model="gpt-5.5"
+approval_policy="never"
+default_permissions="lore"
+[permissions.lore.filesystem]
+":minimal"="read"
+[permissions.lore.filesystem.":workspace_roots"]
+"."="read"
+"work/sample.json"="write"
+[permissions.lore.network]
+enabled=false
+[features]
+shell_tool=false
+`
+			args = append(args, "--strict-config", "--json")
+		} else {
+			args = append(args, "--sandbox", "read-only")
+		}
+		config := `model_provider="sample"
+` + profile + `apps=false
 plugins=false
 remote_plugin=false
 [model_providers.sample]
@@ -67,7 +93,7 @@ enabled=false
 		}
 		env = append(env, "CODEX_HOME="+dir)
 		// Only our new profile and generated checkout exist in this launch.
-		args = []string{"exec", "--ephemeral", "--no-read-memories", "--no-subagents", "--web-search", "disabled", "--sandbox", "read-only", "--dangerously-bypass-hook-trust", l.Prompt}
+		args = append(args, "--dangerously-bypass-hook-trust", l.Prompt)
 	}
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir, cmd.Env = l.Root, env

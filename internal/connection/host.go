@@ -121,9 +121,11 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Run starts one native client in an empty profile with synthetic input.
-// The CLI obtains explicit approval of the sample before calling Run.
-func Run(ctx context.Context, client string, match bool) (copies int, err error) {
+type localClient struct {
+	name, binary, route string
+}
+
+func findClient(client string) (localClient, error) {
 	var executable, route string
 	switch client {
 	case "claude-code":
@@ -131,11 +133,21 @@ func Run(ctx context.Context, client string, match bool) (copies int, err error)
 	case "codex-cli":
 		executable, route = "codex", "/v1/responses"
 	default:
-		return 0, errConnection
+		return localClient{}, errConnection
 	}
 	binary, err := exec.LookPath(executable)
 	if err != nil || !filepath.IsAbs(binary) {
-		return 0, errConnection
+		return localClient{}, errConnection
+	}
+	return localClient{name: client, binary: binary, route: route}, nil
+}
+
+// Run starts one native client in an empty profile with synthetic input.
+// The CLI obtains explicit approval of the sample before calling Run.
+func Run(ctx context.Context, client string, match bool) (copies int, err error) {
+	target, err := findClient(client)
+	if err != nil {
+		return 0, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
@@ -175,8 +187,8 @@ func Run(ctx context.Context, client string, match bool) (copies int, err error)
 	prefix := token()
 	clientCtx, cancelClient := context.WithCancel(ctx)
 	defer cancelClient()
-	h := &host{hookPath: token(), providerPath: prefix + route, providerPrefix: prefix, cancelClient: cancelClient, s: session{checkout: c, approved: l, launch: launch}}
-	if err = h.execute(ctx, clientCtx, binary, home); err != nil {
+	h := &host{hookPath: token(), providerPath: prefix + target.route, providerPrefix: prefix, cancelClient: cancelClient, s: session{checkout: c, approved: l, launch: launch}}
+	if err = h.execute(ctx, clientCtx, target.binary, home); err != nil {
 		return 0, err
 	}
 	return h.s.result(ctx)
