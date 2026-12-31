@@ -1,5 +1,5 @@
 // Command calls resolves field selectors for publication or independently
-// inventories static calls to the journal Checkout in a committed snapshot.
+// inventories review and learning calls in a committed snapshot.
 package main
 
 import (
@@ -11,6 +11,7 @@ import (
 	"go/types"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"golang.org/x/tools/go/packages"
 )
@@ -31,8 +32,9 @@ type inventory struct {
 }
 
 type source struct {
-	root        string
-	ui, journal *packages.Package
+	root                         string
+	ui, journal                  *packages.Package
+	connection, delivery, repair *packages.Package
 }
 
 func load(root string) (*source, error) {
@@ -42,7 +44,8 @@ func load(root string) (*source, error) {
 		Dir: root, Mode: packages.LoadSyntax, BuildFlags: []string{"-mod=readonly"},
 		Overlay: map[string][]byte{filepath.Join(root, "internal/webui/dist/index.html"): {}},
 	}
-	pkgs, err := packages.Load(cfg, "./internal/webui", "./internal/journal")
+	pkgs, err := packages.Load(cfg, "./internal/webui", "./internal/journal",
+		"./internal/connection", "./internal/delivery", "./internal/repair")
 	if err != nil {
 		return nil, err
 	}
@@ -56,9 +59,15 @@ func load(root string) (*source, error) {
 			s.journal = p
 		case "webui":
 			s.ui = p
+		case "connection":
+			s.connection = p
+		case "delivery":
+			s.delivery = p
+		case "repair":
+			s.repair = p
 		}
 	}
-	if s.ui == nil || s.journal == nil {
+	if s.ui == nil || s.journal == nil || s.connection == nil || s.delivery == nil || s.repair == nil {
 		return nil, errors.New("missing package")
 	}
 	return s, nil
@@ -91,10 +100,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Go package load failed.")
 		os.Exit(1)
 	}
-	var result inventory
+	var result any
 	switch os.Args[1] {
 	case "fields":
-		result = s.fields()
+		fields := s.fields(s.ui, s.journal.Types)
+		fields = append(fields, s.fields(s.connection, s.delivery.Types, s.repair.Types)...)
+		result = inventory{Calls: fields}
 	case "audit":
 		result, err = s.audit()
 	default:
@@ -107,10 +118,10 @@ func main() {
 
 // Only the publishing pass follows selections. A promoted field may have
 // several indices. A dynamic receiver has no concrete method to publish.
-func (s *source) fields() inventory {
-	var out inventory
-	info := s.ui.TypesInfo
-	for _, file := range s.ui.Syntax {
+func (s *source) fields(pkg *packages.Package, targets ...*types.Package) []edge {
+	var out []edge
+	info := pkg.TypesInfo
+	for _, file := range pkg.Syntax {
 		for _, d := range file.Decls {
 			fn, ok := d.(*ast.FuncDecl)
 			if !ok || fn.Body == nil {
@@ -136,11 +147,11 @@ func (s *source) fields() inventory {
 					continue
 				}
 				target := method.Obj().(*types.Func).Origin()
-				if target.Pkg() != s.journal.Types || types.IsInterface(target.Signature().Recv().Type()) {
+				if !slices.Contains(targets, target.Pkg()) || types.IsInterface(target.Signature().Recv().Type()) {
 					continue
 				}
 				_, line := s.position(call.Pos())
-				out.Calls = append(out.Calls, edge{s.decl(caller), s.decl(target), line, true})
+				out = append(out, edge{s.decl(caller), s.decl(target), line, true})
 			}
 		}
 	}

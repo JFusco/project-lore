@@ -124,6 +124,33 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
     'func (a App) indirect() { a.current.Decide() }',
   ].join('\n');
   put(ui, program);
+  const connection = 'internal/connection/turn.go';
+  const delivery = 'internal/delivery/root.go', repair = 'internal/repair/controller.go';
+  put(delivery, [
+    'package delivery',
+    'type Root struct{}',
+    'func (*Root) PrepareOutcome() {}',
+    'func (*Root) CloseWindow() {}',
+    'func Start() {}',
+  ].join('\n'));
+  put(repair, 'package repair\nfunc RunPrepared() {}');
+  put(connection, [
+    'package connection',
+    'import d "example.test/probe/internal/delivery"',
+    'import "example.test/probe/internal/repair"',
+    'type session struct { receiver *d.Root; other interface{ CloseWindow() } }',
+    'type host struct { s *session }',
+    'func admit(s *session) {',
+    '  d.Start()',
+    '  (s.receiver).PrepareOutcome()',
+    '  s.receiver.CloseWindow()',
+    '  repair.RunPrepared()',
+    '}',
+    'func (h host) serve() {',
+    '  defer func() { h.s.receiver.CloseWindow() }()',
+    '  h.s.other.CloseWindow()',
+    '}',
+  ].join('\n'));
   let built_at_commit = commit();
   const entry = 'internal_cli_ui_uicommand',
     local = 'internal_webui_review_local',
@@ -141,18 +168,37 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
     method('journal_checkout_drafts', 'Drafts', journal, 4),
     method('journal_checkout_reviewdetail', 'ReviewDetail', journal, 5),
     method('journal_other_decide', 'Decide', journal, 7),
+    { id: 'admit', label: 'admit()', source_file: connection, source_location: 'L6' },
+    method('serve', 'serve', connection, 12),
+    method('prepare', 'PrepareOutcome', delivery, 3),
+    method('close', 'CloseWindow', delivery, 4),
+    { id: 'start', label: 'Start()', source_file: delivery, source_location: 'L5' },
+    { id: 'run', label: 'RunPrepared()', source_file: repair, source_location: 'L2' },
   ];
   const call = (source, target) => ({ source, target, relation: 'calls' });
   const links = [call(entry, local), call(local, recent)];
+  // The extractor already found the two package calls and one field call.
+  const direct = (target, line) =>
+    ({ ...call('admit', target), source_file: connection, source_location: 'L' + line });
+  const runPrepared = direct('run', 10);
+  links.push(direct('start', 7), runPrepared, direct('close', 9));
+  const original = links.length;
+  const remove = link => {
+    const index = links.indexOf(link);
+    assert.notEqual(index, -1);
+    links.splice(index, 1);
+  };
   const graph = { schema_version: 1 };
   const resolve = () => require('../graphify/selectors.cjs').resolveFields({ graph, nodes, links }, source);
   resolve();
   resolve();
-  assert.deepEqual(links.slice(2).map(e => [e.source, e.target, e.source_location]), [
+  assert.deepEqual(links.slice(original).map(e => [e.source, e.target, e.source_location]), [
     ['webui_app_review', 'journal_checkout_decide', 'L5'],
     ['webui_app_queue', 'journal_checkout_drafts', 'L6'],
     ['webui_app_detail', 'journal_checkout_reviewdetail', 'L8'],
     ['webui_app_second', 'journal_other_decide', 'L11'],
+    ['admit', 'prepare', 'L8'],
+    ['serve', 'close', 'L13'],
   ]);
   function publish(schema_version = 1) {
     put('graphify-out/graph.json', JSON.stringify({ graph: { schema_version }, built_at_commit, nodes, links }));
@@ -164,7 +210,28 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
   assert.match(checked, /· checked$/m);
   assert.match(checked, /removed +uiCommand → recent/);
   assert.match(checked, /5 field · 0 missing · 0 spurious · 0 unresolved/);
+  assert.match(checked, /Learning calls · 5 sites · 3 field · 0 missing · 0 spurious/);
   put(ui, program);
+  const nested = links.find(e => e.source === 'serve');
+  remove(nested);
+  publish();
+  assert.match(run(1, 'map'), /Learning calls .*1 missing · 0 spurious/);
+  const dynamic = { ...nested, source_location: 'L14' }; // Same spelling on an interface.
+  links.push(dynamic);
+  publish();
+  assert.match(run(1, 'map'), /Learning calls .*1 missing · 1 spurious/);
+  links.push(nested);
+  publish();
+  assert.match(run(1, 'map'), /Learning calls .*0 missing · 1 spurious/);
+  remove(dynamic);
+  nested.also_seen = [{ source_file: connection, source_location: 'L14' }];
+  publish();
+  assert.match(run(1, 'map'), /Learning calls .*1 missing · 1 spurious/);
+  delete nested.also_seen;
+  remove(runPrepared);
+  publish();
+  assert.match(run(1, 'map'), /Learning calls .*1 missing · 0 spurious/);
+  links.push(runPrepared);
   publish(2);
   assert.equal(run(1, 'map'), '');
   const target = nodes.splice(9, 1)[0];
@@ -172,11 +239,12 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
   publish();
   assert.match(run(1, 'map'), /missing endpoint +queue → Checkout.Drafts/);
   nodes.splice(9, 0, target);
-  links.push({ ...links[2], source: 'webui_app_indirect', source_location: 'L12' });
+  const review = links.find(e => e.source === 'webui_app_review');
+  links.push({ ...review, source: 'webui_app_indirect', source_location: 'L12' });
   publish();
   assert.match(run(1, 'map'), /1 spurious/);
   links.pop();
-  const detail = links[4];
+  const detail = links.find(e => e.source === 'webui_app_detail');
   detail.source_location = 'L7';
   publish();
   assert.match(run(1, 'map'), /5 field · 1 missing · 1 spurious/);
@@ -187,7 +255,7 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
   publish();
   assert.match(run(1, 'map'), /5 field · 0 missing · 1 spurious/);
   links.pop();
-  links.splice(4, 1);
+  remove(detail);
   links.push(call(entry, recent));
   publish();
   const partial = run(1, 'map');
