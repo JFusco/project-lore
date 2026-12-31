@@ -72,8 +72,9 @@ A stale map or unavailable ancestry prevents relationship checks.
 
 Run `./scripts/verify` first to populate the pinned Go toolchain's module
 cache. The map check works offline. It reads the stamped commit in a
-temporary local clone and type-checks the UI and journal with Go. A virtual
-asset satisfies the UI embed pattern without installing the frontend there.
+temporary local clone and type-checks the UI, journal, connection, delivery
+and repair packages. A virtual asset satisfies the UI embed pattern without
+installing the frontend there.
 Missing packages, declaration mismatches and unavailable history fail closed.
 
 On a current map, look for `uiCommand → Local → recent` and the removal
@@ -84,6 +85,16 @@ declared `journal.Checkout` method to one map relationship. Repeated calls
 share that relationship, and its location must match one of their call
 sites. The audit counts every field call and checks the parameter call to
 `Recent` separately.
+
+The learning check compares each static call from `internal/connection` to
+`internal/delivery` or `internal/repair` with the graph. It includes package
+functions and calls through concrete fields. For example, `turn.admit`
+calls `Root.PrepareOutcome` and `Root.CloseWindow` on its session parameter.
+The failure callback in `host.ServeHTTP` also closes the window. Calls in
+callbacks are attributed to the enclosing named function. Every published
+location on a relationship must correspond to a real call between its
+endpoints. Missing, duplicate or spurious relationships block publication.
+
 An interface alone cannot identify an implementation. Confirm other graph
 relationships in source. Exit 0 means `checked` for this scope. Exit 1
 means stale, partial or unavailable.

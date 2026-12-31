@@ -1,7 +1,7 @@
 'use strict';
 
 const { withSource } = require('../graphify/source.cjs');
-const { compare } = require('./checkout-calls.cjs');
+const { compare } = require('./go-calls.cjs');
 const { git } = require('./git.cjs');
 const { refreshNeeded } = require('../graphify/refresh.cjs');
 
@@ -39,7 +39,7 @@ function qualify(map, head) {
     return { name, status };
   });
   try {
-    checks.push(withSource(source, root => compare(map, root)));
+    checks.push(...withSource(source, root => compare(map, root)));
   } catch {
     checks.push({ status: 'unresolved', name: 'Go package load or declaration lookup failed' });
   }

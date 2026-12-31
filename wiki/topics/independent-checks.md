@@ -84,3 +84,6 @@ The [local learning exercise](../journal/2026-12-31-supervised-loop.md)
 holds the first tool until the exact receiver has a reserved outcome.
 The later edit must match the approved transformation and pass the original
 check. Its case is marked exposed. It cannot add a third independent source.
+
+The [learning loop map](../journal/2026-12-31-learning-map.md) explains
+how to trace the reservation and the closing of the delivery window.

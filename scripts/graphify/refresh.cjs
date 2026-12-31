@@ -8,7 +8,7 @@ const { checkArtifacts } = require('./artifacts.cjs');
 const { detailHtml } = require('./detail-html.cjs');
 const { withSource } = require('./source.cjs');
 const { resolveFields } = require('./selectors.cjs');
-const { compare } = require('../knowledge/checkout-calls.cjs');
+const { compare } = require('../knowledge/go-calls.cjs');
 
 function refreshNeeded(source, head, git = execFileSync) {
   if (source === head) return false;
@@ -48,7 +48,9 @@ function rebuildMap(head) {
     execFileSync('graphify', ['cluster-only', '.', '--no-label'], options);
     const result = JSON.parse(readFileSync(graph, 'utf8'));
     if (result.built_at_commit !== head || result.graph?.schema_version !== 1
-        || compare(result, root).status !== 'present') throw new Error('Checkout call mismatch');
+        || compare(result, root).some(check => check.status !== 'present')) {
+      throw new Error('Go call mismatch');
+    }
     const html = path.join(root, 'graphify-out/graph.html');
     writeFileSync(html, detailHtml(readFileSync(html, 'utf8')));
     checkArtifacts(root, result);
