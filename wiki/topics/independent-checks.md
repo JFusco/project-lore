@@ -70,3 +70,10 @@ and the selected record available.
 The [private comparison](../journal/2026-12-30-private-comparison.md)
 keeps one fixed assignment per receiver and scores opaque tickets before
 joining delivery evidence. Never pool receiver outcomes.
+
+## First-request connection
+
+The [client connection](../journal/2026-12-31-client-connection.md) compares
+the original task and exact context in a local provider request. A hook reply
+alone cannot confirm delivery. The operator approves one synthetic rule in
+a fresh registry. The result grants no future access.

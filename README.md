@@ -38,6 +38,8 @@ guidance. Compare repeated mistakes and wasted calls alongside verified
 completion. See [personal v1 checks](docs/personal-v1.md) for custom
 fixtures, the code map, a separate wiki reader and optional local standards.
 
+To check a newly launched CLI with synthetic data, see the [local first-request exercise](docs/first-prompt.md#check-an-installed-cli-locally). Run `lore connect --help` to inspect the rule and required approval.
+
 ## Checkout commands
 
 Run these only at the exact root of a disposable Git checkout with a commit. Help requires no registration.

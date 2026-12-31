@@ -5,6 +5,56 @@ to continue an existing task. Seeing either in **Sessions → First prompt**
 confers no permission to act. Ordinary launch, Desktop, background collection
 and unattended continuation remain off.
 
+## Check an installed CLI locally
+
+Run `lore connect --help` to read the exact JSON layout rule before
+approving the sample. Use a trusted environment with Git, the selected CLI
+on PATH, a private temporary directory outside any checkout and
+`/usr/bin/curl`. The command uses a loopback provider and fixed synthetic
+input. Use an environment without additional managed hooks or provider
+overrides. The temporary profile does not enforce operating-system network
+isolation. Skip the exercise if you cannot ensure loopback-only operation.
+Run each case in a new process.
+
+```sh
+lore connect --local --client claude-code --approve-sample --json
+lore connect --local --client claude-code --approve-sample --unrelated --json
+lore connect --local --client codex-cli --approve-sample --json
+lore connect --local --client codex-cli --approve-sample --unrelated --json
+```
+
+Each invocation builds a disposable Git project and a private registry.
+The sample writer fixes two distinct committed failures. Lore checks each
+direct child once, enrolls the third failing base and applies the explicit
+sample approval to one fixed draft. The installed client receives the task
+on that third base. It never performs the sample repairs.
+
+The [launcher](../internal/connection/host.go) creates a temporary profile
+and installs only its generated hooks there. Codex runs with invocation-only
+hook trust for this generated setup. Never reuse that option with unrelated
+hooks or an existing checkout. Claude starts with tools disabled. The local
+provider has no upstream and returns just a terminal response. Any observed
+tool start fails the exercise. Use an isolated machine if you cannot trust
+the installed executable or other processes running under the same account.
+A temporary profile is not a security boundary against a same-user process.
+
+The provider checks the original prompt and exact context in the first
+request. Claude wraps the sample in user text. Codex supplies a developer
+message. Only the recognized client metadata may precede the single user task in user text.
+The environment block from Codex must match the temporary checkout.
+The command requires the correct session and turn through Stop,
+a successful exit and the corresponding journal state. A changed format,
+second request, missed deadline or ambiguous result fails verification.
+The version 1 JSON result has mode `local_sample`, the client, delivery
+`confirmed` with one first-request copy or `withheld` with zero for the
+unrelated control. The command removes its temporary files on return.
+
+The sample uses the synthetic rendering policy. It cannot establish an
+ordinary human start, delivery to a remote model, application of a lesson,
+a settled writer or release readiness. It cannot accept a receipt from
+stdin. Stop invoking the command to disable it. No existing grant, lesson,
+schema, client settings or automatic launch path needs to change.
+
 ## Try the isolated path
 
 Run `./scripts/build-web` followed by
@@ -15,8 +65,10 @@ checkout and a real registry with synthetic callbacks. The
 repairs, change versions and reopen the database. Neither launches a model.
 
 The integration point is [delivery.Start](../internal/delivery/root.go) in
-a trusted operator process. No new CLI command, installed hook or MCP tool
-can assert origin or confirm a receipt.
+a trusted operator process. `lore connect` confirms delivery only from its
+own loopback observation in the temporary sample registry. CLI commands,
+installed hooks and MCP tools cannot assert human origin or accept
+caller-supplied receipts.
 
 1. Obtain separate consent for a disposable trial. Own an exclusive workspace
    and a dedicated, ordered callback channel for one isolated root. Disable

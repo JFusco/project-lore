@@ -20,6 +20,7 @@ const usage = `Usage: lore doctor|replay [--json]
        lore demo [--checks|--effectiveness [--stdin]] [--json]
        lore pilot freeze|tickets|score|compare --stdin --json
        lore seed --help
+       lore connect --help
        lore capture --help
        lore desktop --help
        lore handoff --help
@@ -53,6 +54,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 	case errors.Is(err, errUsage):
 		fmt.Fprintln(diagnostics, usage)
 		return 2
+	case errors.Is(err, errConnect):
+		fmt.Fprintln(diagnostics, errConnect)
 	case errors.Is(err, errPilot):
 		fmt.Fprintln(diagnostics, errPilot)
 		return 2
@@ -135,6 +138,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "desktop" {
 		return desktopCommand(ctx, rest, in, out)
+	}
+	if cmd == "connect" {
+		return connectCommand(ctx, rest, out)
 	}
 	if cmd == "pilot" {
 		return pilotCommand(ctx, rest, in, out)
