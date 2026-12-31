@@ -40,6 +40,8 @@ fixtures, the code map, a separate wiki reader and optional local standards.
 
 To check a newly launched CLI with synthetic data, see the [local first-request exercise](docs/first-prompt.md#check-an-installed-cli-locally). Run `lore connect --help` to inspect the rule and required approval.
 
+To review a lesson and check a subsequent edit, run the [supervised Claude Code exercise](docs/repairs.md#check-a-later-edit-locally) with synthetic data and a local scripted provider.
+
 ## Checkout commands
 
 Run these only at the exact root of a disposable Git checkout with a commit. Help requires no registration.

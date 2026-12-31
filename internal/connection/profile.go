@@ -11,13 +11,17 @@ import (
 	"github.com/JFusco/project-lore/internal/delivery"
 )
 
-func command(ctx context.Context, binary, home string, l delivery.Launch, hook, provider string) (*exec.Cmd, error) {
+func command(ctx context.Context, binary, home string, l delivery.Launch, hook, provider string, editing bool) (*exec.Cmd, error) {
 	// -q suppresses curl configuration. All shell arguments are constants
 	// except a loopback URL formed only from a port and a random hex token.
 	relay := "/usr/bin/curl -q --silent --fail --noproxy '*' --max-time 1.85 --data-binary @- " + hook
 	hooks := map[string]any{}
 	for _, name := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "Stop"} {
-		hooks[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": relay, "timeout": 2}}}}
+		command := relay
+		if editing && name == "PreToolUse" {
+			command += " || exit 2"
+		}
+		hooks[name] = []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command, "timeout": 2}}}}
 	}
 	settings, err := json.Marshal(map[string]any{"hooks": hooks})
 	if err != nil {
@@ -27,7 +31,15 @@ func command(ctx context.Context, binary, home string, l delivery.Launch, hook, 
 	var args []string
 	if l.Client == "claude-code" {
 		env = append(env, "CLAUDE_CONFIG_DIR="+filepath.Join(home, ".claude"), "ANTHROPIC_API_KEY=synthetic", "ANTHROPIC_BASE_URL="+provider, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1", "DISABLE_AUTOUPDATER=1", "DISABLE_ERROR_REPORTING=1")
-		args = []string{"-p", "--no-chrome", "--no-session-persistence", "--setting-sources", "", "--settings", string(settings), "--strict-mcp-config", "--tools", "", "--permission-mode", "dontAsk", "--disable-slash-commands", "--system-prompt", "Local connection check. No tools.", "--model", "claude-sonnet-4-6", l.Prompt}
+		tools, system := "", "Local connection check. No tools."
+		if editing {
+			tools = "Read,Write"
+			system = "Operate on the isolated copy only. Use Read once on " + workFile(l.Root) + ", then Write once to that same absolute path to correct the JSON layout. The operator rechecks the result. Use no other tools."
+		}
+		args = []string{"-p", "--no-chrome", "--no-session-persistence", "--setting-sources", "", "--settings", string(settings), "--strict-mcp-config", "--tools", tools, "--permission-mode", "dontAsk", "--disable-slash-commands", "--system-prompt", system, "--model", "claude-sonnet-4-6", l.Prompt}
+		if editing {
+			args = append([]string{"--verbose", "--output-format", "stream-json", "--max-turns", "4"}, args...)
+		}
 	} else {
 		dir := filepath.Join(home, ".codex")
 		if err := os.Mkdir(dir, 0700); err != nil {

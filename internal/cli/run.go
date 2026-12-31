@@ -21,6 +21,7 @@ const usage = `Usage: lore doctor|replay [--json]
        lore pilot freeze|tickets|score|compare --stdin --json
        lore seed --help
        lore connect --help
+       lore learn --help
        lore capture --help
        lore desktop --help
        lore handoff --help
@@ -46,7 +47,7 @@ var errUsage = errors.New(usage)
 // Run never echoes external errors. Paths and rejected values can occur
 // in errors from flag parsing, Git, SQLite and readers.
 func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.Writer) int {
-	err := run(ctx, args, in, out)
+	err := run(ctx, args, in, out, diagnostics)
 	var rejected *inputError
 	switch {
 	case err == nil:
@@ -54,6 +55,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 	case errors.Is(err, errUsage):
 		fmt.Fprintln(diagnostics, usage)
 		return 2
+	case errors.Is(err, errLearn):
+		fmt.Fprintln(diagnostics, errLearn)
 	case errors.Is(err, errConnect):
 		fmt.Fprintln(diagnostics, errConnect)
 	case errors.Is(err, errPilot):
@@ -115,7 +118,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.W
 
 func help(s string) bool { return s == "--help" || s == "-h" || s == "help" }
 
-func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+func run(ctx context.Context, args []string, in io.Reader, out, diagnostics io.Writer) error {
 	if len(args) == 0 {
 		return errUsage
 	}
@@ -138,6 +141,9 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if cmd == "desktop" {
 		return desktopCommand(ctx, rest, in, out)
+	}
+	if cmd == "learn" {
+		return learnCommand(ctx, rest, in, out, diagnostics)
 	}
 	if cmd == "connect" {
 		return connectCommand(ctx, rest, out)

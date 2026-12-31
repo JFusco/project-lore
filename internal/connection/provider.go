@@ -9,7 +9,6 @@ import (
 
 // Fixed terminal events. The only provider output is the word done.
 func respond(w http.ResponseWriter, client string) error {
-	w.Header().Set("Content-Type", "text/event-stream")
 	events := []string{
 		`{"type":"message_start","message":{"id":"msg_sample","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-6","stop_reason":null,"usage":{"input_tokens":5,"output_tokens":1}}}`,
 		`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
@@ -28,6 +27,11 @@ func respond(w http.ResponseWriter, client string) error {
 			`{"type":"response.completed","response":{"id":"resp_sample","object":"response","status":"completed","output":[` + item + `]}}`,
 		}
 	}
+	return sendEvents(w, events)
+}
+
+func sendEvents(w http.ResponseWriter, events []string) error {
+	w.Header().Set("Content-Type", "text/event-stream")
 	for _, event := range events {
 		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", stream.Object([]byte(event)).Text("type"), event); err != nil {
 			return err

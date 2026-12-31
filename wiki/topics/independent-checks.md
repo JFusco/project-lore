@@ -77,3 +77,10 @@ The [client connection](../journal/2026-12-31-client-connection.md) compares
 the original task and exact context in a local provider request. A hook reply
 alone cannot confirm delivery. The operator approves one synthetic rule in
 a fresh registry. The result grants no future access.
+
+## Supervised reuse
+
+The [local learning exercise](../journal/2026-12-31-supervised-loop.md)
+holds the first tool until the exact receiver has a reserved outcome.
+The later edit must match the approved transformation and pass the original
+check. Its case is marked exposed. It cannot add a third independent source.

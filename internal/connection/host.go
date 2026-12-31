@@ -28,6 +28,7 @@ type host struct {
 	overlap                atomic.Bool
 	closed                 bool
 	s                      session
+	loop                   *turn
 	hookPath, providerPath string
 	providerPrefix         string
 	cancelClient           context.CancelFunc
@@ -49,7 +50,7 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	refuse := func() {
-		if provider || unexpectedProviderPost {
+		if provider || unexpectedProviderPost || h.loop != nil {
 			h.cancelClient()
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -83,7 +84,13 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == h.hookPath {
-		b, err := h.s.hook(ctx, raw)
+		var b []byte
+		var err error
+		if h.loop != nil {
+			b, err = h.loop.hook(ctx, &h.s, raw)
+		} else {
+			b, err = h.s.hook(ctx, raw)
+		}
 		if h.overlap.Load() || err != nil || ctx.Err() != nil {
 			fail()
 			return
@@ -94,6 +101,12 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if _, err = w.Write(b); err != nil {
 			h.s.phase = invalid
+		}
+		return
+	}
+	if h.loop != nil {
+		if err := h.loop.provider(ctx, &h.s, w, raw); err != nil || ctx.Err() != nil || h.overlap.Load() {
+			fail()
 		}
 		return
 	}
@@ -163,15 +176,22 @@ func Run(ctx context.Context, client string, match bool) (copies int, err error)
 	clientCtx, cancelClient := context.WithCancel(ctx)
 	defer cancelClient()
 	h := &host{hookPath: token(), providerPath: prefix + route, providerPrefix: prefix, cancelClient: cancelClient, s: session{checkout: c, approved: l, launch: launch}}
+	if err = h.execute(ctx, clientCtx, binary, home); err != nil {
+		return 0, err
+	}
+	return h.s.result(ctx)
+}
+
+func (h *host) execute(ctx, clientCtx context.Context, binary, home string) error {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer listener.Close()
 	origin := "http://" + listener.Addr().String()
-	cmd, err := command(clientCtx, binary, home, launch, origin+h.hookPath, origin+prefix)
+	cmd, err := command(clientCtx, binary, home, h.s.launch, origin+h.hookPath, origin+h.providerPrefix, h.loop != nil)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	srv := http.Server{
 		Handler: h, BaseContext: func(net.Listener) context.Context { return ctx },
@@ -180,7 +200,11 @@ func Run(ctx context.Context, client string, match bool) (copies int, err error)
 	}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
-	err = cmd.Run()
+	if h.loop != nil {
+		err = h.loop.run(cmd)
+	} else {
+		err = cmd.Run()
+	}
 	drain, stopDrain := context.WithTimeout(ctx, 2*time.Second)
 	defer stopDrain()
 	closeErr := srv.Shutdown(drain)
@@ -192,7 +216,7 @@ func Run(ctx context.Context, client string, match bool) (copies int, err error)
 	defer h.mu.Unlock()
 	h.closed = true
 	if h.overlap.Load() || err != nil || closeErr != nil || !errors.Is(serveErr, http.ErrServerClosed) || ctx.Err() != nil || h.s.phase != complete {
-		return 0, errConnection
+		return errConnection
 	}
-	return h.s.result(ctx)
+	return nil
 }

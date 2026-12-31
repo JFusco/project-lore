@@ -31,6 +31,7 @@ type session struct {
 	receiver            *delivery.Root
 	phase               phase
 	native, turn, block string
+	producer            bool
 }
 
 func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
@@ -74,6 +75,10 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 		if name != "SessionStart" || f.Text("source") != "startup" || id == "" || f["turn_id"] != nil || f["prompt_id"] != nil {
 			return nil, errConnection
 		}
+		if s.producer {
+			s.native, s.phase = id, submit
+			return nil, nil
+		}
 		rule := journal.PromptRule{Check: journal.JSONLayout, Condition: condition()}
 		routes := []delivery.Route{{Phrase: task, Intent: journal.Intent{Rules: []journal.PromptRule{rule}}}}
 		r, err := delivery.Start(ctx, s.checkout, s.launch, routes, raw)
@@ -84,6 +89,10 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 	case submit:
 		if name != "UserPromptSubmit" || s.native != id || turn == "" || f.Text("prompt") != s.launch.Prompt {
 			return nil, errConnection
+		}
+		if s.producer {
+			s.turn, s.phase = turn, firstRequest
+			return nil, nil
 		}
 		reply, err := s.receiver.Hook(ctx, raw)
 		if err != nil {
@@ -127,6 +136,15 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 }
 
 func (s *session) request(ctx context.Context, raw []byte) error {
+	if err := s.confirm(ctx, raw); err != nil {
+		return err
+	}
+	s.receiver.CloseWindow()
+	s.phase = stop
+	return nil
+}
+
+func (s *session) confirm(ctx context.Context, raw []byte) error {
 	if s.phase != firstRequest {
 		return errConnection
 	}
@@ -140,8 +158,6 @@ func (s *session) request(ctx context.Context, raw []byte) error {
 			return err
 		}
 	}
-	s.receiver.CloseWindow()
-	s.phase = stop
 	return nil
 }
 
