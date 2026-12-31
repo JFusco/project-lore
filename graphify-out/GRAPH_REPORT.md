@@ -4,12 +4,12 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 957 nodes · 5941 edges · 25 communities (20 shown, 5 thin omitted)
+- 957 nodes · 5944 edges · 38 communities (30 shown, 8 thin omitted)
 - Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 836 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `86c734d7`
+- Built from commit: `bd702598`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -39,6 +39,19 @@
 - Community 22
 - Community 23
 - Community 24
+- Community 25
+- Community 26
+- Community 27
+- Community 28
+- Community 29
+- Community 30
+- Community 31
+- Community 32
+- Community 33
+- Community 34
+- Community 35
+- Community 36
+- Community 37
 
 ## God Nodes (most connected - your core abstractions)
 1. `Checkout` - 112 edges
@@ -67,19 +80,19 @@
 ## Import Cycles
 - None detected.
 
-## Communities (25 total, 5 thin omitted)
+## Communities (38 total, 8 thin omitted)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.05
-Nodes (51): Adapter, use, Adapter, details, projection, turn, nativeOutput, stage (+43 more)
+Cohesion: 0.18
+Nodes (15): Adapter, Adapter, details, Value, blocks(), gap(), model(), reply() (+7 more)
 
 ### Community 2 - "Community 2"
 Cohesion: 0.15
-Nodes (32): evidenceArgs, captureCommand(), hookSettings(), writeHookSettings(), connectCommand(), desktopCommand(), printCheck(), printDrafts() (+24 more)
+Nodes (33): evidenceArgs, captureCommand(), hookSettings(), writeHookSettings(), connectCommand(), desktopCommand(), printCheck(), printDrafts() (+25 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.08
-Nodes (19): Source, DesktopHook(), Hook(), operation(), toolError(), CodexCLI(), Fixture(), Live() (+11 more)
+Cohesion: 0.10
+Nodes (13): awaitCallback(), desktopSource(), authorized(), validKey(), DesktopMarker(), Attempt, Callback, DesktopSignal (+5 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.06
@@ -90,82 +103,122 @@ Cohesion: 0.07
 Nodes (33): comparisonReport, Assignment, Audit, Batch, BlindScore, Comparison, ComparisonInput, Count (+25 more)
 
 ### Community 6 - "Community 6"
-Cohesion: 0.08
-Nodes (26): phase, sampleRepo, session, Run(), token(), Learn(), matched(), pending() (+18 more)
+Cohesion: 0.23
+Nodes (9): exercise(), Run(), token(), Open(), openJournal(), private(), privateFile(), OpenRegistry() (+1 more)
 
 ### Community 7 - "Community 7"
-Cohesion: 0.11
-Nodes (19): cleanHandoffFacts(), handoffClient(), ArtifactPath(), ExpectedWorkspace(), sample(), Workspace(), workspace(), envelope (+11 more)
+Cohesion: 0.10
+Nodes (19): DesktopHook(), Hook(), operation(), toolError(), Live(), available(), handoffClient(), failureRule() (+11 more)
 
 ### Community 8 - "Community 8"
 Cohesion: 0.09
 Nodes (30): checkExample, checkReport, Change, Check, Effect, Layout, Outcome, Record (+22 more)
 
 ### Community 9 - "Community 9"
-Cohesion: 0.09
-Nodes (20): host, Launch, LayoutChannel, Root, Route, command(), runWriter(), runWriter() (+12 more)
+Cohesion: 0.12
+Nodes (17): host, Launch, LayoutChannel, Root, Route, match(), phrase(), Start() (+9 more)
 
 ### Community 10 - "Community 10"
-Cohesion: 0.10
-Nodes (20): hook, decodeHook(), readHook(), failure(), only(), protocolString(), requestID(), success() (+12 more)
+Cohesion: 0.13
+Nodes (16): failure(), only(), protocolString(), requestID(), success(), listTools(), parseLookup(), structured() (+8 more)
 
 ### Community 11 - "Community 11"
-Cohesion: 0.09
-Nodes (17): available(), loadPermission(), suspendEnrollment(), authorized(), writeBinding(), objectID(), InspectAnchor(), physical() (+9 more)
+Cohesion: 0.08
+Nodes (23): phase, session, sample(), loadPermission(), suspendEnrollment(), retire(), objectID(), InspectAnchor() (+15 more)
 
 ### Community 12 - "Community 12"
-Cohesion: 0.17
-Nodes (9): uiCommand(), attemptLabel(), label(), recent(), Local(), handler(), Serve(), App (+1 more)
+Cohesion: 0.13
+Nodes (18): Entry, Event, Source, Decode(), ClaudeCode(), CodexCLI(), Fixture(), permitted() (+10 more)
 
 ### Community 13 - "Community 13"
-Cohesion: 0.10
-Nodes (19): sample(), ClaudeCode(), Eligible(), scanLesson(), failureRule(), addCase(), ValidProposalText(), SearchTerms() (+11 more)
+Cohesion: 0.13
+Nodes (13): Eligible(), scanLesson(), ValidProposalText(), SearchTerms(), searchWords(), explainRepair(), visibleReview(), Application (+5 more)
 
 ### Community 14 - "Community 14"
-Cohesion: 0.12
-Nodes (19): Entry, Event, Scope, exercise(), ingest(), Decode(), digest(), appendObservation() (+11 more)
-
-### Community 15 - "Community 15"
-Cohesion: 0.11
-Nodes (4): registryConn, registryConnector, registryTx, sqliteConn
+Cohesion: 0.15
+Nodes (14): cleanHandoffFacts(), ArtifactPath(), ExpectedWorkspace(), sample(), Workspace(), workspace(), Handoff, Progress (+6 more)
 
 ### Community 16 - "Community 16"
 Cohesion: 0.14
-Nodes (10): explainRepair(), DesktopMarker(), Application, Attempt, Case, CheckLink, History, PromptStatus (+2 more)
+Nodes (11): nativeOutput, stage, turn, respond(), sendEvents(), returned(), toolReply(), original() (+3 more)
 
 ### Community 17 - "Community 17"
-Cohesion: 0.22
-Nodes (10): Monitor, Provider, Report, Service, source, healthCommand(), printHealth(), incidents() (+2 more)
+Cohesion: 0.14
+Nodes (11): Monitor, Provider, Report, Service, source, healthCommand(), printHealth(), incidents() (+3 more)
 
 ### Community 22 - "Community 22"
-Cohesion: 0.20
-Nodes (13): report, sessionOutput, display(), printReturnIssues(), printTrace(), DesktopRecovery, DesktopReport, Call (+5 more)
+Cohesion: 0.21
+Nodes (8): Scope, ingest(), digest(), appendObservation(), args(), readEntries(), Build(), querier
 
 ### Community 23 - "Community 23"
-Cohesion: 0.40
-Nodes (5): printBatch(), seedCommand(), seedJSON(), Inspect(), key()
+Cohesion: 0.21
+Nodes (6): readLine(), Watch(), Adapter, Notify, Recorder, watcher
 
 ### Community 24 - "Community 24"
+Cohesion: 0.25
+Nodes (7): use, projection, turn, command(), mark(), Object(), Source
+
+### Community 25 - "Community 25"
+Cohesion: 0.27
+Nodes (11): report, sessionOutput, display(), printReturnIssues(), printTrace(), Call, Coverage, key (+3 more)
+
+### Community 26 - "Community 26"
+Cohesion: 0.21
+Nodes (10): uiCommand(), attemptLabel(), label(), recent(), Local(), Serve(), DesktopRecovery, DesktopReport (+2 more)
+
+### Community 27 - "Community 27"
+Cohesion: 0.29
+Nodes (7): sampleRepo, Learn(), matched(), pending(), demoDrafts(), layoutExample(), ReviewDetail
+
+### Community 28 - "Community 28"
+Cohesion: 0.39
+Nodes (6): exercise(), condition(), delegated(), snapshot(), workFile(), Result
+
+### Community 29 - "Community 29"
+Cohesion: 0.33
+Nodes (4): command(), runWriter(), runWriter(), gitCommand()
+
+### Community 31 - "Community 31"
+Cohesion: 0.40
+Nodes (3): shortWait(), waitForLock(), registryWrite
+
+### Community 32 - "Community 32"
+Cohesion: 0.60
+Nodes (3): readFrames(), Serve(), frame
+
+### Community 33 - "Community 33"
+Cohesion: 0.50
+Nodes (4): clientFrame(), codexEnvironment(), countRequest(), observe()
+
+### Community 34 - "Community 34"
+Cohesion: 1.00
+Nodes (3): hook, decodeHook(), readHook()
+
+### Community 35 - "Community 35"
 Cohesion: 0.67
 Nodes (3): main(), run(), Run()
 
+### Community 36 - "Community 36"
+Cohesion: 0.67
+Nodes (3): printUsageReport(), LessonStatus, Usage
+
 ## Knowledge Gaps
-- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Checkout` connect `Community 13` to `Community 0`, `Community 1`, `Community 2`, `Community 3`, `Community 4`, `Community 6`, `Community 7`, `Community 8`, `Community 11`, `Community 12`, `Community 14`, `Community 16`?**
+- **Why does `Checkout` connect `Community 7` to `Community 0`, `Community 2`, `Community 3`, `Community 4`, `Community 8`, `Community 9`, `Community 11`, `Community 12`, `Community 13`, `Community 14`, `Community 22`, `Community 26`, `Community 28`?**
   _High betweenness centrality (0.042) - this node is a cross-community bridge._
-- **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.05051480051480051 - nodes in this community are weakly interconnected._
-- **Why does `pilotCommand()` connect `Community 2` to `Community 5`, `Community 6`?**
-  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `Community 2` be split into smaller, more focused modules?**
-  _Cohesion score 0.14761904761904762 - nodes in this community are weakly interconnected._
-- **Why does `Session` connect `Community 3` to `Community 0`, `Community 1`, `Community 4`, `Community 7`, `Community 9`, `Community 11`, `Community 13`, `Community 14`, `Community 16`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+  _Cohesion score 0.14714714714714713 - nodes in this community are weakly interconnected._
+- **Why does `pilotCommand()` connect `Community 2` to `Community 5`, `Community 11`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `Community 3` be split into smaller, more focused modules?**
-  _Cohesion score 0.07876712328767123 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09643483343074226 - nodes in this community are weakly interconnected._
+- **Why does `Session` connect `Community 3` to `Community 0`, `Community 4`, `Community 7`, `Community 9`, `Community 11`, `Community 12`, `Community 13`, `Community 14`, `Community 22`, `Community 23`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `Community 4` be split into smaller, more focused modules?**
   _Cohesion score 0.05952380952380952 - nodes in this community are weakly interconnected._
+- **Should `Community 5` be split into smaller, more focused modules?**
+  _Cohesion score 0.07062146892655367 - nodes in this community are weakly interconnected._
