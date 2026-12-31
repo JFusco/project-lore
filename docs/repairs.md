@@ -2,6 +2,55 @@
 
 The operator integration is a local Go API in `internal/repair`. It is off by default. Use a disposable checkout with synthetic input, a trusted launcher and a separate writer. An ordinary terminal, imported session, callback or Desktop window cannot supply these guarantees. No CLI, browser or MCP command can submit a production receipt. The [manual Claude comparison](observations.md#independent-checks-and-drafts) remains available separately.
 
+## Check a later edit locally
+
+On macOS or Linux, use a trusted installation of Claude Code with Git and
+`/usr/bin/curl`. Meet the [temporary profile prerequisites](first-prompt.md#check-an-installed-cli-locally)
+first. The operator needs a private temporary directory outside any project.
+Use a host without managed hooks, external provider overrides or untrusted
+executables. There is no operating-system sandbox against a hostile client.
+
+```sh
+lore learn --local --client claude-code --json
+```
+
+This command has permission to create disposable synthetic bases, run the
+fixed checks and launch isolated client processes for this exercise only.
+It uses a fresh registry and a new profile for each turn. A local script
+supplies the tool requests. No account, API key or existing checkout is
+needed. Standard repository tests substitute a synthetic child process.
+
+1. The operator commits compact JSON arrays containing 1 and 2 on separate
+   failing bases. Each Claude Code process gets one read and one write on a
+   private copy of `sample.json`. The operator compares the native stream,
+   actual file and process settlement, publishes the witnessed bytes against
+   the original parent and rechecks that child once.
+2. On a fresh third base, inspect the two verified recoveries and exact
+   pending rule on stderr. Type the complete approval line shown there to
+   approve version 1 for the new task. Any other answer or end of input
+   stops the exercise. There is no saved approval or command-line shortcut.
+3. The third input contains 3. The [connection](first-prompt.md#check-an-installed-cli-locally)
+   inspects the original request before the first tool. Lore reserves the
+   outcome for the same session and approved version, then releases its
+   first read. The worker has no shell or delegation tool. Its native tool
+   identifiers must match both permissions. A missing result, second write,
+   failed exit or remaining process group prevents success.
+4. The operator verifies the committed edit once. A fresh fourth base lets
+   it inspect the receipt without reopening any checked child. Success
+   requires an exact match, a recovered layout and the same two independent
+   sources. The exposed task cannot vote for its own lesson.
+
+A successful invocation writes one version 1 JSON result in `local_script`
+mode or a short summary without `--json`. An unverified exercise exits 1
+with no success result. Invalid arguments exit 2. Never repeat an uncertain
+write. The command removes the temporary project and registry on normal
+return. Stop using the command to roll back. No storage migration, global
+hook or installation persists.
+
+This proves the supervised path using a script that knows the intended edit.
+Only a separate observation can show what a model chose. Use the
+[comparison protocol](standalone.md) to measure whether a lesson helps.
+
 ## Before editing
 
 1. Get independent approval for the checkout, client, original task, check, prerequisites and edit. [Enroll](enrollment.md) the approved base with capture enabled. Protect the operator account, Git metadata and registry from the worker. If any prerequisite is unavailable, stop before launch.

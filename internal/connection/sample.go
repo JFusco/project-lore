@@ -27,49 +27,61 @@ func condition() journal.Condition {
 	return journal.Condition{Path: "sample.json", Goal: task}
 }
 
+type sampleRepo string
+
+func (r sampleRepo) git(ctx context.Context, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "user.name=Sample", "-c", "user.email=sample@example.invalid", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	cmd.Dir = string(r)
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ALLOW_PROTOCOL="}
+	cmd.WaitDelay = 100 * time.Millisecond
+	b, err := cmd.Output()
+	return strings.TrimSpace(string(b)), err
+}
+
+func (r sampleRepo) init(ctx context.Context) error {
+	_, err := r.git(ctx, "init", "-q", "--template=")
+	return err
+}
+
+// Publish only the selected target against the operator's original parent.
+func (r sampleRepo) commit(ctx context.Context, data []byte, parent string) (string, error) {
+	git := func(args ...string) (string, error) { return r.git(ctx, args...) }
+	if err := os.WriteFile(filepath.Join(string(r), condition().Path), data, 0600); err != nil {
+		return "", err
+	}
+	if _, err := git("add", "--", condition().Path); err != nil {
+		return "", err
+	}
+	tree, err := git("write-tree")
+	if err != nil {
+		return "", err
+	}
+	args := []string{"commit-tree", tree, "-m", "sample"}
+	if parent != "" {
+		args = append(args, "-p", parent)
+	}
+	id, err := git(args...)
+	if err != nil {
+		return "", err
+	}
+	_, err = git("update-ref", "HEAD", id, parent)
+	return id, err
+}
+
 // Build real, distinct failing bases in the scratch repository. Each grant
 // covers only its selected base and one verification of the witnessed child.
 // The caller's explicit sample approval applies only to this fixed rule.
 func sample(ctx context.Context, registry *journal.Registry, root string) (journal.Checkout, journal.Lesson, error) {
 	var c journal.Checkout
 	var lesson journal.Lesson
-	git := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "user.name=Sample", "-c", "user.email=sample@example.invalid", "-c", "core.hooksPath=/dev/null"}, args...)...)
-		cmd.Dir = root
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ALLOW_PROTOCOL="}
-		cmd.WaitDelay = 100 * time.Millisecond
-		b, err := cmd.Output()
-		return strings.TrimSpace(string(b)), err
-	}
-	if _, err := git("init", "-q", "--template="); err != nil {
+	r := sampleRepo(root)
+	if err := r.init(ctx); err != nil {
 		return c, lesson, err
 	}
 	q := condition()
-	commit := func(data []byte, parent string) (string, error) {
-		if err := os.WriteFile(filepath.Join(root, q.Path), data, 0600); err != nil {
-			return "", err
-		}
-		if _, err := git("add", "--", q.Path); err != nil {
-			return "", err
-		}
-		tree, err := git("write-tree")
-		if err != nil {
-			return "", err
-		}
-		args := []string{"commit-tree", tree, "-m", "sample"}
-		if parent != "" {
-			args = append(args, "-p", parent)
-		}
-		id, err := git(args...)
-		if err != nil {
-			return "", err
-		}
-		_, err = git("update-ref", "HEAD", id, parent)
-		return id, err
-	}
 	var parent string
 	for _, n := range []string{"1", "2", "3"} {
-		base, err := commit([]byte("["+n+"]"), parent)
+		base, err := r.commit(ctx, []byte("["+n+"]"), parent)
 		if err != nil {
 			return c, lesson, err
 		}
@@ -86,7 +98,7 @@ func sample(ctx context.Context, registry *journal.Registry, root string) (journ
 			return c, lesson, err
 		}
 		after := []byte("[\n  " + n + "\n]\n")
-		parent, err = commit(after, base)
+		parent, err = r.commit(ctx, after, base)
 		if err != nil {
 			return c, lesson, err
 		}
