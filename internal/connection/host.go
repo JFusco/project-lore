@@ -32,6 +32,7 @@ type host struct {
 	loop                   *turn
 	hookPath, providerPath string
 	providerPrefix         string
+	localAddr              string
 	cancelClient           context.CancelFunc
 }
 
@@ -46,7 +47,7 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	provider := path == h.providerPath
 	unexpectedProviderPost := !provider && r.Method == http.MethodPost &&
 		(path == h.providerPrefix || strings.HasPrefix(path, h.providerPrefix+"/"))
-	if path != h.hookPath && !provider && !unexpectedProviderPost {
+	if h.desktop == nil && path != h.hookPath && !provider && !unexpectedProviderPost {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -74,6 +75,10 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.s.receiver.CloseWindow()
 		}
 		refuse()
+	}
+	if h.desktop != nil && (path != h.hookPath && !provider || !localDesktopRequest(r, h.localAddr)) {
+		fail()
+		return
 	}
 	if unexpectedProviderPost || h.overlap.Load() || h.s.phase == invalid || ctx.Err() != nil || r.Method != http.MethodPost {
 		fail()
@@ -202,7 +207,8 @@ func (h *host) execute(ctx, clientCtx context.Context, binary, home string) erro
 		return err
 	}
 	defer listener.Close()
-	origin := "http://" + listener.Addr().String()
+	h.localAddr = listener.Addr().String()
+	origin := "http://" + h.localAddr
 	var cmd *exec.Cmd
 	if h.desktop == nil {
 		cmd, err = command(clientCtx, binary, home, h.s.launch, origin+h.hookPath, origin+h.providerPrefix, h.loop != nil)
@@ -214,7 +220,8 @@ func (h *host) execute(ctx, clientCtx context.Context, binary, home string) erro
 	}
 	srv := http.Server{
 		Handler: h, BaseContext: func(net.Listener) context.Context { return ctx },
-		ReadTimeout: 1800 * time.Millisecond, WriteTimeout: 1800 * time.Millisecond,
+		DisableGeneralOptionsHandler: h.desktop != nil,
+		ReadTimeout:                  1800 * time.Millisecond, WriteTimeout: 1800 * time.Millisecond,
 		MaxHeaderBytes: 32 << 10, ErrorLog: log.New(io.Discard, "", 0),
 	}
 	done := make(chan error, 1)

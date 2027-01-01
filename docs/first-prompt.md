@@ -222,11 +222,34 @@ The script supplies the edit. This checks the evidence rules. It cannot show
 that an installed client delivered advice, that a person started a chat or
 that advice improved a model's work.
 
-The trusted runner must independently establish the application and
-isolate one fresh project and profile per turn. It must stop on any
-background activity or unaccounted request, limit writes to the worker's
-copy of `sample.json`, observe all actions and settle every writer.
-A client label and matching IDs alone cannot establish these properties.
+The trusted runner must verify the application, a fresh profile for
+each turn and the exact project before submitting a task. The temporary
+project has a unique display name. Its full path must still match.
+The four-minute Desktop limit covers cold startup and shutdown. Hook
+deadlines stay unchanged. Limit edits to the worker copy of `sample.json`
+and stop every writer before reporting completion.
+Observe every native action in the turn, fail the exercise on any action
+other than the single patch, and never omit an observed action from the
+projection.
+
+The runner must inspect the original requests before reducing them to the
+exercise fields. Count advice across the entire request, check the original
+task including any client framing, and reject credentials, alternate
+providers, continuations and delegation. A separate pre-task request
+must receive no model response, advice or tools. Account for it separately
+only when its identities are disjoint and it has no task workspace.
+Stop on ambiguous activity or any additional task request.
+
+The private hook and provider endpoints accept only plain local requests.
+The HTTP `Host` must exactly match the generated loopback host and port.
+The permitted ordinary headers are `Content-Length`, `Content-Type`,
+`User-Agent`, `Accept`, `Accept-Encoding` and `Connection`. Send bodies
+with `Content-Length` and omit transfer encoding.
+An unexpected `Host`, path, query string, trailer or extra header invalidates
+the exercise, even after an edit. Desktop may declare resource and model
+lookups alongside the image viewer, tool search and patch tool. The
+script can emit only one fixed patch. A tool declaration never authorizes
+an extra call.
 
 The exercise requires the same `originator` (`Codex` or `Codex Desktop`)
 on both requests in addition to the Codex identity checks above. It refuses

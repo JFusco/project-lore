@@ -54,6 +54,11 @@ func (target localClient) learn(ctx context.Context, approve func() bool) (err e
 		return err
 	}
 	root, store := filepath.Join(base, "project"), filepath.Join(base, "operator")
+	if target.desktop != nil {
+		// The operator must distinguish the fresh project by its displayed
+		// directory name before it can submit the task in the test window.
+		root += "-" + token()[1:13]
+	}
 	for _, p := range []string{root, store} {
 		if err = os.Mkdir(p, 0700); err != nil {
 			return err
@@ -164,7 +169,12 @@ func matched(d journal.ReviewDetail, l journal.Lesson, sources []int64, client s
 // The request handler may reserve the ticket but cannot release tools.
 // Only the original RunPrepared launch can open that gate, once.
 func (target localClient) exercise(ctx context.Context, base, root, n string, data []byte, c journal.Checkout, l journal.Lesson, seen map[string]bool, publish repair.Commit) error {
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	budget := 90 * time.Second
+	if target.desktop != nil {
+		// Include cold GUI startup and shutdown. Callback deadlines are unchanged.
+		budget = 4 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	home := filepath.Join(base, "home-"+n)
 	worker := filepath.Dir(workFile(root))

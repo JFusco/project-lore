@@ -20,17 +20,18 @@ func TestCodexPatch(t *testing.T) {
 	}
 	const first = `{"input":[{"role":"user"}],"tools":[{"type":"custom","name":"apply_patch"}]}`
 	for _, bad := range []string{
+		strings.Replace(first, `"tools":[`, `"tools":[{"type":"function","name":"list_mcp_resources"},`, 1),
 		strings.Replace(first, "apply_patch", "exec_command", 1),
 		strings.Replace(first, `"tools":`, `"previous_response_id":"old","tools":`, 1),
 		strings.Replace(first, `"tools":[`, `"tools":[{"type":"function","name":"exec_command"},`, 1),
 	} {
 		w := httptest.NewRecorder()
-		if patch().issue(w, []byte(bad)) == nil || w.Body.Len() != 0 {
+		if patch().issue(w, []byte(bad), false) == nil || w.Body.Len() != 0 {
 			t.Fatal("issued edit for incompatible profile")
 		}
 	}
 	p := patch()
-	if err := p.issue(httptest.NewRecorder(), []byte(first)); err != nil {
+	if err := p.issue(httptest.NewRecorder(), []byte(first), false); err != nil {
 		t.Fatal(err)
 	}
 	marshal := func(v any) []byte {
@@ -75,14 +76,14 @@ func TestCodexPatch(t *testing.T) {
 	call := map[string]any{"type": "custom_tool_call", "id": "ctc_lore", "call_id": p.call, "status": "completed", "name": "apply_patch", "input": p.patch}
 	result := map[string]any{"type": "custom_tool_call_output", "id": "output", "call_id": p.call, "output": receipt}
 	body := string(marshal(map[string]any{"input": []any{map[string]string{"role": "user"}, call, result}}))
-	if !p.returned([]byte(body)) {
+	if !p.returned([]byte(body), false) {
 		t.Fatal("valid return missing")
 	}
 	for _, swap := range [][2]string{
 		{"user", "other"}, {p.call, "other"}, {`"id":"ctc_lore"`, `"id":"different"`}, {"apply_patch", "other"}, {"completed", "failed"},
 		{"Updated", "Failed"}, {"*** Begin Patch", "*** Abort"}, {`"type":"custom_tool_call_output"`, `"is_error":true,"type":"custom_tool_call_output"`},
 	} {
-		if bad := strings.Replace(body, swap[0], swap[1], 1); bad == body || p.returned([]byte(bad)) {
+		if bad := strings.Replace(body, swap[0], swap[1], 1); bad == body || p.returned([]byte(bad), false) {
 			t.Errorf("false return for %q", swap[1])
 		}
 	}

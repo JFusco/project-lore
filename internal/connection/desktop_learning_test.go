@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JFusco/project-lore/internal/journal"
 	"github.com/JFusco/project-lore/internal/stream"
@@ -44,6 +45,18 @@ func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider s
 			f.failedAt = stage
 			return nil
 		}
+		switch {
+		case f.fault == "account" && stage == "first":
+			req.Header.Set("Authorization", "test")
+		case f.fault == "cookie" && stage == "UserPromptSubmit":
+			req.Header.Set("Cookie", "fixture=test")
+		case f.fault == "query" && stage == "first":
+			req.URL.RawQuery = "extra=test"
+		case f.fault == "host" && stage == "first":
+			req.Host = "unrelated.invalid"
+		case f.fault == "late-key" && stage == "return":
+			req.Header.Set("X-Api-Key", "test")
+		}
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			f.failedAt = stage
@@ -72,6 +85,13 @@ func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider s
 		return post(hook, frame, name)
 	}
 	event("SessionStart", obj{"source": "startup"})
+	if f.fault == "route" && f.failedAt == "" {
+		post(hook+"/stray", obj{}, "route")
+		if ctx.Err() != context.Canceled {
+			f.failedAt = "route without runner cancellation"
+		}
+		return nil, errConnection
+	}
 	reply := event("UserPromptSubmit", obj{"prompt": prompt})
 	block := stream.Object(stream.Object(reply)["hookSpecificOutput"]).Bounded("additionalContext", 1152)
 	message := func(role, text string) obj {
@@ -100,7 +120,20 @@ func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider s
 		meta["originator"] = "codex_exec"
 	}
 	request := obj{"input": inputs, "client_metadata": meta, "tools": []obj{{"type": "custom", "name": "apply_patch"}}}
+	if f.fault == "" || f.fault == "host" || f.fault == "shell" {
+		tools := request["tools"].([]obj)
+		for _, name := range []string{"list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource", "list_agent_models", "view_image"} {
+			tools = append(tools, obj{"type": "function", "name": name})
+		}
+		if f.fault == "shell" {
+			tools = append(tools, obj{"type": "function", "name": "exec_command"})
+		}
+		request["tools"] = append(tools, obj{"type": "tool_search"})
+	}
 	first := post(provider, request, "first")
+	if f.fault == "host" && ctx.Err() != context.Canceled {
+		f.failedAt = "first without runner cancellation"
+	}
 	var call json.RawMessage
 	for line := range bytes.SplitSeq(first, []byte("\n")) {
 		item := stream.Object(bytes.TrimPrefix(line, []byte("data: ")))
@@ -142,6 +175,9 @@ func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider s
 	if f.fault == "contaminated" {
 		request["instructions"] = journal.LayoutAdvice
 	}
+	if f.fault == "return-shell" {
+		request["tools"] = append(request["tools"].([]obj), obj{"type": "function", "name": "exec_command"})
+	}
 	post(provider, request, "return")
 	stop := obj{"last_assistant_message": "done", "stop_hook_active": false}
 	if f.fault == "background" {
@@ -171,6 +207,22 @@ func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider s
 			return nil, err
 		}
 	}
+	if f.fault == "options" {
+		// Read the refusal even though the listener cancels the runner.
+		requestCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(requestCtx, http.MethodOptions, hook, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.URL.Path = "*"
+		if res, err := http.DefaultClient.Do(req); err == nil {
+			res.Body.Close()
+			if res.StatusCode == http.StatusBadRequest && ctx.Err() == context.Canceled {
+				f.failedAt = "options"
+			}
+		}
+	}
 	return out.Bytes(), nil
 }
 
@@ -186,6 +238,14 @@ func TestDesktopLearning(t *testing.T) {
 		{"written", 1, 0, 0, 0, "PreToolUse"},
 		{"early", 1, 0, 0, 0, "PreToolUse"},
 		{"cli", 1, 0, 0, 0, "first"},
+		{"shell", 1, 0, 0, 0, "first"},
+		{"account", 1, 0, 0, 0, "first"},
+		{"cookie", 1, 0, 0, 0, "UserPromptSubmit"},
+		{"query", 1, 0, 0, 0, "first"},
+		{"host", 1, 0, 0, 0, "first"},
+		{"route", 1, 0, 0, 0, "route"},
+		{"late-key", 1, 1, 0, 0, "return"},
+		{"return-shell", 1, 1, 0, 0, "return"},
 		{"unmarked", 1, 0, 0, 0, "UserPromptSubmit"},
 		{"substitute", 1, 0, 0, 0, "PreToolUse"},
 		{"late-client", 1, 1, 0, 0, "PostToolUse"},
@@ -193,6 +253,7 @@ func TestDesktopLearning(t *testing.T) {
 		{"contaminated", 1, 1, 0, 0, "return"},
 		{"background", 1, 1, 0, 0, "Stop"},
 		{"crons", 1, 1, 0, 0, "Stop"},
+		{"options", 1, 1, 0, 0, "options"},
 		{"foreign", 1, 1, 0, 0, ""},
 		{"incomplete", 1, 1, 0, 0, ""},
 		{"unsettled", 1, 1, 0, 0, ""},
