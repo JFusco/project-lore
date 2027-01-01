@@ -190,7 +190,7 @@ func (t *turn) provider(ctx context.Context, s *session, w http.ResponseWriter, 
 		return toolReply(w, t.writeID, "Write", workFile(s.launch.Root), formatted.String()+"\n")
 	case writeResult:
 		if t.patch != nil {
-			if !t.patch.returned(raw) {
+			if !s.codexRequest(raw) || !t.patch.returned(raw) {
 				return errConnection
 			}
 		} else if !returned(raw, t.writeID, t.readID) {

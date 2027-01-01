@@ -42,6 +42,30 @@ The provider checks the original prompt and exact context in the first
 request. Claude wraps the sample in user text. Codex supplies a developer
 message. Only the recognized client metadata may precede the single user task in user text.
 The environment block from Codex must match the temporary checkout.
+
+The [Codex request check](../internal/connection/codex_request.go) targets
+Codex CLI 0.180.0. It reads identity from the JSON body's `client_metadata`
+and ignores HTTP headers. Both `session_id` and `thread_id` must match the
+`SessionStart` session ID, and `turn_id` must match the `UserPromptSubmit`
+turn ID. An optional `x-codex-turn-metadata` string inside `client_metadata`
+must encode a JSON object with all three matching IDs.
+
+The top-level `generate` may be omitted or set to `true`, and `type` may
+be omitted or set to `"response.create"`. The body must omit
+`previous_response_id`, `conversation` and `prompt`. In either metadata
+object, `request_kind`, `history_initialization` and `root_turn_id` are
+optional. If present, they must be `"turn"`, `"new"` and the submitted turn
+ID, respectively. Either object is refused if it contains
+`x-codex-parent-thread-id`, `x-openai-subagent`, `parent_turn_id`,
+`parent_thread_id`, `forked_from_thread_id`, `forked_from_ordinal_exclusive`
+or `subagent_kind`. This marker check is limited to those keys. The operator
+must establish request order independently of the body.
+
+Offline unit tests exercise the nested description and explicit generation
+fields. The `connect` and `learn` process doubles supply the outer IDs.
+The transport observations below predate these request checks. Compatibility
+with an installed client is a separate operator check.
+
 The command requires the correct session and turn through Stop,
 a successful exit and the corresponding journal state. A changed format,
 second request, missed deadline or ambiguous result fails verification.

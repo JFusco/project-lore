@@ -61,7 +61,12 @@ async function main() {
   input.push(message('user', prompt));
   const tools = [{type: 'custom', name: 'apply_patch'}];
   emit('turn.started');
-  const text = await (await post(url, {input, tools})).text();
+  const client_metadata = {session_id, thread_id: session_id, turn_id};
+  const request = {input, tools, client_metadata};
+  if (mode === 'warmup') request.generate = false;
+  if (mode === 'wrong-turn') request.client_metadata = {...client_metadata, turn_id: 'other'};
+  if (mode === 'continued') request.previous_response_id = 'previous';
+  const text = await (await post(url, request)).text();
   const events = text.split('\n').filter(l=>l.startsWith('data: ')).map(l=>JSON.parse(l.slice(6)));
   const patch = events.find(e => e.type === 'response.output_item.done').item;
   const formatted = JSON.stringify([n], null, 2) + '\n';
@@ -81,7 +86,8 @@ async function main() {
   const result = {id:'out', type:'custom_tool_call_output', call_id:patch.call_id, output};
   input.push(patch, result);
   if (mode === 'replay') input.push(result);
-  assert.ok((await (await post(url, {input, tools})).text()).includes('response.completed'));
+  if (mode === 'swapped-return') client_metadata.thread_id = 'other';
+  assert.ok((await (await post(url, {input, tools, client_metadata})).text()).includes('response.completed'));
   emit('item.completed', {item:{id:'message', type:'agent_message', text:'done'}});
   await hook('Stop', {turn_id, stop_hook_active:false, last_assistant_message:'done'});
   emit('turn.completed', {usage:{}});

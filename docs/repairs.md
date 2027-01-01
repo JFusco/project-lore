@@ -54,7 +54,10 @@ The provider receives the actual first request. The third task must carry
 one exact approved block in developer input. Lore pairs the patch with
 its pre-tool and post-tool hooks by session, turn, call ID, target and
 patch text. The next provider request must return the same input followed
-by that call and its exact result. The native file-change item has its own
+by that call and its exact result. Both requests must carry the
+[original root and turn](first-prompt.md#check-an-installed-cli-locally).
+An incremental continuation omits part of the input and cannot satisfy
+this local check. The native file-change item has its own
 ID. Both halves of that item must agree on the update and absolute target.
 A clean exit alone earns no credit. The controller also checks the final
 bytes and verifies the resulting commit.

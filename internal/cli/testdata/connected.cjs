@@ -61,7 +61,10 @@ async function main() {
       type: 'text', text: '<system-reminder>\n' + value + '\n</system-reminder>',
     })));
   }
-  const result = await post(provider, { [codex ? 'input' : 'messages']: messages });
+  const request = codex
+    ? {input: messages, client_metadata: {session_id: 'sample', thread_id: 'sample', ...turn}}
+    : {messages};
+  const result = await post(provider, request);
   assert.ok((await result.text()).includes(codex ? 'response.completed' : 'message_stop'));
   await send('Stop', turn);
   process.stdout.write('DEMO_SECRET');
