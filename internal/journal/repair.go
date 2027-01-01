@@ -61,7 +61,15 @@ type NativeEdit struct {
 func (r Repair) WitnessEdit(raw []byte, root string, digest [32]byte) (NativeEdit, error) {
 	var proof NativeEdit
 	if r.v.check == nil || !r.v.check.launched.Load() || !filepath.IsAbs(root) ||
-		!proof.witness(r.plan.Client, raw, root, r.plan.Condition.Path, r.acceptsSession) {
+		digest == ([32]byte{}) {
+		return NativeEdit{}, ErrCheck
+	}
+	if d := r.v.check.desktop; d != nil {
+		if !d.witness(raw, filepath.Join(root, r.plan.Condition.Path)) {
+			return NativeEdit{}, ErrCheck
+		}
+		proof.operations = []string{"write"}
+	} else if !proof.witness(r.plan.Client, raw, root, r.plan.Condition.Path, r.acceptsSession) {
 		return NativeEdit{}, ErrCheck
 	}
 	proof.ticket, proof.digest = r.v.check, digest
@@ -100,6 +108,7 @@ func (r Repair) acceptsSession(id string) bool {
 }
 
 type repairCheck struct {
+	desktop         *DesktopTurn
 	launchAttempted atomic.Bool
 	launched        atomic.Bool
 	condition       []byte
@@ -125,15 +134,22 @@ func (p RepairPlan) valid() bool {
 // allowing a writer to run. The proof and the group have different keys:
 // the proof always binds a literal target, even for a cross-file suite.
 func (c Checkout) PrepareRepair(ctx context.Context, p RepairPlan) (Repair, error) {
-	return c.prepareRepair(ctx, p, nil)
+	return c.prepareRepair(ctx, p, nil, nil)
 }
 
-func (c Checkout) prepareRepair(ctx context.Context, p RepairPlan, a *applicationPlan) (Repair, error) {
-	if c.generation == 0 || !c.options.Capture || !p.valid() {
+func (c Checkout) prepareRepair(ctx context.Context, p RepairPlan, a *applicationPlan, desktop *DesktopTurn) (Repair, error) {
+	if desktop != nil {
+		if !desktop.valid(c, p, a) {
+			return Repair{}, ErrDenied
+		}
+	} else if !p.valid() {
+		return Repair{}, ErrDenied
+	}
+	if c.generation == 0 || !c.options.Capture {
 		return Repair{}, ErrDenied
 	}
 	q := p.Condition
-	check := &repairCheck{suite: p.Check == JSONLayout}
+	check := &repairCheck{desktop: desktop, suite: p.Check == JSONLayout}
 	v := Verification{base: c, session: alias(), q: q, check: check}
 	err := c.access(ctx, func(tx *sql.Tx) error {
 		var available int
@@ -235,6 +251,9 @@ func (r Repair) Verify(ctx context.Context, w Edit) (evidence.Outcome, error) {
 		return evidence.Inconclusive, err
 	}
 	if !w.Settled || w.Client != r.plan.Client || w.Task != r.plan.Task || w.Target != v.q.Path || w.Digest == ([32]byte{}) {
+		return evidence.Inconclusive, ErrCheck
+	}
+	if v.check.desktop != nil && (w.Native.ticket != v.check || w.Native.digest != w.Digest) {
 		return evidence.Inconclusive, ErrCheck
 	}
 	return v.inspect(ctx, w.Production, w.Digest, w.Native)

@@ -129,7 +129,7 @@ witness, result and exclusions per row. Rerun after any relevant change.
 
 | Check | Required observation |
 | --- | --- |
-| Map | Check the published revision, all four exports and [Go call inventory](personal-v1.md#check-the-committed-map), including all three review calls, the removed shortcut and the learning calls into delivery and repair. |
+| Map | Check the published revision, all four exports and [Go call inventory](personal-v1.md#check-the-committed-map), including all three review calls, the removed shortcut and the learning calls into delivery, repair and the journal. |
 | Effectiveness | All three predeclared comparisons pass with independent live results. |
 | Capture | Confirm ordinary opt-in root identity, actual conversation and both review workflow exchanges, interruption, restart, late effects, permissions and removal per client. Verify selected history overlap and deletion separately. |
 | Handoffs | Run a failing task, stop during a write and resume in the other client. Repeat in both directions between Claude Code and each Codex surface. Require an automatic offer, explicit Continue, no duplicate write and silence on unrelated work. Repeat [Desktop recovery](transport.md#operator-exercise). |

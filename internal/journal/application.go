@@ -58,6 +58,10 @@ type applicationPlan struct {
 // releasing the first action. Task is the original work identity, never a
 // turn ID or model-provided value. The target comes from the frozen intent.
 func (d Delivery) PrepareOutcome(ctx context.Context, task string) (Repair, error) {
+	return d.prepareOutcome(ctx, task, nil)
+}
+
+func (d Delivery) prepareOutcome(ctx context.Context, task string, desktop *DesktopTurn) (Repair, error) {
 	if d.rule == nil || len(d.versions) != 1 || d.rule.Check != JSONLayout || d.binding != "" {
 		return Repair{}, ErrReview
 	}
@@ -66,7 +70,7 @@ func (d Delivery) PrepareOutcome(ctx context.Context, task string) (Repair, erro
 	if d.layout != nil {
 		plan.pinned = &d
 	}
-	return d.session.parent.prepareRepair(ctx, p, plan)
+	return d.session.parent.prepareRepair(ctx, p, plan, desktop)
 }
 
 func (a *applicationPlan) bind(ctx context.Context, tx *sql.Tx, v Verification, group int64) error {

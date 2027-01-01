@@ -96,3 +96,8 @@ This path cannot establish the effect of advice on a model.
 The [Codex request check](../journal/2026-12-31-codex-request.md)
 rejects a warmup or a continuation even when it contains the expected
 text. The tool result must also belong to the original root turn.
+
+The [Desktop exercise](../journal/2027-01-01-desktop-learning.md) keeps a
+separate client identity through the patch result. Even a correct file
+needs an authorized edit, a matching native observation and a settled
+writer. A simulation cannot establish installed Desktop behavior.

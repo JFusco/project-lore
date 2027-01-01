@@ -14,6 +14,32 @@ func (s *session) codexRequest(raw []byte) bool {
 		return false
 	}
 	m := stream.Object(f["client_metadata"])
+	// Desktop and exec share an app server. Identical task and thread IDs
+	// cannot override the client named in an independently observed request.
+	origin := m.Text("originator")
+	switch s.launch.Client {
+	case "codex-desktop":
+		if !s.launch.SyntheticFixture || !s.launch.IsolatedRoot || (origin != "Codex" && origin != "Codex Desktop") ||
+			(s.desktopOrigin != "" && origin != s.desktopOrigin) {
+			return false
+		}
+		for k := range f {
+			switch k {
+			case "type", "generate", "model", "stream", "input", "client_metadata", "tools", "instructions", "tool_choice", "parallel_tool_calls", "reasoning", "store", "include", "prompt_cache_key", "text":
+			default:
+				return false
+			}
+		}
+		if !desktopFields(m, true) {
+			return false
+		}
+	case "codex-cli":
+		if m["originator"] != nil && origin != "codex_exec" && origin != "codex_cli_rs" {
+			return false
+		}
+	default:
+		return false
+	}
 	if !s.codexOrigin(m) {
 		return false
 	}
@@ -21,7 +47,27 @@ func (s *session) codexRequest(raw []byte) bool {
 	// Reject conflicting provenance even when the outer IDs are correct.
 	const key = "x-codex-turn-metadata"
 	if m[key] != nil {
-		return s.codexOrigin(stream.Object([]byte(m.Bounded(key, 16<<10))))
+		nested := stream.Object([]byte(m.Bounded(key, 16<<10)))
+		if s.launch.Client == "codex-desktop" && !desktopFields(nested, false) {
+			return false
+		}
+		return s.codexOrigin(nested) && (nested["originator"] == nil || origin != "" && nested.Text("originator") == origin)
+	}
+	return true
+}
+
+// No unclassified route or delegation metadata in the Desktop exercise.
+func desktopFields(m stream.Fields, outer bool) bool {
+	for key := range m {
+		switch key {
+		case "originator", "session_id", "thread_id", "turn_id", "root_turn_id", "request_kind", "history_initialization":
+		case "x-codex-turn-metadata":
+			if !outer {
+				return false
+			}
+		default:
+			return false
+		}
 	}
 	return true
 }

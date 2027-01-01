@@ -25,6 +25,8 @@ const (
 // One per process. The listener serializes callbacks and the provider request.
 // No listener endpoint accepts a delivery receipt or a user-selected session.
 type session struct {
+	desktopReceipt      journal.Delivery
+	desktopOrigin       string
 	checkout            journal.Checkout
 	approved            journal.Lesson
 	launch              delivery.Launch
@@ -39,9 +41,12 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 	if f.Bounded("cwd", 4096) != s.launch.Root {
 		return nil, errConnection
 	}
+	if s.launch.Client == "codex-desktop" && (f["background_tasks"] != nil || f["session_crons"] != nil) {
+		return nil, errConnection
+	}
 	name, id := f.Text("hook_event_name"), f.Bounded("session_id", 256)
 	key := "prompt_id"
-	if s.launch.Client == "codex-cli" {
+	if s.launch.Client == "codex-cli" || s.launch.Client == "codex-desktop" {
 		key = "turn_id"
 	}
 	turn := f.Bounded(key, 256)
@@ -75,7 +80,7 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 		if name != "SessionStart" || f.Text("source") != "startup" || id == "" || f["turn_id"] != nil || f["prompt_id"] != nil {
 			return nil, errConnection
 		}
-		if s.producer {
+		if s.producer || s.launch.Client == "codex-desktop" {
 			s.native, s.phase = id, submit
 			return nil, nil
 		}
@@ -94,7 +99,7 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 			s.turn, s.phase = turn, firstRequest
 			return nil, nil
 		}
-		reply, err := s.receiver.Hook(ctx, raw)
+		reply, err := s.submitHook(ctx, raw, turn)
 		if err != nil {
 			return nil, err
 		}
@@ -135,6 +140,22 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 	return nil, nil
 }
 
+func (s *session) submitHook(ctx context.Context, raw []byte, turn string) ([]byte, error) {
+	if s.launch.Client != "codex-desktop" {
+		return s.receiver.Hook(ctx, raw)
+	}
+	if !s.launch.IsolatedRoot || !s.launch.SyntheticFixture || s.launch.Prompt != task || s.approved.Advice != journal.LayoutAdvice {
+		return nil, errConnection
+	}
+	v := journal.LayoutVersion{ID: s.approved.ID, Revision: s.approved.Revision}
+	text, d, err := s.checkout.DesktopLayout(ctx, s.native, turn, condition(), v, s.launch.Policy.Limit)
+	if err != nil || text == "" {
+		return nil, errConnection
+	}
+	s.desktopReceipt = d
+	return json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": "UserPromptSubmit", "additionalContext": text}})
+}
+
 func (s *session) request(ctx context.Context, raw []byte) error {
 	if err := s.confirm(ctx, raw); err != nil {
 		return err
@@ -145,15 +166,21 @@ func (s *session) request(ctx context.Context, raw []byte) error {
 }
 
 func (s *session) confirm(ctx context.Context, raw []byte) error {
-	if s.phase != firstRequest || s.launch.Client == "codex-cli" && !s.codexRequest(raw) {
+	if s.phase != firstRequest || s.launch.Client != "claude-code" && !s.codexRequest(raw) {
 		return errConnection
 	}
 	digest, err := observe(raw, s.launch.Client, s.launch.Prompt, s.block, s.launch.Root)
 	if err != nil {
 		return err
 	}
+	if s.launch.Client == "codex-desktop" {
+		s.desktopOrigin = stream.Object(stream.Object(raw)["client_metadata"]).Text("originator")
+	}
 	if s.block != "" {
 		proof := journal.FirstRequest{Client: s.launch.Client, Native: s.native, Turn: s.turn, Context: s.block, PromptDigest: digest, Number: 1, Copies: 1, BeforeAction: true}
+		if s.launch.Client == "codex-desktop" {
+			return s.desktopReceipt.Confirm(ctx, proof)
+		}
 		if err = s.receiver.Confirm(ctx, proof); err != nil {
 			return err
 		}

@@ -478,3 +478,8 @@ An isolated launch can reserve a pending receiver before any callback
 turn. Its optional `attempt.prompt` summary distinguishes selection,
 attempted output and a confirmed first request. The [delivery contract](first-prompt.md)
 defines timing, privacy, retention and the independent evidence required.
+
+The [supervised Desktop exercise](first-prompt.md#supervised-desktop-exercise)
+keeps the local provider, the runner's native edit observation and the
+committed layout check separate. Its offline client double cannot qualify
+ordinary Desktop callbacks for lesson delivery or repair credit.

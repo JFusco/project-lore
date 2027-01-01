@@ -125,6 +125,16 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
   ].join('\n');
   put(ui, program);
   const connection = 'internal/connection/turn.go';
+  const operator = 'internal/connection/operator.go';
+  put(operator, [
+    'package connection',
+    'import "example.test/probe/internal/journal"',
+    'type client struct { checkout journal.Checkout }',
+    'func exercise(c client, current journal.Checkout) {',
+    '  c.checkout.Decide()',
+    '  current.ReviewDetail()',
+    '}',
+  ].join('\n'));
   const delivery = 'internal/delivery/root.go', repair = 'internal/repair/controller.go';
   put(delivery, [
     'package delivery',
@@ -170,6 +180,7 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
     method('journal_other_decide', 'Decide', journal, 7),
     { id: 'admit', label: 'admit()', source_file: connection, source_location: 'L6' },
     method('serve', 'serve', connection, 12),
+    { id: 'exercise', label: 'exercise()', source_file: operator, source_location: 'L4' },
     method('prepare', 'PrepareOutcome', delivery, 3),
     method('close', 'CloseWindow', delivery, 4),
     { id: 'start', label: 'Start()', source_file: delivery, source_location: 'L5' },
@@ -197,6 +208,8 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
     ['webui_app_queue', 'journal_checkout_drafts', 'L6'],
     ['webui_app_detail', 'journal_checkout_reviewdetail', 'L8'],
     ['webui_app_second', 'journal_other_decide', 'L11'],
+    ['exercise', 'journal_checkout_decide', 'L5'],
+    ['exercise', 'journal_checkout_reviewdetail', 'L6'],
     ['admit', 'prepare', 'L8'],
     ['serve', 'close', 'L13'],
   ]);
@@ -210,8 +223,13 @@ test('committed graph checks concrete receivers, omissions, stale inputs and pac
   assert.match(checked, /· checked$/m);
   assert.match(checked, /removed +uiCommand → recent/);
   assert.match(checked, /5 field · 0 missing · 0 spurious · 0 unresolved/);
-  assert.match(checked, /Learning calls · 5 sites · 3 field · 0 missing · 0 spurious/);
+  assert.match(checked, /Learning calls · 7 sites · 4 field · 0 missing · 0 spurious/);
   put(ui, program);
+  const decision = links.find(e => e.source === 'exercise' && e.target === 'journal_checkout_decide');
+  remove(decision);
+  publish();
+  assert.match(run(1, 'map'), /Learning calls .*1 missing · 0 spurious/);
+  links.push(decision);
   const nested = links.find(e => e.source === 'serve');
   remove(nested);
   publish();

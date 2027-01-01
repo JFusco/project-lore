@@ -44,7 +44,7 @@ func (s *source) audit() (checks, error) {
 	// Include package functions as well as methods. The field resolver alone
 	// cannot tell us if the extractor lost a direct call such as RunPrepared.
 	out.Learning.Calls, err = s.staticCalls(s.connection, func(t *types.Func) bool {
-		return t.Pkg() == s.delivery.Types || t.Pkg() == s.repair.Types
+		return t.Pkg() == s.delivery.Types || t.Pkg() == s.repair.Types || t.Pkg() == s.journal.Types
 	})
 	return out, err
 }

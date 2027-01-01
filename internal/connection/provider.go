@@ -17,7 +17,7 @@ func respond(w http.ResponseWriter, client string) error {
 		`{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":1}}`,
 		`{"type":"message_stop"}`,
 	}
-	if client == "codex-cli" {
+	if client == "codex-cli" || client == "codex-desktop" {
 		const item = `{"id":"msg_sample","type":"message","role":"assistant","content":[{"type":"output_text","text":"done"}]}`
 		events = []string{
 			`{"type":"response.created","response":{"id":"resp_sample","object":"response","status":"in_progress","output":[]}}`,

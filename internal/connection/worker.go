@@ -60,7 +60,10 @@ func (t *turn) run(cmd *exec.Cmd) error {
 }
 
 func (t *turn) result(dir, native string) (repair.Result, error) {
-	raw := t.nativeTurn(dir, native)
+	raw := t.desktopStream
+	if raw == nil {
+		raw = t.nativeTurn(dir, native)
+	}
 	if len(raw) == 0 || t.step != finished {
 		return repair.Result{}, errConnection
 	}

@@ -87,8 +87,10 @@ sites. The audit counts every field call and checks the parameter call to
 `Recent` separately.
 
 The learning check compares each static call from `internal/connection` to
-`internal/delivery` or `internal/repair` with the graph. It includes package
-functions and calls through concrete fields. For example, `turn.admit`
+`internal/delivery`, `internal/repair` or `internal/journal` with the graph.
+It covers package functions and methods called on fields or local values.
+That includes the two Desktop repair reservations and review decisions.
+For example, `turn.admit`
 calls `Root.PrepareOutcome` and `Root.CloseWindow` on its session parameter.
 The failure callback in `host.ServeHTTP` also closes the window. Calls in
 callbacks are attributed to the enclosing named function. Every published
