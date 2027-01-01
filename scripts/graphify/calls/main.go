@@ -104,7 +104,7 @@ func main() {
 	switch os.Args[1] {
 	case "fields":
 		fields := s.fields(s.ui, s.journal.Types)
-		fields = append(fields, s.fields(s.connection, s.delivery.Types, s.repair.Types)...)
+		fields = append(fields, s.fields(s.connection, s.delivery.Types, s.repair.Types, s.journal.Types)...)
 		result = inventory{Calls: fields}
 	case "audit":
 		result, err = s.audit()
@@ -116,8 +116,9 @@ func main() {
 	}
 }
 
-// Only the publishing pass follows selections. A promoted field may have
-// several indices. A dynamic receiver has no concrete method to publish.
+// Only the publishing pass follows selections. Include calls through
+// concrete local variables as well as fields for the learning operator.
+// It uses both when reserving, reviewing and verifying a repair.
 func (s *source) fields(pkg *packages.Package, targets ...*types.Package) []edge {
 	var out []edge
 	info := pkg.TypesInfo
@@ -143,7 +144,8 @@ func (s *source) fields(pkg *packages.Package, targets ...*types.Package) []edge
 				}
 				recv, _ := ast.Unparen(sel.X).(*ast.SelectorExpr)
 				field := info.Selections[recv]
-				if field == nil || field.Kind() != types.FieldVal {
+				isField := field != nil && field.Kind() == types.FieldVal
+				if !isField && pkg != s.connection {
 					continue
 				}
 				target := method.Obj().(*types.Func).Origin()
@@ -151,7 +153,7 @@ func (s *source) fields(pkg *packages.Package, targets ...*types.Package) []edge
 					continue
 				}
 				_, line := s.position(call.Pos())
-				out = append(out, edge{s.decl(caller), s.decl(target), line, true})
+				out = append(out, edge{s.decl(caller), s.decl(target), line, isField})
 			}
 		}
 	}

@@ -35,7 +35,14 @@ type Intent struct {
 // StartReceiver reserves the pending attempt and snapshots current heads
 // without disclosing progress. A second launch cannot adopt a prior root.
 func (c Checkout) StartReceiver(ctx context.Context, client, native string) (*Receiver, error) {
-	if !handoffClient(client) || !validKey(native) || c.generation == 0 || !c.options.Capture || (!c.options.Injection && !c.options.Handoff) {
+	if !handoffClient(client) {
+		return nil, ErrDenied
+	}
+	return c.startReceiver(ctx, client, native)
+}
+
+func (c Checkout) startReceiver(ctx context.Context, client, native string) (*Receiver, error) {
+	if !validKey(native) || c.generation == 0 || !c.options.Capture || (!c.options.Injection && !c.options.Handoff) {
 		return nil, ErrDenied
 	}
 	s := Session{c, event.Live(client), alias()}

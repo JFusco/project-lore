@@ -73,7 +73,7 @@ func countRequest(raw []byte, prompt, block string) bool {
 func observe(raw []byte, client, prompt, block, root string) ([32]byte, error) {
 	var zero [32]byte
 	key, kind := "messages", "text"
-	if client == "codex-cli" {
+	if client == "codex-cli" || client == "codex-desktop" {
 		key, kind = "input", "input_text"
 	}
 	f := stream.Object(raw)
@@ -92,6 +92,9 @@ func observe(raw []byte, client, prompt, block, root string) ([32]byte, error) {
 	for _, message := range messages {
 		m := stream.Object(message)
 		role := m.Text("role")
+		if client == "codex-desktop" && (len(m) != 3 || m.Text("type") != "message") {
+			return zero, errConnection
+		}
 		if role != "user" && role != "developer" && role != "system" {
 			return zero, errConnection
 		}
@@ -108,7 +111,7 @@ func observe(raw []byte, client, prompt, block, root string) ([32]byte, error) {
 		for _, part := range content {
 			p := stream.Object(part)
 			text := p.Bounded("text", 1<<20)
-			if p.Text("type") != kind || text == "" {
+			if p.Text("type") != kind || text == "" || client == "codex-desktop" && len(p) != 2 {
 				return zero, errConnection
 			}
 			switch {
@@ -127,7 +130,7 @@ func observe(raw []byte, client, prompt, block, root string) ([32]byte, error) {
 			}
 		}
 	}
-	if user == "" || found != (block != "") {
+	if user == "" || found != (block != "") || client == "codex-desktop" && !metadata["environment"] {
 		return zero, errConnection
 	}
 	return sha256.Sum256([]byte(user)), nil
@@ -140,7 +143,7 @@ func clientFrame(client, text, root string) string {
 	if strings.Contains(text, task) || strings.Contains(text, unrelated) || len(text) > 16<<10 {
 		return ""
 	}
-	if client == "codex-cli" {
+	if client == "codex-cli" || client == "codex-desktop" {
 		if codexEnvironment(text, root) {
 			return "environment"
 		}

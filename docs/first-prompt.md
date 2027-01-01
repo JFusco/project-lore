@@ -212,3 +212,43 @@ and may still be suspended or forgotten. Replacement requires a fresh review.
 No storage migration is necessary. Disable the channel before rollback.
 Remove or replace affected earlier approvals before using a version without
 the visibility guard.
+
+## Supervised Desktop exercise
+
+The [internal exercise](../internal/connection/learning.go) has no installed
+Desktop launcher or command. Its [offline test](../internal/connection/desktop_learning_test.go)
+uses a client double, a scripted local provider and a temporary registry.
+The script supplies the edit. This checks the evidence rules. It cannot show
+that an installed client delivered advice, that a person started a chat or
+that advice improved a model's work.
+
+The trusted runner must independently establish the application and
+isolate one fresh project and profile per turn. It must stop on any
+background activity or unaccounted request, limit writes to the worker's
+copy of `sample.json`, observe all actions and settle every writer.
+A client label and matching IDs alone cannot establish these properties.
+
+The exercise requires the same `originator` (`Codex` or `Codex Desktop`)
+on both requests in addition to the Codex identity checks above. It refuses
+unclassified request, identity, message or text-part fields. An inner
+originator must agree. A matching checkout environment frame must precede
+the task. The runner wraps each private hook in an object with `client`
+set to `codex-desktop` and the callback in `event`. These labels check
+consistency with the runner's observation. Stop must omit background tasks
+and scheduled work. Both requests must preserve the original advice count.
+The CLI sample still permits an absent originator, or `codex_exec` or
+`codex_cli_rs` when supplied. Compatibility with installed versions
+requires separate verification.
+
+Only two unexposed, independently verified commits can trigger a decision
+on the pending layout rule. Refusal ends the run. The next fresh task must
+carry version one exactly once in request one before the patch is released.
+The operator checks the patch, permissions, returned result and worker
+bytes. The [journal](../internal/journal/desktop_layout.go) also checks the
+runner's separate, ordered projection of file-change start, completion and
+turn completion against the same thread, turn, call and path. The projection
+is an internal contract. No raw app stream or existing history is imported.
+Any missing evidence prevents credit. One check of the witnessed direct
+child spends the verification. A matching exposed edit leaves support at two.
+The temporary registry is removed on exit. Ordinary Desktop delivery and
+handoffs remain disabled.

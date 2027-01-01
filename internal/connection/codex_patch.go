@@ -101,11 +101,22 @@ func (p *codexPatch) hook(t *turn, s *session, f stream.Fields) ([]byte, error) 
 		}
 	}
 	input := stream.Object(f["tool_input"])
-	if s.launch.Client != "codex-cli" || s.phase != firstRequest || s.native == "" || s.turn == "" || len(p.first) == 0 ||
+	if (s.launch.Client != "codex-cli" && s.launch.Client != "codex-desktop") || s.phase != firstRequest || s.native == "" || s.turn == "" || len(p.first) == 0 ||
 		f.Bounded("session_id", 256) != s.native || f.Bounded("turn_id", 256) != s.turn || f.Bounded("cwd", 4096) != s.launch.Root ||
 		f.Text("tool_use_id") != p.call || f.Text("tool_name") != "apply_patch" || string(f["tool_target_is_remote"]) != "false" ||
 		len(input) != 1 || input.Bounded("command", 8192) != p.patch {
 		return nil, errConnection
+	}
+	if s.launch.Client == "codex-desktop" {
+		// A correct final file cannot establish when the worker wrote it.
+		want := p.after
+		if pre {
+			want = t.before
+		}
+		got, err := snapshot(filepath.Dir(p.path))
+		if err != nil || !bytes.Equal(got, want) {
+			return nil, errConnection
+		}
 	}
 	if pre && t.step == writeTool {
 		t.step = writeResult

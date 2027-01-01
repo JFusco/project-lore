@@ -24,6 +24,26 @@ func Learn(ctx context.Context, client string, approve func() bool) (err error) 
 	if approve == nil || err != nil {
 		return errConnection
 	}
+	return target.learn(ctx, approve)
+}
+
+// DesktopRunner is a trusted operator for one isolated, account-free
+// Desktop launch against the local script. It must reject background turns,
+// enforce a single writable worker file, observe the entire native turn,
+// and stop all writers before returning the file-change projection.
+// No installed Desktop launcher is selected by Learn or Run.
+type DesktopRunner func(ctx context.Context, root, prompt, hookURL, providerURL string) ([]byte, error)
+
+func LearnDesktop(ctx context.Context, run DesktopRunner, approve func() bool) error {
+	if run == nil || approve == nil {
+		return errConnection
+	}
+	target := localClient{name: "codex-desktop", route: "/v1/responses", desktop: run}
+	return target.learn(ctx, approve)
+}
+
+func (target localClient) learn(ctx context.Context, approve func() bool) (err error) {
+	client := target.name
 	dir, err := os.MkdirTemp("", "lore-learning-")
 	if err != nil {
 		return err
@@ -162,7 +182,7 @@ func (target localClient) exercise(ctx context.Context, base, root, n string, da
 		return errConnection
 	}
 	t := &turn{before: before, ready: make(chan journal.Repair), release: make(chan struct{}), seen: seen}
-	if target.name == "codex-cli" {
+	if target.name == "codex-cli" || target.desktop != nil {
 		t.patch, err = newPatch(workFile(root), before)
 		if err != nil {
 			return err
@@ -172,15 +192,20 @@ func (target localClient) exercise(ctx context.Context, base, root, n string, da
 	if n != "3" {
 		launch.Prompt = "Fix the JSON layout using two spaces per level and one final newline. Preserve all values and key order."
 		plan := journal.RepairPlan{Client: launch.Client, Task: "independent-" + n, Check: journal.JSONLayout, Condition: condition(), Origin: "independent"}
-		t.source, err = c.PrepareRepair(ctx, plan)
-		if err != nil {
-			return err
+		if target.desktop != nil {
+			// The independent request pins the native session and turn.
+			t.desktopTask = plan.Task
+		} else {
+			t.source, err = c.PrepareRepair(ctx, plan)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	prefix := token()
 	clientCtx, stopClient := context.WithCancel(ctx)
 	defer stopClient()
-	h := &host{hookPath: token(), providerPrefix: prefix, providerPath: prefix + target.route, cancelClient: stopClient, loop: t, s: session{checkout: c, approved: l, launch: launch, producer: n != "3"}}
+	h := &host{desktop: target.desktop, hookPath: token(), providerPrefix: prefix, providerPath: prefix + target.route, cancelClient: stopClient, loop: t, s: session{checkout: c, approved: l, launch: launch, producer: n != "3"}}
 	done := make(chan struct{})
 	var runErr error
 	go func() {

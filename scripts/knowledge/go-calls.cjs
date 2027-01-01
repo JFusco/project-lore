@@ -14,7 +14,7 @@ function compare(map, root) {
     check(map, ids, Checkout.Calls, 'Checkout calls', 'internal/webui/',
       node => targets.has(node.id) || node.id.startsWith('journal_checkout_')),
     check(map, ids, Learning.Calls, 'Learning calls · ' + Learning.Calls.length + ' sites',
-      'internal/connection/', node => /^internal\/(delivery|repair)\//.test(node.source_file)),
+      'internal/connection/', node => /^internal\/(delivery|repair|journal)\//.test(node.source_file)),
   ];
 }
 

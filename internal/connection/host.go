@@ -24,6 +24,7 @@ import (
 // The local provider and hook have independent, per-launch routes. Neither
 // forwards requests. No endpoint can supply an approval or claimed proof.
 type host struct {
+	desktop                DesktopRunner
 	mu                     sync.Mutex
 	overlap                atomic.Bool
 	closed                 bool
@@ -122,6 +123,7 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type localClient struct {
+	desktop             DesktopRunner
 	name, binary, route string
 }
 
@@ -201,9 +203,14 @@ func (h *host) execute(ctx, clientCtx context.Context, binary, home string) erro
 	}
 	defer listener.Close()
 	origin := "http://" + listener.Addr().String()
-	cmd, err := command(clientCtx, binary, home, h.s.launch, origin+h.hookPath, origin+h.providerPrefix, h.loop != nil)
-	if err != nil {
-		return err
+	var cmd *exec.Cmd
+	if h.desktop == nil {
+		cmd, err = command(clientCtx, binary, home, h.s.launch, origin+h.hookPath, origin+h.providerPrefix, h.loop != nil)
+		if err != nil {
+			return err
+		}
+	} else if h.loop == nil || h.loop.patch == nil || h.s.launch.Client != "codex-desktop" || !h.s.launch.IsolatedRoot || !h.s.launch.SyntheticFixture {
+		return errConnection
 	}
 	srv := http.Server{
 		Handler: h, BaseContext: func(net.Listener) context.Context { return ctx },
@@ -212,7 +219,15 @@ func (h *host) execute(ctx, clientCtx context.Context, binary, home string) erro
 	}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
-	if h.loop != nil {
+	if h.desktop != nil {
+		var raw []byte
+		raw, err = h.desktop(clientCtx, h.s.launch.Root, h.s.launch.Prompt, origin+h.hookPath, origin+h.providerPath)
+		if err == nil && len(raw) > 0 && len(raw) <= 64<<10 {
+			h.loop.desktopStream = append([]byte(nil), raw...)
+		} else {
+			err = errConnection
+		}
+	} else if h.loop != nil {
 		err = h.loop.run(cmd)
 	} else {
 		err = cmd.Run()
@@ -227,7 +242,7 @@ func (h *host) execute(ctx, clientCtx context.Context, binary, home string) erro
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.closed = true
-	if h.overlap.Load() || err != nil || closeErr != nil || !errors.Is(serveErr, http.ErrServerClosed) || ctx.Err() != nil || h.s.phase != complete {
+	if h.overlap.Load() || err != nil || closeErr != nil || !errors.Is(serveErr, http.ErrServerClosed) || ctx.Err() != nil || clientCtx.Err() != nil || h.s.phase != complete {
 		return errConnection
 	}
 	return nil

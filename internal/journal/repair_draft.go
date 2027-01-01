@@ -35,7 +35,7 @@ func (c Checkout) repairEvidence(ctx context.Context, tx *sql.Tx, d Draft, lesso
 			return Draft{}, err
 		}
 		if len(task) != 32 || len(target) != 32 || len(initial) != 32 || len(base) != 32 ||
-			(item.Client != "codex-cli" && item.Client != "claude-code") ||
+			(item.Client != "codex-cli" && item.Client != "claude-code" && !(item.Client == "codex-desktop" && item.Check == JSONLayout)) ||
 			(item.Check != ExactFile && item.Check != JSONLayout) || kind != "" && kind != item.Check {
 			return Draft{}, ErrSchema
 		}

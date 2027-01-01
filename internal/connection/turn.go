@@ -23,6 +23,8 @@ const (
 )
 
 type turn struct {
+	desktopTask     string
+	desktopStream   []byte
 	step            stage
 	patch           *codexPatch
 	before, written []byte
@@ -43,7 +45,21 @@ func (t *turn) admit(ctx context.Context, s *session, raw []byte) error {
 	}
 	t.seen[s.native] = true
 	ticket := t.source
-	if !s.producer {
+	if s.launch.Client == "codex-desktop" {
+		if t.patch == nil {
+			return errConnection
+		}
+		b := journal.DesktopTurn{Session: s.native, Turn: s.turn, Call: t.patch.call}
+		var err error
+		if s.producer {
+			ticket, err = s.checkout.PrepareDesktopSource(ctx, t.desktopTask, condition(), b)
+		} else {
+			ticket, err = s.desktopReceipt.PrepareDesktopOutcome(ctx, "new-layout", b)
+		}
+		if err != nil {
+			return err
+		}
+	} else if !s.producer {
 		var err error
 		ticket, err = s.receiver.PrepareOutcome(ctx, "new-layout")
 		s.receiver.CloseWindow()
@@ -66,8 +82,21 @@ func (t *turn) admit(ctx context.Context, s *session, raw []byte) error {
 }
 
 func (t *turn) hook(ctx context.Context, s *session, raw []byte) ([]byte, error) {
+	if s.launch.Client == "codex-desktop" {
+		// Only the supervising runner can label this private hook channel.
+		// Native callbacks shared with the CLI cannot establish provenance.
+		wrap := stream.Object(raw)
+		if len(wrap) != 2 || wrap.Text("client") != s.launch.Client {
+			return nil, errConnection
+		}
+		raw = wrap["event"]
+	}
 	f := stream.Object(raw)
 	switch f.Text("hook_event_name") {
+	case "SessionStart":
+		if t.seen[f.Bounded("session_id", 256)] {
+			return nil, errConnection
+		}
 	case "PreToolUse", "PostToolUse":
 		if t.patch != nil {
 			return t.patch.hook(t, s, f)
@@ -190,7 +219,8 @@ func (t *turn) provider(ctx context.Context, s *session, w http.ResponseWriter, 
 		return toolReply(w, t.writeID, "Write", workFile(s.launch.Root), formatted.String()+"\n")
 	case writeResult:
 		if t.patch != nil {
-			if !s.codexRequest(raw) || !t.patch.returned(raw) {
+			if !s.codexRequest(raw) || !t.patch.returned(raw) ||
+				s.launch.Client == "codex-desktop" && !countRequest(raw, s.launch.Prompt, s.block) {
 				return errConnection
 			}
 		} else if !returned(raw, t.writeID, t.readID) {
