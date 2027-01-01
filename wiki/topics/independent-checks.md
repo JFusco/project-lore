@@ -105,3 +105,7 @@ writer. A simulation cannot establish installed Desktop behavior.
 The [local Desktop boundary](../journal/2027-01-01-local-desktop.md)
 rejects credentials even on the tool return. Declaring a lookup tool
 grants no permission to call it.
+
+The [Desktop startup check](../journal/2027-01-01-signed-desktop.md)
+requires a quiet profile before submission. Preserve that thread through
+the edit. A local provider cannot qualify a signed-in task.

@@ -232,11 +232,35 @@ Observe every native action in the turn, fail the exercise on any action
 other than the single patch, and never omit an observed action from the
 projection.
 
+Immediately before Send, the operator must identify the app server and
+every helper in the temporary profile, verify the displayed project,
+and inspect all its native diagnostics. Stop on an unexplained process,
+restart, missing diagnostic or earlier work. Report these fields once
+through the runner's private `beforeSend` callback before forwarding any
+hook. Cancel on error. No hook or HTTP endpoint can supply this check.
+
+| Observation | Required value |
+|---|---|
+| `root`, `thread` | Exact project path and fresh native root thread ID |
+| `provider`, `isolated` | `sample` and `true` for the local exercise |
+| `profiles`, `servers`, `threads` | One each |
+| `unknown_processes`, `turns`, `inferences`, `tools` | Zero each |
+
+The first session callback must match the observed thread. Keep watching
+through shutdown. A later matching edit cannot clear an earlier conflict.
+
+The separate [signed-in startup check](../internal/connection/desktop_start.go)
+requires `openai` in place of `sample`. It returns only the observed thread.
+The operator must verify sign-in independently, keep account requests away
+from the local script and match that thread to the original request, tool
+call, result and completion. A quiet start alone proves neither delivery
+nor learning. An automated submission cannot establish a human start.
+
 The runner must inspect the original requests before reducing them to the
 exercise fields. Count advice across the entire request, check the original
 task including any client framing, and reject credentials, alternate
-providers, continuations and delegation. A separate pre-task request
-must receive no model response, advice or tools. Account for it separately
+providers, continuations and delegation. After Send, a separate auxiliary
+request to the local script must receive no model response, advice or tools. Account for it separately
 only when its identities are disjoint and it has no task workspace.
 Stop on ambiguous activity or any additional task request.
 

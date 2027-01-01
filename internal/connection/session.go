@@ -80,6 +80,9 @@ func (s *session) hook(ctx context.Context, raw []byte) ([]byte, error) {
 		if name != "SessionStart" || f.Text("source") != "startup" || id == "" || f["turn_id"] != nil || f["prompt_id"] != nil {
 			return nil, errConnection
 		}
+		if s.launch.Client == "codex-desktop" && id != s.native {
+			return nil, errConnection
+		}
 		if s.producer || s.launch.Client == "codex-desktop" {
 			s.native, s.phase = id, submit
 			return nil, nil

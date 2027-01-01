@@ -28,11 +28,13 @@ func Learn(ctx context.Context, client string, approve func() bool) (err error) 
 }
 
 // DesktopRunner is a trusted operator for one isolated, account-free
-// Desktop launch against the local script. It must reject background turns,
-// enforce a single writable worker file, observe the entire native turn,
-// and stop all writers before returning the file-change projection.
+// Desktop launch against the local script. Call beforeSend once with the
+// isolated startup projection before any hook or submission. Stop on error.
+// Reject background turns, enforce a single writable worker file,
+// observe the entire native turn and stop all writers before returning
+// the file-change projection.
 // No installed Desktop launcher is selected by Learn or Run.
-type DesktopRunner func(ctx context.Context, root, prompt, hookURL, providerURL string) ([]byte, error)
+type DesktopRunner func(ctx context.Context, root, prompt, hookURL, providerURL string, beforeSend func([]byte) error) ([]byte, error)
 
 func LearnDesktop(ctx context.Context, run DesktopRunner, approve func() bool) error {
 	if run == nil || approve == nil {

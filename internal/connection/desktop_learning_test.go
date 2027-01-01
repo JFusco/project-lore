@@ -24,7 +24,7 @@ type desktopFixture struct {
 	failedAt                        string
 }
 
-func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider string) ([]byte, error) {
+func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider string, beforeSend func([]byte) error) ([]byte, error) {
 	f.turns++
 	id, turn := fmt.Sprint("session-", f.turns), fmt.Sprint("turn-", f.turns)
 	if f.fault == "replay" {
@@ -84,7 +84,54 @@ func (f *desktopFixture) run(ctx context.Context, root, prompt, hook, provider s
 		}
 		return post(hook, frame, name)
 	}
+	// A separate, private observation, never a claim from the hook.
+	start := obj{
+		"root": root, "thread": id, "provider": "sample", "isolated": true,
+		"servers": 1, "unknown_processes": 0, "profiles": 1, "threads": 1, "turns": 0, "inferences": 0, "tools": 0,
+	}
+	switch f.fault {
+	case "already-active":
+		start["turns"], start["inferences"], start["tools"] = 1, 3, 2
+	case "wrong-root":
+		start["root"] = root + "-other"
+	case "swapped-thread":
+		start["thread"] = "other"
+	case "late-activity":
+		if f.turns == 3 {
+			start["tools"] = 1
+		}
+	}
+	raw, err := json.Marshal(start)
+	if err != nil {
+		return nil, err
+	}
+	confirm := func() error {
+		if err := beforeSend(raw); err != nil {
+			f.failedAt = "startup"
+			if ctx.Err() != context.Canceled {
+				f.failedAt = "startup without cancellation"
+			}
+			return err
+		}
+		return nil
+	}
+	if f.fault != "no-start" && f.fault != "late-start" {
+		if err := confirm(); err != nil {
+			return nil, err
+		}
+	}
+	if f.fault == "repeat-start" {
+		if err := confirm(); err != nil {
+			return nil, err
+		}
+	}
 	event("SessionStart", obj{"source": "startup"})
+	if f.fault == "late-start" {
+		if beforeSend(raw) == nil {
+			f.failedAt = "late start accepted"
+		}
+		return nil, errConnection
+	}
 	if f.fault == "route" && f.failedAt == "" {
 		post(hook+"/stray", obj{}, "route")
 		if ctx.Err() != context.Canceled {
@@ -234,7 +281,14 @@ func TestDesktopLearning(t *testing.T) {
 	}{
 		{"", 3, 3, 1, 1, ""},
 		{"refuse", 2, 2, 1, 0, ""},
-		{"replay", 2, 1, 0, 0, "SessionStart"},
+		{"replay", 2, 1, 0, 0, "startup"},
+		{"no-start", 1, 0, 0, 0, "SessionStart"},
+		{"late-start", 1, 0, 0, 0, "SessionStart"},
+		{"repeat-start", 1, 0, 0, 0, "startup"},
+		{"wrong-root", 1, 0, 0, 0, "startup"},
+		{"swapped-thread", 1, 0, 0, 0, "SessionStart"},
+		{"already-active", 1, 0, 0, 0, "startup"},
+		{"late-activity", 3, 2, 1, 0, "startup"},
 		{"written", 1, 0, 0, 0, "PreToolUse"},
 		{"early", 1, 0, 0, 0, "PreToolUse"},
 		{"cli", 1, 0, 0, 0, "first"},
