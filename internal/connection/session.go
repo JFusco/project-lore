@@ -145,7 +145,7 @@ func (s *session) request(ctx context.Context, raw []byte) error {
 }
 
 func (s *session) confirm(ctx context.Context, raw []byte) error {
-	if s.phase != firstRequest {
+	if s.phase != firstRequest || s.launch.Client == "codex-cli" && !s.codexRequest(raw) {
 		return errConnection
 	}
 	digest, err := observe(raw, s.launch.Client, s.launch.Prompt, s.block, s.launch.Root)

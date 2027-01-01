@@ -52,7 +52,7 @@ func TestLearn(t *testing.T) {
 }
 
 func TestLearnCodex(t *testing.T) {
-	exerciseClient(t, "codex-cli", "Codex CLI", "codex", "codex-learning.cjs", []string{"verified", "decline", "changed", "replay", "duplicate", "swapped", "missing-post"})
+	exerciseClient(t, "codex-cli", "Codex CLI", "codex", "codex-learning.cjs", []string{"verified", "decline", "changed", "replay", "duplicate", "swapped", "missing-post", "warmup", "wrong-turn", "continued", "swapped-return"})
 }
 
 func exerciseClient(t *testing.T, client, name, executable, script string, modes []string) {

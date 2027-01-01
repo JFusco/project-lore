@@ -92,3 +92,7 @@ The [Codex CLI exercise](../journal/2026-12-31-codex-learning.md)
 checks the patch call, both hooks, the returned result, a single native
 file update and committed bytes. A local script chooses the edit.
 This path cannot establish the effect of advice on a model.
+
+The [Codex request check](../journal/2026-12-31-codex-request.md)
+rejects a warmup or a continuation even when it contains the expected
+text. The tool result must also belong to the original root turn.
