@@ -8,9 +8,10 @@ Use [the roadmap](docs/roadmap.md) to identify the current review unit.
 Planned capabilities do not grant permission to enable them.
 
 **Public source, private data.** Use disposable checkouts and synthetic
-input. Keep live capture, external data delivery, global hooks and automatic
-learning off. Do not enroll Lore in The Office. Only the repository delivery
-workflows in [the delivery guide](docs/delivery.md) are active.
+input. Scoped capture and delivery code does not authorize live use. Keep
+live capture, external data delivery, global hooks and automatic learning off.
+Do not enroll Lore in The Office. Only the repository delivery workflows
+in [the delivery guide](docs/delivery.md) are active.
 
 ## Before editing
 
@@ -23,54 +24,76 @@ workflows in [the delivery guide](docs/delivery.md) are active.
 3. For interrupted work, inspect the current diff, running processes and last
    durable result before acting. Never replay an uncertain write blindly.
 
-## Go architecture and file standards
+## Where changes belong
 
-Use one module and the Go version in `go.mod`. Follow [Go module layout](https://go.dev/doc/modules/layout),
-[package naming](https://go.dev/blog/package-names) and [Go review guidance](https://go.dev/wiki/CodeReviewComments).
-See [ownership and lifecycle](docs/lifecycle.md) for the data flow.
+Use one module and the Go version in `go.mod`. Follow the [Go review
+guide](https://go.dev/wiki/CodeReviewComments) and read the [data
+lifecycle](docs/lifecycle.md) before changing stored data or approvals.
 
 | Owner | Responsibility |
 |---|---|
-| `cmd/lore` | Process startup, signals, interruptible stdin and final exit |
-| `internal/cli` | Command grammar, help, stream handling, rendering and exit codes |
+| `cmd/lore` | Startup, signals, interruptible input and final exit |
+| `internal/cli` | Command grammar, help, rendering and exit codes |
+| `internal/mcp` | Bound [stdio requests](docs/mcp.md) and expose only eligible journal reads |
+| `internal/webui` | Loopback API, embedded assets and authorized views and review actions |
+| `web/src` | Render authorized data and manage navigation and transient UI state |
 | `internal/stream` | Bound client input and reconcile full-prefix replay |
-| `internal/codex` | Project Codex CLI exec JSON messages |
-| `internal/claude` | Project Claude Code stream-json messages and permission evidence |
-| `internal/project` | Inspect physical Git checkout and revision identity |
-| `internal/event` | Own the versioned observation contract and source capabilities |
-| `internal/content` | Bound optional display text and mask sensitive values before storage |
-| `internal/journal` | Authorize access and own SQLite, retention, deletion and recovery |
-| `internal/trace` | Derive outcomes from entries without storage, Git or client calls |
-| `internal/webui` | Serve the local read-only app and project the authorized trace |
-| `web/src` | React and strict TypeScript grouped by domain, Tailwind 4 and Brain UI |
-| `internal/repocheck` | Repository and portable wiki integrity |
+| `internal/codex` | Project Codex exec messages into observations |
+| `internal/claude` | Project Claude Code stream messages and permission evidence |
+| `internal/capture` | Validate scoped callbacks and project review receipts |
+| `internal/event` | Versioned observation contract and source capabilities |
+| `internal/content` | Bound and mask optional display values before storage |
+| `internal/project` | Inspect physical checkout identity and pinned Git artifacts |
+| `internal/journal` | Authorize access and own SQLite, review, retention, deletion and recovery |
+| `internal/trace` | Derive turns, calls and effects from events without I/O |
+| `internal/evidence` | Compare independent artifact checks and count distinct support |
+| `internal/delivery` | Gate guidance for a single isolated CLI launch |
+| `internal/repair` | Bind one prepared repair to its independent check |
+| `internal/connection` | Coordinate supervised client exercises and verify request order |
+| `internal/evaluation` | Compare paired simulations without changing lessons |
+| `internal/health` | Fetch public status without sending checkout or journal data |
+| `internal/repocheck` | Check repository boundaries and portable wiki links |
+| `scripts/` | Build, verification, delivery, knowledge maps and transport checks |
 
-- Organize by domain. Give each file one responsibility. When a file grows a
-  second job, extract that job behind a narrow API. Keep related code together.
-  Avoid catch-all packages such as `utils`, `common`, `services` and `types`.
-- Keep dependencies directed inward. Future CLI, MCP and UI callers must use
-  the same authorization and evidence rules. No transport may query SQLite
-  directly, infer a grant or implement its own success rules.
-- Prefer concrete types, useful zero values and explicit inputs. Define small
-  interfaces at the consumer only when needed. Pass `context.Context` first
-  for cancellable work. Bound input, stop goroutines and close resources.
-- Return errors to the caller. Preserve meaningful causes for classification
-  with `errors.Is` or `errors.As`. Render safe errors at the boundary. Reserve
-  `os.Exit` for the executable after cleanup.
-- Use the standard library where it fits. Explain a new dependency's purpose,
-  alternatives and impact on the offline build. Keep `go.mod` and `go.sum` in
-  sync. Avoid speculative abstraction, copied business rules, dead paths and
-  special cases for one ticket, checkout or client.
-- Fix the cause of a regression. If a necessary compromise remains, record
-  its impact, the reason and a concrete removal condition in the handoff.
+## Coding standards
+
+- Find the owner above and trace one similar path before extending it.
+  A new client translates its wire format into the shared event contract.
+  Commands, MCP tools and UI actions share authorization. MCP stays read-only.
+  Keep SQL in `internal/journal`. Keep trace derivation independent of storage,
+  clients and Git. Define each eligibility or outcome rule once.
+- Add durable state to `internal/journal` only when it must share a transaction
+  with the protected operation. Derive other views from the source of truth
+  instead of maintaining a second store. Keep network calls, process control
+  and rendering outside that transaction. Cover upgrades and deletion.
+- Give each file one job. Extract a second responsibility at the smallest
+  useful boundary. Create a package for a distinct responsibility with a
+  clear dependency direction and update the table in the same change.
+  Avoid catch-all packages, speculative layers and unrelated moves.
+- Prefer concrete types and explicit inputs. Define small interfaces where
+  consumed. Pass context first for cancellable work. Bound input, stop
+  goroutines and close resources. Preserve error causes for classification,
+  render safe errors at the boundary and reserve `os.Exit` for the executable.
+- Prefer the standard library. Explain a new dependency's purpose,
+  alternatives and offline impact. Keep `go.mod` and `go.sum` in sync.
+- Fix the cause of a regression. Avoid dead paths and exceptions for one
+  ticket, checkout or client. Record any necessary compromise, its impact,
+  reason and concrete removal condition in the handoff.
+
+Keep shared rules here. Root `CLAUDE.md` imports this file with
+`@AGENTS.md`. Add directory instructions only for a distinct, recurring
+workflow. Link them here for root starts and keep only the local differences
+there. Use a sibling `CLAUDE.md` import when Claude needs those local rules.
 
 ## Frontend
 
-Follow [frontend development](web/README.md). Keep selection, drawer pages,
+Follow [frontend development](web/README.md) for React, strict TypeScript
+and Tailwind. Keep selection, drawer pages,
 filters and transport in their owning domains. Use shared semantic tokens
-and native utilities. Verify the actual compiled UI in light, dark, compact
-and reduced-motion states. Run `./scripts/build-web` before direct Go builds
-or tests in a clean checkout. Never commit generated assets or node_modules.
+and native utilities. Verify the actual compiled UI in light and dark schemes,
+compact layouts, forced colors and reduced motion. Run `./scripts/build-web` before
+direct Go builds or tests in a clean checkout. Put browser logic tests in
+`web/tests/*.test.mjs`. Never commit generated assets or node_modules.
 
 ## CLI and compatibility
 
@@ -82,8 +105,8 @@ or tests in a clean checkout. Never commit generated assets or node_modules.
   without partial output, reflected values, paths or raw provider errors.
 - Preserve exit 0 for success, 1 for local or access failure and 2 for invalid
   arguments or fixtures. An observed tool exit is data inside the report.
-- Treat flags, JSON, the [event schema](internal/event/v1.schema.json) and
-  persisted data as contracts. Explain compatibility, migration, rollback
+- Treat flags, JSON, MCP tool schemas, the [event schema](internal/event/v1.schema.json)
+  and persisted data as contracts. Explain compatibility, migration, rollback
   and deletion effects before changing them. Refuse unknown versions.
   Keep [observation semantics](docs/observations.md) and the wiki current.
 
@@ -137,20 +160,19 @@ at most 72 characters. Explain non-obvious tradeoffs. Flag breaking changes.
 
 ## Git delivery flow
 
-1. Start from current `main`. For GitHub delivery, reuse or create the scoped
-   issue, check saved labels and use `codex/<issue>-<slug>`. Keep local
-   experiments isolated. Install the repository hooks with
-   `./scripts/install-hooks`. Never push directly to an existing main branch.
-2. Inspect the complete diff against the intended base and the staged
-   changes. Commit only intended files. Keep generated and runtime data out.
-   Use the PR template with the closing issue reference and check the saved
-   result. Verify Quality, Commit message lint and Wiki integrity on the head.
-3. Resolve findings with source and behavioral evidence. Record the reviewed
-   revision, checks, follow-up changes, remaining risks and rollback path.
-   A later fix does not change an earlier review verdict.
-4. Merge only with authorization and passing checks on the exact revision.
-   Verify the merged head before deleting the owned, merged branch or clean
-   temporary worktree. Preserve dirty, advanced and unrelated work.
+Follow [repository delivery](docs/delivery.md). Start from current `main`,
+verify the issue and saved labels, use `codex/<issue>-<slug>` and install
+`./scripts/install-hooks`. Keep experiments local. Inspect the entire diff
+and staged changes. Commit only intended files. Never push directly to an
+existing main branch.
+
+Use the PR template. Check the saved body and closing reference. Resolve
+findings with evidence and recheck fixes. Record the reviewed revision, checks,
+remaining risks and rollback. A later fix cannot change an earlier verdict.
+Merge only with authorization and passing Quality, Commit message lint
+and Wiki integrity on the exact head. Verify the merged head before
+removing an owned, merged branch or clean temporary worktree. Preserve
+dirty, advanced and unrelated work.
 
 **Future Office assignments only.** Enrollment is inactive. If explicitly
 enabled later, honor the assigned scope, prerequisites, holds and ownership.

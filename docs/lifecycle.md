@@ -2,24 +2,10 @@
 
 ## Ownership
 
-| Package | Responsibility |
-|---|---|
-| cmd/lore | Signals, interruptible process input, exit status |
-| internal/cli | Parse each command, translate errors, write human or JSON output |
-| internal/mcp | Negotiate [stdio tools](mcp.md), bound requests and call the same eligible-only journal reads as the CLI |
-| internal/capture | Validate disposable CLI callbacks and fresh review receipts, then select bounded display fields |
-| internal/stream | Bound input, record loss and reconcile redelivery |
-| internal/codex | Project Codex CLI exec JSON |
-| internal/claude | Project Claude Code messages, nested tool uses and denials |
-| internal/project | Inspect the physical Git checkout and read pinned Git artifacts |
-| internal/evidence | Compare independent artifact checks and count distinct support for review |
-| internal/event | Validate observations and identify permitted sources |
-| internal/content | Bound and filter untrusted display values for optional local viewing |
-| internal/journal | Enforce approvals, bind sessions, persist observations and proposals, expire and restore |
-| internal/trace | Derive turns, calls and effects from validated entries without Git or SQLite |
-| internal/webui | Serve embedded assets and present authorized journal snapshots over loopback |
-| web/src | Render normalized data and own local navigation, display preferences and transient filters |
-| internal/repocheck | Check the portable wiki for broken links |
+The [package ownership table](../AGENTS.md#where-changes-belong) lists
+the responsibility of each package. Update it when adding or moving an
+owner. Keep authorization and evidence decisions behind the same operations
+for every caller.
 
 Use a single executable with internal packages. Keep transport choices out of the underlying operations. [Go module layout](https://go.dev/doc/modules/layout), [package naming](https://go.dev/blog/package-names) and the [GitHub CLI entry point](https://github.com/cli/cli/blob/v2.74.0/cmd/gh/main.go) illustrate the conventions. Each leaf uses a fresh [FlagSet](https://pkg.go.dev/flag#FlagSet). A consumer can invoke the CLI runner with its own streams.
 
