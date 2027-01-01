@@ -101,3 +101,7 @@ The [Desktop exercise](../journal/2027-01-01-desktop-learning.md) keeps a
 separate client identity through the patch result. Even a correct file
 needs an authorized edit, a matching native observation and a settled
 writer. A simulation cannot establish installed Desktop behavior.
+
+The [local Desktop boundary](../journal/2027-01-01-local-desktop.md)
+rejects credentials even on the tool return. Declaring a lookup tool
+grants no permission to call it.

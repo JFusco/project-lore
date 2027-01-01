@@ -195,6 +195,7 @@ func returned(raw []byte, id, priorReadID string) bool {
 // A fixed local script exercises the real tools. It supplies the edits
 // explicitly, so it cannot show that a model learned a rule.
 func (t *turn) provider(ctx context.Context, s *session, w http.ResponseWriter, raw []byte) error {
+	desktop := s.launch.Client == "codex-desktop"
 	switch t.step {
 	case waiting:
 		if err := t.admit(ctx, s, raw); err != nil {
@@ -202,7 +203,7 @@ func (t *turn) provider(ctx context.Context, s *session, w http.ResponseWriter, 
 		}
 		if t.patch != nil {
 			t.step = writeTool
-			return t.patch.issue(w, raw)
+			return t.patch.issue(w, raw, desktop)
 		}
 		t.readID = "toolu_read"
 		return toolReply(w, t.readID, "Read", workFile(s.launch.Root), "")
@@ -219,8 +220,7 @@ func (t *turn) provider(ctx context.Context, s *session, w http.ResponseWriter, 
 		return toolReply(w, t.writeID, "Write", workFile(s.launch.Root), formatted.String()+"\n")
 	case writeResult:
 		if t.patch != nil {
-			if !s.codexRequest(raw) || !t.patch.returned(raw) ||
-				s.launch.Client == "codex-desktop" && !countRequest(raw, s.launch.Prompt, s.block) {
+			if !s.codexRequest(raw) || !t.patch.returned(raw, desktop) || desktop && !countRequest(raw, s.launch.Prompt, s.block) {
 				return errConnection
 			}
 		} else if !returned(raw, t.writeID, t.readID) {

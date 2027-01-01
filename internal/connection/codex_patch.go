@@ -32,31 +32,10 @@ func newPatch(path string, before []byte) (*codexPatch, error) {
 
 // Supply a single native edit only after the local provider has seen the
 // first request and RunPrepared has started this exact launch.
-func (p *codexPatch) issue(w http.ResponseWriter, raw []byte) error {
+func (p *codexPatch) issue(w http.ResponseWriter, raw []byte, desktop bool) error {
 	f := stream.Object(raw)
-	var tools []json.RawMessage
-	if p.first != nil || f["previous_response_id"] != nil || json.Unmarshal(f["input"], &p.first) != nil || len(p.first) == 0 || json.Unmarshal(f["tools"], &tools) != nil {
-		return errConnection
-	}
-	patches := 0
-	for _, tool := range tools {
-		item := stream.Object(tool)
-		switch item.Text("type") {
-		case "custom":
-			if item.Text("name") != "apply_patch" {
-				return errConnection
-			}
-			patches++
-		case "function":
-			if item.Text("name") != "view_image" {
-				return errConnection
-			}
-		case "tool_search":
-		default:
-			return errConnection
-		}
-	}
-	if patches != 1 {
+	if p.first != nil || f["previous_response_id"] != nil || json.Unmarshal(f["input"], &p.first) != nil || len(p.first) == 0 ||
+		!validCodexPatchTools(f["tools"], desktop, true) {
 		return errConnection
 	}
 	type item struct {
@@ -83,6 +62,43 @@ func (p *codexPatch) issue(w http.ResponseWriter, raw []byte) error {
 		`{"type":"response.output_item.done","item":` + string(end) + `}`,
 		`{"type":"response.completed","response":{"id":"resp_patch","object":"response","status":"completed","output":[` + string(end) + `]}}`,
 	})
+}
+
+func validCodexPatchTools(raw json.RawMessage, desktop, requirePatch bool) bool {
+	var tools []json.RawMessage
+	if json.Unmarshal(raw, &tools) != nil || tools == nil {
+		return false
+	}
+	patches := 0
+	for _, tool := range tools {
+		item := stream.Object(tool)
+		switch item.Text("type") {
+		case "custom":
+			if item.Text("name") != "apply_patch" {
+				return false
+			}
+			patches++
+		case "function":
+			name := item.Text("name")
+			if name != "view_image" && !(desktop && desktopLookup(name)) {
+				return false
+			}
+		case "tool_search":
+		default:
+			return false
+		}
+	}
+	return patches == 1 || !requirePatch && patches == 0
+}
+
+// These are tool declarations in the isolated Desktop profile. The
+// provider can still emit only the single operator-built apply_patch.
+func desktopLookup(name string) bool {
+	switch name {
+	case "list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource", "list_agent_models":
+		return true
+	}
+	return false
 }
 
 var patchTime = regexp.MustCompile(`^Wall time: [0-9]+(\.[0-9]+)? seconds$`)
@@ -138,8 +154,11 @@ func (p *codexPatch) hook(t *turn, s *session, f stream.Fields) ([]byte, error) 
 
 // The second request must carry the same inputs followed only by this
 // call and its observed return. An echoed patch alone earns no credit.
-func (p *codexPatch) returned(raw []byte) bool {
+func (p *codexPatch) returned(raw []byte, desktop bool) bool {
 	f := stream.Object(raw)
+	if desktop && f["tools"] != nil && !validCodexPatchTools(f["tools"], desktop, false) {
+		return false
+	}
 	var items []json.RawMessage
 	n := len(p.first)
 	if n == 0 || p.output == "" || f["previous_response_id"] != nil || json.Unmarshal(f["input"], &items) != nil ||
