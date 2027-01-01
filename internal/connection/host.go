@@ -228,7 +228,9 @@ func (h *host) execute(ctx, clientCtx context.Context, binary, home string) erro
 	go func() { done <- srv.Serve(listener) }()
 	if h.desktop != nil {
 		var raw []byte
-		raw, err = h.desktop(clientCtx, h.s.launch.Root, h.s.launch.Prompt, origin+h.hookPath, origin+h.providerPath)
+		raw, err = h.desktop(clientCtx, h.s.launch.Root, h.s.launch.Prompt, origin+h.hookPath, origin+h.providerPath, func(start []byte) error {
+			return h.beforeDesktopSend(clientCtx, start)
+		})
 		if err == nil && len(raw) > 0 && len(raw) <= 64<<10 {
 			h.loop.desktopStream = append([]byte(nil), raw...)
 		} else {
