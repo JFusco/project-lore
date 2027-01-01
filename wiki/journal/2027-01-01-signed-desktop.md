@@ -1,8 +1,8 @@
 ---
 topics: [independent-checks]
 plans: [2027-01-01-verify-desktop-startup-before-task-submission-c048b4e324.md]
-issue: 'https://github.com/JFusco/project-lore/issues/172'
-issues: ['https://github.com/JFusco/project-lore/issues/172']
+issue: 'https://github.com/jfusco/project-lore/issues/172'
+issues: ['https://github.com/jfusco/project-lore/issues/172']
 ---
 
 # Check the whole Desktop profile before submitting
