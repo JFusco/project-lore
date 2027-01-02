@@ -8,7 +8,7 @@ import (
 const cleanDesktopStart = `{"root":"/project","thread":"fresh","provider":"sample","isolated":true,"servers":1,"unknown_processes":0,"profiles":1,"threads":1,"turns":0,"inferences":0,"tools":0}`
 
 func TestDesktopStartupEvidence(t *testing.T) {
-	if desktopThread([]byte(cleanDesktopStart), "/project", "sample") != "fresh" {
+	if id, err := desktopThread([]byte(cleanDesktopStart), "/project", "sample"); id != "fresh" || err != nil {
 		t.Fatal("clean startup refused")
 	}
 	for name, change := range map[string][2]string{
@@ -33,7 +33,7 @@ func TestDesktopStartupEvidence(t *testing.T) {
 		"oversize":      {`"fresh"`, `"fresh"` + strings.Repeat(" ", 32<<10)},
 	} {
 		data := strings.Replace(cleanDesktopStart, change[0], change[1], 1)
-		if desktopThread([]byte(data), "/project", "sample") != "" {
+		if id, err := desktopThread([]byte(data), "/project", "sample"); id != "" || err != errConnection {
 			t.Error("accepted", name)
 		}
 	}
