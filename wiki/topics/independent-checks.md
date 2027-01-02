@@ -109,3 +109,8 @@ grants no permission to call it.
 The [Desktop startup check](../journal/2027-01-01-signed-desktop.md)
 requires a quiet profile before submission. Preserve that thread through
 the edit. A local provider cannot qualify a signed-in task.
+
+A [Desktop suggestion](../journal/2027-01-01-desktop-suggestions.md) can
+trigger the prompt hook before Send. Require the native thread source
+and matching identities to explain the refusal. Never treat a callback
+alone as a user action.

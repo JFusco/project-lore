@@ -256,6 +256,47 @@ from the local script and match that thread to the original request, tool
 call, result and completion. A quiet start alone proves neither delivery
 nor learning. An automated submission cannot establish a human start.
 
+### Identify an automatic suggestion before Send
+
+Desktop can start a suggestion turn before an operator submits anything.
+The project may receive `UserPromptSubmit` for that turn. A hook name,
+timing or the absence of tool calls cannot identify the initiator.
+
+To diagnose this refusal, call `SignedDesktopStart` with the same profile
+fields, exactly one turn, zero requests and tools, and a `before_send`
+array. The trusted operator must observe the full interval before Send,
+verify a fresh root and reject copied, resumed, delegated or additional
+activity. Use only records from that interval. Group the two native
+observations first and the two project hooks second, preserving order
+within each source. Each row has a `type` and exactly the other fields
+listed here.
+
+| Row type | Other fields |
+|---|---|
+| `session_configured` | Native `thread` and `thread_source` equal to `ambient_suggestions` |
+| `task_started` | Native `thread` and `turn` |
+| `SessionStart` | Hook `session`, `cwd` and `source` equal to `startup` |
+| `UserPromptSubmit` | Hook `session`, `cwd` and `turn` |
+
+The native thread and hook sessions must match the observed root thread.
+Both directories must match the project and the turns must agree. Omit
+prompt bodies. The operator must check original records for conflicts
+before reducing them. The check cannot authenticate the operator or
+detect a replay of an entire previously valid observation on its own.
+
+A match returns `ErrDesktopSuggestions` and no thread. Conflicting or
+incomplete evidence gets a generic refusal. End the exercise in either
+case. Never remove the turn from the counts or reuse its profile.
+
+For an authorized control, leave a fresh window idle, then open a
+disposable project with an empty composer. Vary the delay before opening.
+Confirm the selected workspace independently and compare the native
+source with the hooks. Missing diagnostics leave the result unknown.
+Keep ordinary delivery disabled. Run the control in a fresh, isolated
+profile, make no persistent changes and discard the profile afterward.
+
+### Inspect the original requests
+
 The runner must inspect the original requests before reducing them to the
 exercise fields. Count advice across the entire request, check the original
 task including any client framing, and reject credentials, alternate
